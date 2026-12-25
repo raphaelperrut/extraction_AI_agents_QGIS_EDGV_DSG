@@ -16,7 +16,7 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Como os agentes se dividem
 
-1. **Executor** (`extractor`): desenha as feições da subfase sobre a imagem e preenche os atributos.
+1. **Executor** (`extractor`): ajusta à imagem as feições das fontes disponíveis, desenha as que faltam nelas e preenche os atributos.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
 

@@ -2,7 +2,7 @@
 
 Versão 0.1.1, 25/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele parte das vias do OpenStreetMap e das rodovias do DNIT (ou de camadas já abertas), olha a imagem, põe cada linha em cima da via, preenche os atributos, valida pelas regras oficiais e grava na camada `infra_via_deslocamento_l`. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele parte das vias do OpenStreetMap e das rodovias do DNIT (ou de camadas já abertas), olha a imagem e põe cada linha em cima da via. Percorre também a área inteira na imagem e desenha as vias que faltam nessas fontes, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais e grava na camada `infra_via_deslocamento_l`. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
 ## Conteúdo
 
@@ -56,6 +56,8 @@ QGIS 4.2.3 em Linux, por MCP, imagem Google Satellite, Campo Grande/MS:
 | Desvio mediano depois | 1,5 m | 1,0 m | 1,0 m |
 | Erros nas regras de atributação | 0 | 0 | 0 |
 | Apontamentos do workflow do DSGTools | 0 | 2, no viaduto (falso positivo) | 5, em vias cortadas na moldura |
+
+No trevo, três caminhos carroçáveis (1,5 km) só apareciam na imagem e foram desenhados pelo agente.
 
 No bairro, do download dos insumos até gravar, o agente levou 6 min 9 s. A conexão e o modelo de IA mudam esse tempo.
 
