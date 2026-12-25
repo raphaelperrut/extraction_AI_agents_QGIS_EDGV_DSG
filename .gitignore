@@ -221,3 +221,23 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dados cartográficos, imagens de fundo e resultados
+*.gpkg
+*.gpkg-*
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.qgz
+*.qgs
+*.tif
+*.tiff
+*.jp2
+*.ecw
+*.vrt
+*.mbtiles
+*.osm
+*.pbf
+*.zip
