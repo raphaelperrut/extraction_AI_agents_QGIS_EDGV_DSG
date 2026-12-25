@@ -20,6 +20,32 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
 
+## Exemplos
+
+Resultados de teste no trevo da BR-163 com a BR-262, em Campo Grande/MS.
+
+### Executor
+
+O agente ajustou as vias do OpenStreetMap à imagem e desenhou os caminhos que não estavam na fonte.
+
+![Vias do OpenStreetMap antes, em vermelho, e depois do ajuste do agente, em amarelo](docs/figuras/executor_antes_depois.jpg)
+
+Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
+
+![Mapas das vias extraídas, por tipo e por número de faixas](docs/figuras/executor_mapa_atributos.jpg)
+
+![Tabela de atributos das vias aberta no QGIS](docs/figuras/executor_tabela_atributos.png)
+
+### Revisor
+
+Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
+
+![Flags do revisor em pontos, linhas e áreas sobre as vias](docs/figuras/revisor_flags.jpg)
+
+![Nove erros apontados pelo revisor, vistos de perto](docs/figuras/revisor_exemplos.jpg)
+
+Imagem de fundo: Google Satellite. Vias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+
 ## Começar
 
 Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/extraction_AI_agents_QGIS_EDGV_DSG/releases), descompacte e siga o `LEIA-ME.md` que vem nele. Não use o "Source code" da release, que traz o repositório inteiro.
@@ -38,6 +64,7 @@ A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.
 ```
 extractor/      agentes que extraem e corrigem feições, uma pasta por subfase
 reviewer/       agentes que revisam a extração, uma pasta por subfase
+docs/figuras/   figuras deste README
 empacotar.py    gera em dist/ um zip para cada agente
 ```
 
@@ -49,7 +76,7 @@ Cada pasta de agente funciona sozinha e traz:
 
 Para gerar os zips, rode `python empacotar.py` na raiz do repositório.
 
-Imagens, vetores, bancos e resultados de teste não entram no repositório. O `.gitignore` já exclui os formatos mais comuns.
+Fora as figuras deste README, imagens, vetores, bancos e resultados de teste não entram no repositório. O `.gitignore` já exclui os formatos mais comuns.
 
 ## Projetos relacionados
 
@@ -58,4 +85,4 @@ Imagens, vetores, bancos e resultados de teste não entram no repositório. O `.
 
 ## Licença
 
-[GNU GPL versão 3](LICENSE). Código ou modelagem de terceiros mantém a licença de origem, indicada no `LEIA-ME.md` de cada agente.
+[GNU GPL versão 3](LICENSE) para o código e a documentação. A licença não cobre a imagem do Google Satellite que aparece nas figuras, cujos direitos são do Google e de seus fornecedores; os dados do OpenStreetMap estão sob a ODbL. Código ou modelagem de terceiros mantém a licença de origem, indicada no `LEIA-ME.md` de cada agente.
