@@ -5,3 +5,4 @@ Agentes que revisam a extração, uma pasta por subfase da EDGV 3.0 Topo. O revi
 | Pasta | Subfase | Situação |
 |---|---|---|
 | [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, 1:25.000 | 0.1.0, em teste |
+| [`ferrovia`](ferrovia/LEIA-ME.md) | Ferrovia, 1:25.000 | 0.1.0, em teste |

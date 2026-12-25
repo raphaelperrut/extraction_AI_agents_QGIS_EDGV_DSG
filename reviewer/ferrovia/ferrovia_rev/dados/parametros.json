@@ -1,0 +1,16 @@
+{
+  "_leia": "Valores em milímetros na carta são multiplicados pelo módulo da escala. Fonte ao lado de cada um. 'escolha' = valor nosso, pode ser mudado aqui.",
+  "escala_padrao": 25000,
+  "ponta_solta_min_mm": {"valor": 10, "fonte": "ET-ADGV 3.0, Tabela 1, classe 1.11.5 Trecho_Ferroviario (linha D >= 10 mm)"},
+  "separacao_linhas_mm": {"valor": 2, "fonte": "escolha: a ET-ADGV 3.0 (A.11, 1.11.5) manda adquirir as linhas paralelas em separado só se der para distingui-las na escala, sem dizer a distância; foi usado o valor que ela dá para pistas de rodovia (A.13)"},
+  "mudanca_nr_linhas_mm": {"valor": 10, "fonte": "escolha: o número de linhas só muda em trechos a partir do comprimento mínimo da classe"},
+  "raio_topologia_mm": {"valor": 0.04, "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"},
+  "quebra_graus": {"valor": 12, "fonte": "escolha: trilho não faz ângulo; virada maior que isso num vértice só é desenho ruim"},
+  "chave_graus": {"valor": 25, "fonte": "escolha: num entroncamento, todo ramal sai quase na direção de outro; ângulo maior não é aparelho de mudança de via"},
+  "ligacao_m": {"valor": 10, "fonte": "escolha: ponta a menos disso de outra linha é falta de ligação"},
+  "prolonga_m": {"valor": 25, "fonte": "escolha: 1 mm; ponta que, prolongada, encontra outra linha ou a moldura"},
+  "ziguezague_graus": {"valor": 8, "fonte": "escolha: viradas alternadas maiores que isso, em segmentos curtos"},
+  "ziguezague_m": {"valor": 0.7, "fonte": "escolha: afastamento mínimo do vértice em relação aos vizinhos"},
+  "fora_do_trilho_m": {"valor": 5, "fonte": "escolha: 0,2 mm; linha mais longe que isso dos trilhos na imagem ganha flag"},
+  "distancia_dnit_m": {"valor": 200, "fonte": "escolha: a geometria do DNIT tem vértices a centenas de metros e só serve para achar a linha correspondente"}
+}
