@@ -1,0 +1,10 @@
+{
+  "_leia": "Mínimos em milímetros na carta; o programa multiplica pelo módulo da escala. Fonte ao lado de cada um.",
+  "escala_padrao": 25000,
+  "ponta_solta_min_mm": {"valor": 10, "fonte": "ET-ADGV 3.0, Tabela 1, classes 1.13.2, 2.2.27, 1.8.2 e 1.8.15 (linha D >= 10 mm)"},
+  "separacao_eixos_mm": {"valor": 2, "fonte": "ET-ADGV 3.0, A.13, caso particular: um eixo por pista só a partir de 2 mm"},
+  "raio_topologia_mm": {"valor": 0.04, "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"},
+  "pec_a_planimetrico_mm": {"valor": 0.5, "fonte": "PEC-PCD classe A (erro padrão 0,3 mm)"},
+  "erro_padrao_a_mm": {"valor": 0.3, "fonte": "PEC-PCD classe A"},
+  "simplificacao_m": {"valor": 0.6, "fonte": "escolha deste agente, abaixo do raio de topologia em 1:25.000; o workflow da DSG simplifica depois com 0,00001 grau (cerca de 1,1 m)"}
+}
