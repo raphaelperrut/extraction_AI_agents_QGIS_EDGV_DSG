@@ -10,7 +10,7 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.1.1, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 

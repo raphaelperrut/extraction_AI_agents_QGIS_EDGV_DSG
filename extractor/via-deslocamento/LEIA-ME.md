@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.1.1, 25/12/2026. Em teste.
+Versão 0.1.2, 25/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele parte das vias do OpenStreetMap e das rodovias do DNIT (ou de camadas já abertas), olha a imagem e põe cada linha em cima da via. Percorre também a área inteira na imagem e desenha as vias que faltam nessas fontes, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais e grava na camada `infra_via_deslocamento_l`. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -51,7 +51,7 @@ QGIS 4.2.3 em Linux, por MCP, imagem Google Satellite, Campo Grande/MS:
 | | Centro | Trevo da BR-163 com a BR-262 | Bairro (cronometrado) |
 |---|---|---|---|
 | Área | 0,88 km² | 0,79 km² | 0,88 km² |
-| Vias | 125 (12,7 km) | 92 (10,8 km) | 188 (15,4 km) |
+| Vias | 125 (12,7 km) | 93 (10,8 km) | 188 (15,4 km) |
 | Desvio mediano antes do ajuste | 2,5 m | 1,5 m | 1,5 m |
 | Desvio mediano depois | 1,5 m | 1,0 m | 1,0 m |
 | Erros nas regras de atributação | 0 | 0 | 0 |
@@ -62,6 +62,12 @@ No trevo, três caminhos carroçáveis (1,5 km) só apareciam na imagem e foram 
 No bairro, do download dos insumos até gravar, o agente levou 6 min 9 s. A conexão e o modelo de IA mudam esse tempo.
 
 O desvio é medido pela própria ferramenta, no perfil transversal da imagem; sombra, árvore e carro estacionado atrapalham a medida, e 10% delas passam de 5 m. Não é avaliação de PEC. Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
+
+## Novidades da 0.1.2
+
+- Via dividida não repete mais o identificador (`id`) no banco.
+- "Rua A", "Rua E" e "Rua O" mantêm a letra maiúscula.
+- O roteiro manda dividir a via também onde o asfalto vira terra.
 
 ## Novidades da 0.1.1
 

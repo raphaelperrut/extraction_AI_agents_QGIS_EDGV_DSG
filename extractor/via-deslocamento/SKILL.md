@@ -51,7 +51,7 @@ v.definir(imagem="nome da camada", destino="infra_via_deslocamento_l", area="aux
 
 **6. Completude.** Nada pode ficar de fora sem motivo. `v.completude()` compara cada via do OSM com a rede e lista o que falta e por quê: não pode sobrar "SEM MOTIVO REGISTRADO". Isso só pega o que o OSM conhece. Percorra também a área inteira na imagem, em quadros de até 300 m, à procura de via que nenhuma fonte tem (estrada de terra, acesso rural, loteamento novo) e desenhe a que couber na escala. Rastro dentro de obra ou lavoura não é via.
 
-**7. Atributos pela imagem.** Valem tanto quanto a geometria. `v.ver_faixas(ids, pagina=...)` mostra os trechos a 0,12 m por pixel: olhe **todos**, não uma amostra. Conte faixas de circulação, sem estacionamento nem ciclovia. Se a via muda (faixas, canteiro, ponte), `dividir` no ponto. Grave com `v.atribuir(ids, nr_faixas="3", ...)`; `v.por_nome("Rua ...")` dá os ids.
+**7. Atributos pela imagem.** Valem tanto quanto a geometria. `v.ver_faixas(ids, pagina=...)` mostra os trechos a 0,12 m por pixel: olhe **todos**, não uma amostra. Conte faixas de circulação, sem estacionamento nem ciclovia. Percorra a via inteira: se ela muda (faixas, canteiro, asfalto que vira terra, ponte), `dividir` no ponto. Grave com `v.atribuir(ids, nr_faixas="3", ...)`; `v.por_nome("Rua ...")` dá os ids.
 
 | Atributo | Como decidir |
 |---|---|

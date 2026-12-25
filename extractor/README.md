@@ -4,4 +4,4 @@ Agentes que extraem feições, uma pasta por subfase da EDGV 3.0 Topo. O mesmo a
 
 | Pasta | Subfase | Situação |
 |---|---|---|
-| [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, 1:25.000 | 0.1.1, em teste |
+| [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, 1:25.000 | 0.1.2, em teste |

@@ -77,6 +77,13 @@ g = v.gravar(salvar=True); print(g); assert "erro" not in g, g
 n = v._camada(v.est["destino"]).featureCount(); g = v.gravar(salvar=True); assert v._camada(v.est["destino"]).featureCount() == n == g["substituidas"]
 c = v.carregar_do_destino(); print(c, "erros:", v.validar()["erros"]); assert c["vias"] == n and v.validar()["erros"] == 0
 g = v.gravar(mesmo_com_pendencias=True, salvar=True); assert v._camada(v.est["destino"]).featureCount() == n
+_e = max(v.rede.arestas, key=lambda e: math.dist(v.rede.pts(e)[0], v.rede.pts(e)[-1]))
+_a, _b = v.rede.pts(_e)[0], v.rede.pts(_e)[-1]
+v.dividir(_e, [(_a[0] + _b[0]) / 2, (_a[1] + _b[1]) / 2]); v.gravar(mesmo_com_pendencias=True, salvar=True)
+_ids = [f["id"] for f in v._camada(v.est["destino"]).getFeatures()]
+assert len(_ids) == len(set(_ids)) == n + 1, "id repetido depois de dividir"
+from via_dsg.atributos import nome_proprio
+assert [nome_proprio(x) for x in ("Rua A", "RUA E", "Rua da Paz")] == ["Rua A", "Rua E", "Rua da Paz"]
 from qgis.core import QgsFeature, QgsGeometry
 cr = QgsProject.instance().mapLayersByName("aux_revisao_p")[0]; f = QgsFeature(cr.fields()); f["descricao"] = "via deslocada"
 f.setGeometry(QgsGeometry.fromWkt("MultiPoint((%f %f))" % (b.center().x(), b.center().y()))); cr.dataProvider().addFeature(f)

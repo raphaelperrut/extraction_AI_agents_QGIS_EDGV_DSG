@@ -1414,7 +1414,10 @@ class Via:
             for k, v in a.items():
                 if k in nomes:
                     f.setAttribute(k, v if v is not None else NULL)
-            u = r.get("id_banco") or str(uuid.uuid4())
+            u = r.get("id_banco")
+            if not u or u in ids:  # via dividida: só uma das partes fica com o id antigo
+                u = str(uuid.uuid4())
+                r.pop("geocodigo", None)
             r["id_banco"] = u
             f.setAttribute("id", u)
             if "geocodigo" in nomes:

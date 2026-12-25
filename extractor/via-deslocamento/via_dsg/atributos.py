@@ -42,12 +42,15 @@ def nome_proprio(texto):
         return None
     todo_igual = t == t.upper() or t == t.lower()
     saida = []
-    for i, p in enumerate(t.split(" ")):
+    partes = t.split(" ")
+    for i, p in enumerate(partes):
         chave = p.rstrip(".").lower()
         if i == 0 and chave in ABREVIADO:
             saida.append(ABREVIADO[chave])
         elif chave in TITULOS and (p.endswith(".") or chave in {"dr", "dra", "prof", "profa", "cel", "gen", "mal", "sgt"}) and i > 0:
             saida.append(TITULOS[chave])
+        elif i > 0 and i == len(partes) - 1 and p in ("A", "E", "O"):
+            saida.append(p)  # "Rua A": a letra é o nome
         elif i > 0 and p.lower() in MINUSCULAS:
             saida.append(p.lower())
         elif ROMANO.match(p.upper()) and i > 0 and (len(p) > 1 or p == "I" or p.upper() in "VX"):
