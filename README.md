@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os dois primeiros agentes, executor e revisor de via de deslocamento, estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento e de ferrovia estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -11,6 +11,7 @@ Cada agente cuida de uma subfase da extração.
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
 | Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -22,9 +23,11 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Exemplos
 
-Resultados de teste em Campo Grande/MS. Salvo indicação, a área é o trevo da BR-163 com a BR-262.
+### Via de deslocamento
 
-### Executor
+Testes em Campo Grande/MS. Salvo indicação, a área é o trevo da BR-163 com a BR-262.
+
+#### Executor
 
 O agente ajustou as vias do OpenStreetMap à imagem e desenhou os caminhos que não estavam na fonte.
 
@@ -36,7 +39,7 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 ![Tabela de atributos das vias aberta no QGIS](docs/figuras/executor_tabela_atributos.png)
 
-### Revisor
+#### Revisor
 
 Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
 
@@ -48,7 +51,27 @@ Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 f
 
 ![Tabela das flags do revisor nas camadas aux_revisao_p, aux_revisao_l e aux_revisao_a](docs/figuras/revisor_tabela_flags.png)
 
-Imagem de fundo: Google Satellite. Vias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+### Ferrovia
+
+#### Executor
+
+Só entra no banco ferrovia construída. A planejada fica de fora e é listada no relatório. Em Guaramirim/SC, ela aparece tracejada em vermelho.
+
+![Ferrovias extraídas em Guaramirim/SC, com a ferrovia planejada tracejada, fora do banco](docs/figuras/ferrovia_executor_mapa.jpg)
+
+Atributos preenchidos em outro teste, no pátio Boa Vista, em Campinas/SP:
+
+![Tabela de atributos das ferrovias extraídas em Campinas/SP](docs/figuras/ferrovia_executor_tabela.png)
+
+#### Revisor
+
+Também aqui os erros foram inseridos de propósito. Um deles foi a ferrovia planejada, posta no banco como se estivesse construída: é a flag 1.
+
+![Flags do revisor de ferrovia em Guaramirim/SC](docs/figuras/ferrovia_revisor_flags.jpg)
+
+![Tabela com as dez flags de Guaramirim/SC](docs/figuras/ferrovia_revisor_tabela_flags.png)
+
+Imagem de fundo: Google Satellite. Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 
 ## Começar
 
@@ -56,7 +79,7 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 
 ## Do que você vai precisar
 
-- QGIS com um servidor MCP ativo. Os agentes de via de deslocamento foram testados no QGIS 4.2.3; só o executor já rodou pelo complemento QGIS MCP.
+- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem de fundo com licença para esse uso: arquivo local ou serviço, como WMS.

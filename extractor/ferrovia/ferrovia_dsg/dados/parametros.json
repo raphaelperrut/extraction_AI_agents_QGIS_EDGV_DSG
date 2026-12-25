@@ -1,0 +1,15 @@
+{
+  "_leia": "Mínimos em milímetros na carta; o programa multiplica pelo módulo da escala. Fonte ao lado de cada um. 'escolha' = valor nosso, pode ser mudado aqui.",
+  "escala_padrao": 25000,
+  "ponta_solta_min_mm": {"valor": 10, "fonte": "ET-ADGV 3.0, Tabela 1, classe 1.11.5 Trecho_Ferroviario (linha D >= 10 mm)"},
+  "separacao_linhas_mm": {"valor": 2, "fonte": "escolha: a ET-ADGV 3.0 (A.11, 1.11.5) manda adquirir as linhas paralelas em separado só se der para distingui-las na escala, sem dizer a distância; foi usado o valor que ela dá para pistas de rodovia (A.13)"},
+  "ligacao_ramal_mm": {"valor": 0.5, "fonte": "escolha: ramal que chega a uma linha de pátio absorvida é ligado na principal se ela passa a até 0,5 mm (12,5 m em 1:25.000), dentro do PEC A"},
+  "mudanca_nr_linhas_mm": {"valor": 10, "fonte": "escolha: o número de linhas só muda em trechos a partir do comprimento mínimo da classe"},
+  "raio_topologia_mm": {"valor": 0.04, "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"},
+  "pec_a_planimetrico_mm": {"valor": 0.5, "fonte": "PEC-PCD classe A (erro padrão 0,3 mm)"},
+  "erro_padrao_a_mm": {"valor": 0.3, "fonte": "PEC-PCD classe A"},
+  "simplificacao_m": {"valor": 0.3, "fonte": "escolha, abaixo do raio de topologia em 1:25.000"},
+  "quebra_graus": {"valor": 12, "fonte": "escolha: trilho não faz ângulo; virada maior que isso num vértice só é desenho ruim"},
+  "chave_graus": {"valor": 25, "fonte": "escolha: num entroncamento, todo ramal sai quase na direção de outro; ângulo maior não é aparelho de mudança de via"},
+  "distancia_dnit_m": {"valor": 200, "fonte": "escolha: a geometria do DNIT tem vértices a centenas de metros e só serve para achar a linha correspondente"}
+}

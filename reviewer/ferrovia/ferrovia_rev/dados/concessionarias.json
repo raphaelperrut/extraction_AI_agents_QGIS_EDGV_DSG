@@ -1,0 +1,15 @@
+{
+  "_leia": "Código usado pelo DNIT (camada vgeo:vw_dif_ferrovias) e nome da empresa. Nomes conferidos no Anuário Estatístico do Brasil 2024, IBGE, tabela 5.2.2.1 (dados da ANTT de 2023). Concessão muda: confira na ANTT antes de fechar a folha e corrija aqui.",
+  "RMO": {"nome": "Rumo Malha Oeste S.A.", "osm": ["malha oeste"], "aviso": "Contrato prorrogado em 30/06/2026 por até 180 dias; nova licitação prevista para 2027. Confirmar quem responde pela linha."},
+  "RMP": {"nome": "Rumo Malha Paulista S.A.", "osm": ["malha paulista"]},
+  "RMN": {"nome": "Rumo Malha Norte S.A.", "osm": ["malha norte"]},
+  "RMS": {"nome": "Rumo Malha Sul S.A.", "osm": ["malha sul"]},
+  "MRS": {"nome": "MRS Logística S.A.", "osm": ["mrs"]},
+  "FCA": {"nome": "Ferrovia Centro-Atlântica S.A.", "osm": ["centro-atlântica", "centro atlântica"], "aviso": "O contrato vencia em 31/08/2026, com prorrogação de até 2 anos anunciada. Confirmar na ANTT."},
+  "FTL": {"nome": "Ferrovia Transnordestina Logística S.A.", "osm": ["transnordestina logística"]},
+  "FTC": {"nome": "Ferrovia Tereza Cristina S.A.", "osm": ["tereza cristina"]},
+  "EFVM": {"nome": "Vale S.A.", "osm": ["vitória a minas", "vitória-minas"]},
+  "EFC": {"nome": "Vale S.A.", "osm": ["carajás"]},
+  "EFPO": {"nome": "Estrada de Ferro Paraná-Oeste S.A.", "osm": ["ferroeste", "paraná-oeste"]},
+  "FNS": {"nome": null, "osm": [], "aviso": "O DNIT usa um código só para a Norte-Sul, que o IBGE/ANTT divide em Tramo Norte e Tramo Central, com concessões diferentes. Descobrir em qual a área está e informar o nome."}
+}

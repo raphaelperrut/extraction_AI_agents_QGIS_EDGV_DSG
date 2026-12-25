@@ -1,0 +1,733 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "atributos": [
+   {
+    "nome": "nome",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "tipo",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "5": "Bonde",
+     "6": "Aeromóvel",
+     "7": "Trem",
+     "8": "Metrô"
+    }
+   },
+   {
+    "nome": "situacao_fisica",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Abandonada",
+     "2": "Destruída",
+     "3": "Construída",
+     "4": "Em construção"
+    }
+   },
+   {
+    "nome": "posicao_relativa",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "2": "Superfície",
+     "3": "Elevado",
+     "6": "Subterrâneo"
+    }
+   },
+   {
+    "nome": "nr_linhas",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Simples",
+     "2": "Dupla",
+     "3": "Múltipla"
+    }
+   },
+   {
+    "nome": "eletrificada",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Sim",
+     "2": "Não"
+    }
+   },
+   {
+    "nome": "bitola",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Métrica",
+     "2": "Internacional",
+     "3": "Larga",
+     "4": "Mista métrica internacional",
+     "5": "Mista métrica larga",
+     "6": "Mista internacional larga"
+    }
+   },
+   {
+    "nome": "em_arruamento",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    }
+   },
+   {
+    "nome": "jurisdicao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular"
+    }
+   },
+   {
+    "nome": "administracao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular",
+     "7": "Concessionada"
+    }
+   },
+   {
+    "nome": "concessionaria",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "tipo_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "101": "Túnel",
+     "102": "Túnel - Passagem subterrânea sob via",
+     "201": "Ponte móvel",
+     "202": "Ponte pênsil",
+     "203": "Ponte fixa",
+     "204": "Ponte estaiada",
+     "301": "Passagem elevada",
+     "302": "Viaduto",
+     "97": "Não aplicável"
+    }
+   },
+   {
+    "nome": "nome_elemento_viario",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "material_construcao_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Alvenaria",
+     "2": "Concreto",
+     "3": "Metal",
+     "4": "Rocha",
+     "5": "Madeira",
+     "97": "Não aplicável",
+     "98": "Outros"
+    }
+   },
+   {
+    "nome": "texto_edicao",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "visivel",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    }
+   }
+  ],
+  "regras": [
+   {
+    "atributo": "nome",
+    "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários",
+    "regra": "(regexp_match (nome , '^ ' ) or regexp_match (nome , '  ' ) or regexp_match (nome , ' $' ) or regexp_match (nome , '^[a-z]' ))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome",
+    "descricao": "nome - string vazia, setar atributo para null",
+    "regra": "nome is not null and length (nome) < 2",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Preencher atributo",
+    "regra": "tipo in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Incomum, confirmar atributação",
+    "regra": "tipo in (5, 6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Preencher atributo",
+    "regra": "situacao_fisica in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Incomum, confirmar atributação",
+    "regra": "situacao_fisica in (1, 2, 4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Preencher atributo",
+    "regra": "posicao_relativa in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R99_V)",
+    "regra": "tipo in (5) and not (posicao_relativa in (2, 3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R100_V)",
+    "regra": "tipo in (6) and not (posicao_relativa in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_linhas",
+    "descricao": "nr_linhas - Preencher atributo",
+    "regra": "nr_linhas in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "eletrificada",
+    "descricao": "eletrificada - Preencher atributo",
+    "regra": "eletrificada in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "eletrificada",
+    "descricao": "eletrificada - Atributo incorreto para este tipo (R102_V)",
+    "regra": "tipo in (8) and not (eletrificada in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "bitola",
+    "descricao": "bitola - Preencher atributo",
+    "regra": "bitola in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Preencher atributo",
+    "regra": "em_arruamento in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Incomum, confirmar atributação",
+    "regra": "em_arruamento in (1)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Atributo incorreto para este tipo (R104_V)",
+    "regra": "tipo in (6,7,8) and not (em_arruamento in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Preencher atributo",
+    "regra": "jurisdicao in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Incomum, confirmar atributação",
+    "regra": "jurisdicao in (6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Preencher atributo",
+    "regra": "administracao in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Incomum, confirmar atributação",
+    "regra": "administracao in (6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "concessionaria",
+    "descricao": "concessionaria - Falta atributo",
+    "regra": "(administracao in (7) and (concessionaria is NULL or concessionaria ='')) or (not(administracao in (7)) and (not(concessionaria is NULL or concessionaria ='')))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo_elemento_viario",
+    "descricao": "tipo_elemento_viario - Preencher atributo",
+    "regra": "tipo_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome_elemento_viario",
+    "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+    "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R101_V)",
+    "regra": "tipo in (7,8) and not (posicao_relativa in (2,3,6))",
+    "tipo_estilo": "Atributo incorreto"
+   }
+  ]
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "atributos": [
+   {
+    "nome": "nome",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome oficial ou consagrado da feição."
+   },
+   {
+    "nome": "tipo",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "5": "Bonde",
+     "6": "Aeromóvel",
+     "7": "Trem",
+     "8": "Metrô"
+    },
+    "descricao": "Tipo de transporte sobre trilhos (trem, metrô, bonde, aeromóvel), conforme o domínio tipo_ferrovia."
+   },
+   {
+    "nome": "situacao_fisica",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Abandonada",
+     "2": "Destruída",
+     "3": "Construída",
+     "4": "Em construção"
+    },
+    "descricao": "Situação física da ferrovia (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+   },
+   {
+    "nome": "posicao_relativa",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "2": "Superfície",
+     "3": "Elevado",
+     "6": "Subterrâneo"
+    },
+    "descricao": "Posição do trecho em relação ao terreno (superfície, elevado, subterrâneo, etc.), conforme o domínio posicao_relativa."
+   },
+   {
+    "nome": "nr_linhas",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Simples",
+     "2": "Dupla",
+     "3": "Múltipla"
+    },
+    "descricao": "Número de linhas (vias) da ferrovia no trecho (simples, dupla, múltipla), conforme o domínio nr_linhas."
+   },
+   {
+    "nome": "eletrificada",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica se o trecho é eletrificado, conforme o domínio auxiliar."
+   },
+   {
+    "nome": "bitola",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Métrica",
+     "2": "Internacional",
+     "3": "Larga",
+     "4": "Mista métrica internacional",
+     "5": "Mista métrica larga",
+     "6": "Mista internacional larga"
+    },
+    "descricao": "Bitola da via, isto é, a distância entre os trilhos (métrica, internacional, larga ou mista), conforme o domínio bitola."
+   },
+   {
+    "nome": "em_arruamento",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica se o trecho corre sobre arruamento urbano (trilho embutido na via de veículos), conforme o domínio booleano."
+   },
+   {
+    "nome": "jurisdicao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular"
+    },
+    "descricao": "Esfera de jurisdição sobre a ferrovia (federal, estadual, municipal, particular), conforme o domínio jurisdicao."
+   },
+   {
+    "nome": "administracao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular",
+     "7": "Concessionada"
+    },
+    "descricao": "Esfera que administra a ferrovia (federal, estadual, municipal, particular, concessionada), conforme o domínio administracao."
+   },
+   {
+    "nome": "concessionaria",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome da concessionária que opera a ferrovia, quando concessionada."
+   },
+   {
+    "nome": "tipo_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "101": "Túnel",
+     "102": "Túnel - Passagem subterrânea sob via",
+     "201": "Ponte móvel",
+     "202": "Ponte pênsil",
+     "203": "Ponte fixa",
+     "204": "Ponte estaiada",
+     "205": "Ponte flutuante",
+     "301": "Passagem elevada",
+     "302": "Viaduto",
+     "601": "Barragem",
+     "602": "Dique",
+     "701": "Corte",
+     "702": "Aterro",
+     "97": "Não aplicável"
+    },
+    "descricao": "Tipo de obra de arte que o trecho de ferrovia atravessa (ponte, túnel, viaduto), conforme o domínio tipo_elemento_viario; usa não aplicável quando não há obra de arte."
+   },
+   {
+    "nome": "nome_elemento_viario",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome da obra de arte atravessada pelo trecho de ferrovia."
+   },
+   {
+    "nome": "material_construcao_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Alvenaria",
+     "2": "Concreto",
+     "3": "Metal",
+     "4": "Rocha",
+     "5": "Madeira",
+     "23": "Terra",
+     "97": "Não aplicável",
+     "98": "Outros"
+    },
+    "descricao": "Material da obra de arte atravessada pelo trecho de ferrovia, conforme o domínio material_construcao."
+   },
+   {
+    "nome": "texto_edicao",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+   },
+   {
+    "nome": "visivel",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+   },
+   {
+    "nome": "carga_suport_maxima",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Carga máxima suportada pela obra de arte no trecho, em toneladas; dado de trafegabilidade de interesse militar."
+   },
+   {
+    "nome": "gabarito_vertical",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Altura livre sob a obra de arte no trecho (gabarito vertical), em metros."
+   },
+   {
+    "nome": "largura",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Largura útil da obra de arte no trecho, em metros."
+   },
+   {
+    "nome": "vao_livre",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Maior vão livre entre apoios da obra de arte no trecho, em metros."
+   },
+   {
+    "nome": "limite_legal",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Limite Internacional",
+     "2": "Limite Estadual",
+     "3": "Limite Municipal",
+     "4": "Limite Distrital",
+     "97": "Não aplicável"
+    },
+    "descricao": "Nível da divisa político-administrativa que corre sobre a linha, o mais alto em que ela ocorre (internacional, estadual, municipal ou distrital), conforme o domínio tipo_limite_legal; Não aplicável quando a linha não é limite. A divisa sobre a feição não se desenha: a feição a carrega."
+   },
+   {
+    "nome": "limite_especial",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica que a linha é também limite de área especial (terra indígena, território quilombola, assentamento, unidade de conservação, área militar) e entra na construção do limite especial de todos os regimes, conforme o domínio booleano."
+   },
+   {
+    "nome": "em_litigio",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica que o trecho, quando é limite legal, é fronteira ou divisa disputada, conforme o domínio booleano."
+   }
+  ],
+  "regras": [
+   {
+    "atributo": "nome",
+    "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários",
+    "regra": "(regexp_match (nome , '^ ' ) or regexp_match (nome , '  ' ) or regexp_match (nome , ' $' ) or regexp_match (nome , '^[a-z]' ))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome",
+    "descricao": "nome - string vazia, setar atributo para null",
+    "regra": "nome is not null and length (nome) < 2",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Preencher atributo",
+    "regra": "tipo in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Incomum, confirmar atributação",
+    "regra": "tipo in (5, 6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Preencher atributo",
+    "regra": "situacao_fisica in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Incomum, confirmar atributação",
+    "regra": "situacao_fisica in (1, 2, 4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Preencher atributo",
+    "regra": "posicao_relativa in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R99_V)",
+    "regra": "tipo in (5) and not (posicao_relativa in (2, 3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R100_V)",
+    "regra": "tipo in (6) and not (posicao_relativa in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_linhas",
+    "descricao": "nr_linhas - Preencher atributo",
+    "regra": "nr_linhas in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "eletrificada",
+    "descricao": "eletrificada - Preencher atributo",
+    "regra": "eletrificada in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "eletrificada",
+    "descricao": "eletrificada - Atributo incorreto para este tipo (R102_V)",
+    "regra": "tipo in (8) and not (eletrificada in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "bitola",
+    "descricao": "bitola - Preencher atributo",
+    "regra": "bitola in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Preencher atributo",
+    "regra": "em_arruamento in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Incomum, confirmar atributação",
+    "regra": "em_arruamento in (1)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "em_arruamento",
+    "descricao": "em_arruamento - Atributo incorreto para este tipo (R104_V)",
+    "regra": "tipo in (6,7,8) and not (em_arruamento in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Preencher atributo",
+    "regra": "jurisdicao in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Incomum, confirmar atributação",
+    "regra": "jurisdicao in (6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Preencher atributo",
+    "regra": "administracao in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Incomum, confirmar atributação",
+    "regra": "administracao in (6)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "concessionaria",
+    "descricao": "concessionaria - Falta atributo",
+    "regra": "(administracao in (7) and (concessionaria is NULL or concessionaria ='')) or (not(administracao in (7)) and (not(concessionaria is NULL or concessionaria ='')))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo_elemento_viario",
+    "descricao": "tipo_elemento_viario - Preencher atributo",
+    "regra": "tipo_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome_elemento_viario",
+    "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+    "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_relativa",
+    "descricao": "posicao_relativa - Atributo incorreto para este tipo (R101_V)",
+    "regra": "tipo in (7,8) and not (posicao_relativa in (2,3,6))",
+    "tipo_estilo": "Atributo incorreto"
+   }
+  ]
+ }
+}
