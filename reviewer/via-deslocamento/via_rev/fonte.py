@@ -1,0 +1,235 @@
+# -*- coding: utf-8 -*-
+"""Comparação com o OpenStreetMap ou outra camada de vias: o que falta, o que sobra e atributos que divergem."""
+import collections
+import json
+import math
+import urllib.parse
+
+from qgis.core import QgsBlockingNetworkRequest, QgsGeometry, QgsPointXY, NULL
+from qgis.PyQt.QtCore import QByteArray, QUrl
+from qgis.PyQt.QtNetwork import QNetworkRequest
+
+from . import nomes as N
+from .checagens import Indice, _junta, comprimento, contorno, dif_angulo, meio, ponto_em, recorta
+
+AGENTE_HTTP = b"QGIS via_rev/0.1"
+OVERPASS = "https://overpass-api.de/api/interpreter"
+OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
+# Não são via de deslocamento nesta subfase, ou o executor decide caso a caso
+FORA = {"footway", "cycleway", "steps", "corridor", "elevator", "platform", "construction", "proposed", "raceway", "bus_stop", "rest_area", "services",
+        "razed", "abandoned", "pedestrian", "service", "path", "bridleway"}
+REVEST = dict([(k, 3) for k in ("paved", "asphalt", "concrete", "concrete:plates", "concrete:lanes", "chipseal")] +
+              [(k, 4) for k in ("paving_stones", "sett", "cobblestone", "unhewn_cobblestone")] +
+              [(k, 2) for k in ("gravel", "fine_gravel", "compacted", "pebblestone")] +
+              [(k, 1) for k in ("unpaved", "ground", "dirt", "earth", "sand", "grass", "mud", "clay")])
+
+
+def _busca(url, corpo=None):
+    """HTTP pela rede do QGIS (respeita o proxy e os certificados configurados nele)."""
+    r = QNetworkRequest(QUrl(url))
+    r.setRawHeader(QByteArray(b"User-Agent"), QByteArray(AGENTE_HTTP))
+    r.setTransferTimeout(120000)
+    b = QgsBlockingNetworkRequest()
+    if corpo is None:
+        erro = b.get(r)
+    else:
+        r.setRawHeader(QByteArray(b"Content-Type"), QByteArray(b"application/x-www-form-urlencoded"))
+        erro = b.post(r, QByteArray(corpo))
+    if erro != QgsBlockingNetworkRequest.ErrorCode.NoError:
+        raise RuntimeError(f"Falha ao baixar {url.split('?')[0]}: {b.errorMessage()}")
+    return bytes(b.reply().content())
+
+
+class Fonte:
+    """Comparações com a fonte (herdada por Revisor)."""
+
+    def baixar_osm(self, folga=300):
+        """Baixa as vias do OpenStreetMap da área e guarda em osm.json. Se já houver o arquivo, usa o que está lá."""
+        g = self._area().buffer(folga, 4)
+        g.transform(self._tr(self.est["crs"], "EPSG:4326"))
+        b = g.boundingBox()
+        q = f'[out:json][timeout:90];way["highway"]({b.yMinimum():.6f},{b.xMinimum():.6f},{b.yMaximum():.6f},{b.xMaximum():.6f});(._;>;);out body;'
+        try:
+            d, origem = json.loads(_busca(OVERPASS, b"data=" + bytes(QUrl.toPercentEncoding(q))).decode("utf-8")), "Overpass"
+        except (RuntimeError, ValueError):
+            d, origem = self._osm_api(b), "API do OpenStreetMap"
+        with open(self._arq("osm.json"), "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False)
+        self._guardar("baixar_osm", servidor=origem)
+        return dict(servidor=origem, vias=sum(1 for e in d["elements"] if e["type"] == "way"))
+
+    @staticmethod
+    def _osm_api(b, quadro=0.02):
+        vistos = {}
+        nx, ny = max(1, math.ceil(b.width() / quadro)), max(1, math.ceil(b.height() / quadro))
+        if nx * ny > 60:
+            raise RuntimeError("Área grande demais para a API do OpenStreetMap; use o Overpass ou um arquivo já baixado.")
+        for i in range(nx):
+            for j in range(ny):
+                x, y = b.xMinimum() + b.width() * i / nx, b.yMinimum() + b.height() * j / ny
+                u = f"{OSM_API}?bbox={x:.6f},{y:.6f},{x + b.width() / nx:.6f},{y + b.height() / ny:.6f}"
+                for e in json.loads(_busca(u).decode("utf-8"))["elements"]:
+                    if e["type"] in ("node", "way"):
+                        vistos[(e["type"], e["id"])] = e
+        vias = [e for (t, _), e in vistos.items() if t == "way" and "highway" in e.get("tags", {})]
+        usados = {n for w in vias for n in w["nodes"]}
+        return dict(elements=[e for (t, i), e in vistos.items() if t == "node" and i in usados] + vias)
+
+    def _linhas_fonte(self, camada, campos):
+        """[(pontos em metros, tags do OSM)]"""
+        out = []
+        if camada is None:
+            with open(self._arq("osm.json"), encoding="utf-8") as f:
+                d = json.load(f)
+            t, pos = self._tr("EPSG:4326", self.est["crs"]), {}
+            for e in d["elements"]:
+                if e["type"] == "node":
+                    p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+                    pos[e["id"]] = (p.x(), p.y())
+            return [([pos[n] for n in w["nodes"] if n in pos], w.get("tags", {})) for w in d["elements"]
+                    if w["type"] == "way" and sum(n in pos for n in w["nodes"]) > 1]
+        c = self._camada(camada)
+        t = self._tr(c.crs(), self.est["crs"])
+        ret = self._tr(self.est["crs"], c.crs()).transformBoundingBox(self._area().buffer(300, 4).boundingBox())
+        for f in c.getFeatures(ret):
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            tags = {k: str(f[v]) for k, v in (campos or {}).items() if f[v] is not None and f[v] != NULL and f[v] != ""}
+            tags.setdefault("highway", "road")
+            for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
+                if len(p) > 1:
+                    out.append(([(q.x(), q.y()) for q in p], tags))
+        return out
+
+    def comparar_fonte(self, camada=None, campos=None):
+        """Compara com o osm.json baixado ou com uma camada de vias aberta, ex.: campos={"highway": "fclass", "name": "nome", "ref": "sigla"}.
+
+        Tudo aqui vira apontamento A CONFIRMAR na imagem: a fonte também erra.
+        """
+        linhas = [(p, t) for p, t in self._linhas_fonte(camada, campos) if t.get("area") != "yes"]
+        uteis = [(p, t) for p, t in linhas if t.get("highway") and t["highway"] not in FORA]
+        out, perto = [], 16.0
+        iv = Indice([(f, v["pts"]) for f, v in self.vias.items()])
+        dupla = {f for f, v in self.vias.items() if v["at"].get("canteiro_divisorio") == 1}
+        minimo = self.minimo("ponta_solta_min_mm")
+        fora_min = 0.0
+
+        def coberto(p, an, nome):
+            # uma pista ou marginal da mesma avenida está coberta pelo eixo único; outra rua ao lado, não
+            return any((d <= perto or f in dupla and d <= 28 and (not nome or N.chave(nome) == N.chave(self.vias[f]["at"].get("nome")) or self.vias[f]["at"].get("sigla")))
+                       and dif_angulo(an, a2) < 35 or d <= 4 for d, f, _, _, a2 in iv.perto(p, 40))
+        # ---- falta
+        faltas = []
+        for i, (p, t) in enumerate(uteis):
+            L = comprimento(p)
+            n = max(2, int(L // 4))
+            am = [ponto_em(p, L * (k + .5) / n) for k in range(n)]
+            livre = [self._dentro(q) and not coberto(q, a, t.get("name")) for q, a in am]
+            k = 0
+            while k < n:
+                if not livre[k]:
+                    k += 1
+                    continue
+                j = k
+                while j + 1 < n and livre[j + 1]:
+                    j += 1
+                if (j - k + 1) * L / n >= 25:
+                    s0, s1 = max(0.0, L * k / n - perto), min(L, L * (j + 1) / n + perto)
+                    faltas.append((recorta(p, s0, s1), t, i))
+                k = j + 1
+
+        def encosta(a, b, r=22.0):
+            if Indice([(0, a[0]), (1, b[0])]).cruzamentos():
+                return True
+            return any(Indice([(0, b[0])]).perto(q, r) for q in (a[0][0], a[0][-1])) or any(Indice([(0, a[0])]).perto(q, r) for q in (b[0][0], b[0][-1]))
+        for g in _junta(faltas, encosta):
+            soltas = 0
+            tot = sum(comprimento(x[0]) for x in g)
+            for x in g:
+                for q in (x[0][0], x[0][-1]):
+                    outros = [y for y in g if y is not x and Indice([(0, y[0])]).perto(q, 22)]
+                    if not outros and not iv.perto(q, 22) and self._borda(q) > 22:
+                        soltas += 1
+            ligadas = sum(1 for x in g for q in (x[0][0], x[0][-1]) if iv.perto(q, 22) or self._borda(q) <= 22)
+            if ligadas < 2 and tot < minimo:
+                fora_min += tot
+                continue  # sem saída menor que o mínimo: não extrair está certo
+            nomes = sorted({N.nome_proprio(x[1].get("name")) or x[1].get("ref") or "sem nome" for x in g})
+            r = [math.atan2(x[0][-1][1] - x[0][0][1], x[0][-1][0] - x[0][0][0]) for x in g]
+            if len(g) >= 3 or len(g) == 2 and dif_angulo(*r) > 30:  # ruas que se cruzam: falta um pedaço da malha
+                pts = [q for x in g for q in x[0]]
+                out.append(dict(cod="F01", grav="confirmar", tipo="a", geom=contorno(pts, 10), vias=[],
+                                desc=f"Faltam vias nesta área: cerca de {tot:.0f} m na fonte ({', '.join(nomes)})"[:230]))
+            else:
+                for x in g:
+                    out.append(dict(cod="F01", grav="confirmar", tipo="l", geom=x[0], vias=[],
+                                    desc=f"Falta via: {N.nome_proprio(x[1].get('name')) or x[1].get('ref') or 'sem nome na fonte'}, cerca de {comprimento(x[0]):.0f} m"))
+        # ---- sobra e atributos
+        it = Indice([(i, p) for i, (p, _) in enumerate(linhas)])
+        util = {i for i, (_, t) in enumerate(linhas) if t.get("highway") and t["highway"] not in FORA}
+        for f, v in self.vias.items():
+            m = meio(v["pts"])
+            if not self._dentro(m):
+                continue
+            L = comprimento(v["pts"])
+            n = max(3, int(L // 8))
+            votos, nada = collections.Counter(), 0
+            for k in range(n):
+                q, a = ponto_em(v["pts"], L * (k + .5) / n)
+                viz = [(d, i) for d, i, _, _, a2 in it.perto(q, 40 if f in dupla else 20) if dif_angulo(a, a2) < 30]
+                nada += not viz
+                viz = [i for d, i in viz if i in util]
+                if f in dupla:  # o eixo fica no meio das pistas: a marginal pode estar mais perto que a pista
+                    s = set(N.siglas(v["at"].get("sigla")))
+                    viz.sort(key=lambda i: not (s & set(N.siglas(linhas[i][1].get("ref"))) or v["at"].get("nome") and N.chave(linhas[i][1].get("name")) == N.chave(v["at"]["nome"])))
+                if viz:
+                    votos[viz[0]] += 1
+            if nada > 0.6 * n and L > 25:
+                out.append(dict(cod="F02", grav="confirmar", tipo="l", geom=v["pts"], vias=[f], desc="Via sem correspondente na fonte: existe na imagem?"))
+                continue
+            if sum(votos.values()) < 0.6 * n:
+                continue
+            tg = collections.defaultdict(collections.Counter)
+            for i, c in votos.items():
+                for k in ("name", "ref", "surface", "highway", "bridge"):
+                    tg[k][linhas[i][1].get(k)] += c
+            maior = {k: c.most_common(1)[0][0] for k, c in tg.items()}
+            at, nome = v["at"], N.nome_proprio(maior["name"])
+            alca = str(maior["highway"]).endswith("_link")
+
+            def ap(campo, txt):
+                out.append(dict(cod="F03", grav="confirmar", tipo="p", geom=m, vias=[f], campo=campo, desc=txt))
+            acento = N.chave(nome) == N.chave(at.get("nome")) and sum(ord(x) > 127 for x in at.get("nome") or "") > sum(ord(x) > 127 for x in nome or "")
+            if nome and nome != at.get("nome") and not (tg["name"].get(at.get("nome")) or alca or acento or at.get("sigla") and not at.get("nome")):
+                ap("nome", f"nome: {at.get('nome') or 'vazio'}; a fonte diz {nome}")
+            ref = [] if alca else N.siglas(maior["ref"])
+            tem = N.siglas(at.get("sigla"))
+            if set(ref) - set(tem) or (tem and maior["highway"] and camada is None and not ref and at.get("tipo") != 7):
+                ap("sigla", f"sigla: {at.get('sigla') or 'vazia'}; a fonte diz {';'.join(ref) or 'nenhuma'}")
+            r = REVEST.get(maior["surface"])
+            if r and at.get("revestimento") != r and at.get("tipo") not in (3, 6):
+                ap("revestimento", f"revestimento: {at.get('revestimento')}; a fonte diz {r} ({maior['surface']})")
+            esp = {"track": (3, 6), "motorway": (2, 4), "trunk": (2, 4)}.get(maior["highway"])
+            if esp and at.get("tipo") not in esp:
+                ap("tipo", f"tipo: {at.get('tipo')}; a fonte diz {maior['highway']}")
+            elif not esp and maior["highway"] != "road" and at.get("tipo") in (3, 4, 6) or alca and at.get("tipo") in (3, 6):
+                ap("tipo", f"tipo: {at.get('tipo')}; a fonte diz {maior['highway']}")
+            if maior["bridge"] not in (None, "no") and at.get("tipo_elemento_viario") in (97, None):
+                ap("tipo_elemento_viario", "tipo_elemento_viario: 97; a fonte diz que há ponte ou viaduto")
+        # a mesma divergência de sigla ao longo da rodovia é uma pergunta só
+        juntos, resto = {}, []
+        for x in out:
+            if x.get("campo") != "sigla":
+                resto.append(x)
+            elif x["desc"] in juntos:
+                juntos[x["desc"]]["vias"] += x["vias"]
+            else:
+                juntos[x["desc"]] = x
+        for x in juntos.values():
+            if len(x["vias"]) > 1:
+                x["desc"] += f" ({len(x['vias'])} trechos)"
+        out = resto + list(juntos.values())
+        self._entra(out, "F")
+        self._guardar("comparar_fonte", fonte=str(camada or "osm.json"), linhas=len(uteis), apontamentos=len(out))
+        return dict(linhas_da_fonte=len(uteis), apontamentos=dict(collections.Counter(x["cod"] for x in out)),
+                    sem_saida_menor_que_o_minimo_m=round(fora_min), proximo="triagem(): confira na imagem")
