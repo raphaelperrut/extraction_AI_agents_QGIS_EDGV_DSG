@@ -53,23 +53,53 @@ Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 f
 
 ### Ferrovia
 
+Testes em três áreas: Guaramirim/SC, pátio Boa Vista, em Campinas/SP, e Indubrasil, em Campo Grande/MS.
+
 #### Executor
 
-Só entra no banco ferrovia construída. A planejada fica de fora e é listada no relatório. Em Guaramirim/SC, ela aparece tracejada em vermelho.
+O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStreetMap estava até 5,3 m fora.
+
+![Linha do OpenStreetMap fora dos trilhos, à esquerda, e linha entregue pelo agente, à direita](docs/figuras/ferrovia_executor_ajuste.jpg)
+
+**Guaramirim/SC.** Só entra no banco ferrovia construída. A planejada, tracejada em vermelho, fica de fora e é listada no relatório.
 
 ![Ferrovias extraídas em Guaramirim/SC, com a ferrovia planejada tracejada, fora do banco](docs/figuras/ferrovia_executor_mapa.jpg)
 
-Atributos preenchidos em outro teste, no pátio Boa Vista, em Campinas/SP:
+![Tabela de atributos das ferrovias extraídas em Guaramirim/SC](docs/figuras/ferrovia_executor_tabela_guaramirim.png)
+
+**Campinas/SP.** Pátio com linhas simples, duplas e múltiplas, viadutos e bitolas larga e mista.
+
+![Ferrovias extraídas no pátio Boa Vista, em Campinas/SP](docs/figuras/ferrovia_executor_mapa_campinas.jpg)
 
 ![Tabela de atributos das ferrovias extraídas em Campinas/SP](docs/figuras/ferrovia_executor_tabela.png)
 
+**Indubrasil, Campo Grande/MS.** Em laranja, os trechos que o agente interpretou como abandonados, por haver casas ou mato sobre o leito.
+
+![Ferrovias extraídas em Indubrasil, com os trechos abandonados em laranja](docs/figuras/ferrovia_executor_mapa_indubrasil.jpg)
+
+![Tabela de atributos das ferrovias extraídas em Indubrasil](docs/figuras/ferrovia_executor_tabela_indubrasil.png)
+
 #### Revisor
 
-Também aqui os erros foram inseridos de propósito. Um deles foi a ferrovia planejada, posta no banco como se estivesse construída: é a flag 1.
+Também aqui os erros foram inseridos de propósito. O número no mapa é o da flag na tabela.
+
+**Guaramirim/SC.** Um dos erros foi a ferrovia planejada, posta no banco como se estivesse construída: é a flag 1.
 
 ![Flags do revisor de ferrovia em Guaramirim/SC](docs/figuras/ferrovia_revisor_flags.jpg)
 
-![Tabela com as dez flags de Guaramirim/SC](docs/figuras/ferrovia_revisor_tabela_flags.png)
+![Tabela com as 10 flags de Guaramirim/SC](docs/figuras/ferrovia_revisor_tabela_flags.png)
+
+**Campinas/SP**
+
+![Flags do revisor de ferrovia em Campinas/SP](docs/figuras/ferrovia_revisor_flags_campinas.jpg)
+
+![Tabela com as 28 flags de Campinas/SP](docs/figuras/ferrovia_revisor_tabela_flags_campinas.png)
+
+**Indubrasil, Campo Grande/MS**
+
+![Flags do revisor de ferrovia em Indubrasil](docs/figuras/ferrovia_revisor_flags_indubrasil.jpg)
+
+![Tabela com as 11 flags de Indubrasil](docs/figuras/ferrovia_revisor_tabela_flags_indubrasil.png)
 
 Imagem de fundo: Google Satellite. Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 
