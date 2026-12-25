@@ -1,9 +1,11 @@
 """Gera em dist/ um zip para cada agente de extractor/ e reviewer/.
 
 Uso: python empacotar.py
-Um agente é uma subpasta que tem SKILL.md. O zip leva também a licença.
+Um agente é uma subpasta que tem SKILL.md. A versão no nome do zip vem do
+LEIA-ME.md ("Versão X.Y.Z"). O zip leva também a licença.
 Só depende da biblioteca padrão do Python.
 """
+import re
 import zipfile
 from pathlib import Path
 
@@ -20,7 +22,10 @@ def main():
         return
     DIST.mkdir(exist_ok=True)
     for grupo, pasta in agentes:
-        destino = DIST / f"{grupo}_{pasta.name}.zip"
+        leia = pasta / "LEIA-ME.md"
+        versao = re.search(r"Versão (\d+\.\d+\.\d+)", leia.read_text("utf-8")) if leia.exists() else None
+        sufixo = f"_v{versao[1]}" if versao else ""
+        destino = DIST / f"{grupo}_{pasta.name}{sufixo}.zip"
         with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
             for arq in sorted(pasta.rglob("*")):
                 if arq.is_file() and "__pycache__" not in arq.parts:

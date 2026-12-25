@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Nenhum agente foi publicado ainda. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** O primeiro agente, de via de deslocamento, está em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -10,22 +10,26 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | Em construção | Não iniciada |
+| Via de deslocamento | [0.1.1, em teste](extractor/via-deslocamento/LEIA-ME.md) | Não iniciada |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Como os agentes se dividem
 
-1. **Executor** (`extractor`): desenha as feições da subfase sobre a imagem e preenche os atributos.
+1. **Executor** (`extractor`): ajusta à imagem as feições das fontes disponíveis, desenha as que faltam nelas e preenche os atributos.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
 
+## Começar
+
+Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/extraction_AI_agents_QGIS_EDGV_DSG/releases), descompacte e siga o `LEIA-ME.md` que vem nele. Não use o "Source code" da release, que traz o repositório inteiro.
+
 ## Do que você vai precisar
 
-- QGIS com um servidor MCP ativo.
+- QGIS com um servidor MCP ativo. O agente de via de deslocamento foi testado no QGIS 4.2.3 com o complemento QGIS MCP.
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
-- Uma imagem de fundo: arquivo local ou serviço, como WMS.
+- Uma imagem de fundo com licença para esse uso: arquivo local ou serviço, como WMS.
 
 A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.md` da pasta dele.
 

@@ -1,0 +1,897 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "atributos": [
+   {
+    "nome": "nome",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "tipo",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "2": "Estrada/Rodovia",
+     "3": "Caminho carroçável",
+     "4": "Auto-estrada",
+     "5": "Arruamento",
+     "6": "Trilha ou Picada"
+    }
+   },
+   {
+    "nome": "revestimento",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Leito natural",
+     "2": "Revestimento primário (solto)",
+     "3": "Pavimentado",
+     "4": "Calçado"
+    }
+   },
+   {
+    "nome": "trafego",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Permanente",
+     "2": "Periódico"
+    }
+   },
+   {
+    "nome": "nr_faixas",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "nr_pistas",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "canteiro_divisorio",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    }
+   },
+   {
+    "nome": "situacao_fisica",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Abandonada",
+     "2": "Destruída",
+     "3": "Construída",
+     "4": "Em construção"
+    }
+   },
+   {
+    "nome": "jurisdicao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual"
+    }
+   },
+   {
+    "nome": "sigla",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "administracao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "7": "Concessionada"
+    }
+   },
+   {
+    "nome": "concessionaria",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "tipo_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "101": "Túnel",
+     "102": "Túnel - Passagem subterrânea sob via",
+     "201": "Ponte móvel",
+     "202": "Ponte pênsil",
+     "203": "Ponte fixa",
+     "204": "Ponte estaiada",
+     "301": "Passagem elevada",
+     "302": "Viaduto",
+     "401": "Travessia - Vau natural",
+     "402": "Travessia - Vau construído",
+     "97": "Não aplicável"
+    }
+   },
+   {
+    "nome": "nome_elemento_viario",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "posicao_pista_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "12": "Adjacentes",
+     "13": "Superpostas",
+     "97": "Não aplicável"
+    }
+   },
+   {
+    "nome": "material_construcao_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Alvenaria",
+     "2": "Concreto",
+     "3": "Metal",
+     "4": "Rocha",
+     "5": "Madeira",
+     "97": "Não aplicável",
+     "98": "Outros"
+    }
+   },
+   {
+    "nome": "texto_edicao",
+    "tipo": "varchar(255)",
+    "obrigatorio": false
+   },
+   {
+    "nome": "visivel",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    }
+   },
+   {
+    "nome": "ordem_simbologia",
+    "tipo": "integer",
+    "obrigatorio": false
+   }
+  ],
+  "regras": [
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R126_V)",
+    "regra": "tipo in (3,5,6) and not (administracao in (0))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R118_V)",
+    "regra": "tipo in (2) and not (administracao in (0,1,2,7))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R134_V)",
+    "regra": "tipo in (4) and not (administracao in (1,2,7))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "canteiro_divisorio",
+    "descricao": "canteiro_divisorio - Atributo incorreto para este tipo (R123_V)",
+    "regra": "tipo in (3,6) and not (canteiro_divisorio in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "canteiro_divisorio",
+    "descricao": "canteiro_divisorio - Auto-estrada deve ter canteiro divisório",
+    "regra": "tipo in (4) and not (canteiro_divisorio in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "concessionaria",
+    "descricao": "concessionaria - Falta atributo (R107_V)",
+    "regra": "(administracao in (7) and (concessionaria is NULL or concessionaria ='')) or ( not(administracao in (7)) and ( not (concessionaria is NULL or concessionaria ='')))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R117_V)",
+    "regra": "tipo in (2) and not (jurisdicao in (0,1,2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R125_V)",
+    "regra": "tipo in (3,5,6) and not (jurisdicao in (0))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R133_V)",
+    "regra": "tipo in (4) and not (jurisdicao in (1,2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Vau natural não tem material de construção, usar Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (401) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome_elemento_viario",
+    "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+    "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R113_V)",
+    "regra": "tipo in (2,5) and not (nr_faixas >=1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Incomum, confirmar atributação (R114_A)",
+    "regra": "tipo in (2) and nr_faixas > 4",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R121_V)",
+    "regra": "tipo in (3,6) and not (nr_faixas =1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R130_V)",
+    "regra": "tipo in (4) and not (nr_faixas >=4)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo deve ser numérico",
+    "regra": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R115_V)",
+    "regra": "tipo in (2,5) and not (nr_pistas >=1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - relacionamento com canterio_divisorio incorreto (R116_V)",
+    "regra": "canteiro_divisorio in (1) and not (nr_pistas >1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R122_V)",
+    "regra": "tipo in (3,6) and not (nr_pistas =1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R131_V)",
+    "regra": "tipo in (4) and not (nr_pistas >=2)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Incomum, confirmar atributação (R132_V)",
+    "regra": "nr_pistas > 2",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo deve ser numérico",
+    "regra": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Elemento viário preenchido exige posição das pistas preenchida",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and posicao_pista_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Sem elemento viário, posição das pistas deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (posicao_pista_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Incomum, relacionamento com nr_pistas (análogo à R88)",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and ((nr_pistas <= 1 and not (posicao_pista_elemento_viario in (97))) or (nr_pistas > 1 and not (posicao_pista_elemento_viario in (12,13))))",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Incomum, confirmar atributação (R112_A)",
+    "regra": "tipo not in (5) and revestimento in (4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Atributo incorreto para este tipo (R119_V)",
+    "regra": "tipo in (3,6) and not (revestimento in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Atributo incorreto para este tipo (R128_V)",
+    "regra": "tipo in (4) and not (revestimento in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Falta atributo ou atributo errado para a jurisdição (R135_V)",
+    "regra": "(sigla is not NULL and not (jurisdicao in (1,2))) or (jurisdicao in (1,2) and sigla is NULL)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Rodovia Federal sem sigla BR (R136_V)",
+    "regra": "jurisdicao in (1) and not (array_contains( array_foreach( string_to_array( sigla,';'),(regexp_match( @element, '^BR-\\\\d\\\\d\\\\d$'))), true))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Rodovia Estadual com sigla BR (R137_V)",
+    "regra": "jurisdicao in (2) and (array_contains( array_foreach( string_to_array( sigla,';'),(regexp_match( @element, '^BR-\\\\d\\\\d\\\\d$'))), true)) and (array_contains( array_foreach( string_to_array( sigla,';'),not ( regexp_match( @element, '^(AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO)-\\\\d\\\\d\\\\d$'))), true))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Atributo incorreto para este tipo (R124_V)",
+    "regra": "tipo in (3,6) and not (situacao_fisica in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Incomum, confirmar atributação (R127_V)",
+    "regra": "tipo in (4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Atributo incorreto para este tipo (R120_V)",
+    "regra": "tipo in (3,6) and not (trafego in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Atributo incorreto para este tipo (R129_V)",
+    "regra": "tipo in (4,5) and not (trafego in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Incomum, estrada com tráfego periódico",
+    "regra": "tipo in (2) and trafego in (2)",
+    "tipo_estilo": "Atributo incomum"
+   }
+  ]
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "atributos": [
+   {
+    "nome": "nome",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome oficial ou consagrado da feição."
+   },
+   {
+    "nome": "tipo",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "2": "Estrada/Rodovia",
+     "3": "Caminho carroçável",
+     "4": "Auto-estrada",
+     "5": "Arruamento",
+     "6": "Trilha ou Picada",
+     "7": "Alça de acesso / Rotatória"
+    },
+    "descricao": "Categoria da via terrestre (rodovia, auto-estrada, caminho carroçável, arruamento, trilha, alça de acesso), conforme o domínio tipo_via_deslocamento."
+   },
+   {
+    "nome": "revestimento",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Leito natural",
+     "2": "Revestimento primário (solto)",
+     "3": "Pavimentado",
+     "4": "Calçado"
+    },
+    "descricao": "Revestimento da via (leito natural, primário, pavimentado, calçado), conforme o domínio revestimento."
+   },
+   {
+    "nome": "trafego",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Permanente",
+     "2": "Periódico"
+    },
+    "descricao": "Regime de tráfego da via ao longo do ano (permanente ou periódico), conforme o domínio trafego."
+   },
+   {
+    "nome": "nr_faixas",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Número de faixas de rolamento da via."
+   },
+   {
+    "nome": "nr_pistas",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Número de pistas (conjuntos de faixas de mesmo sentido) da via."
+   },
+   {
+    "nome": "canteiro_divisorio",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica a presença de canteiro central separando as pistas, conforme o domínio auxiliar."
+   },
+   {
+    "nome": "situacao_fisica",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Abandonada",
+     "2": "Destruída",
+     "3": "Construída",
+     "4": "Em construção"
+    },
+    "descricao": "Situação física da via (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+   },
+   {
+    "nome": "jurisdicao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular"
+    },
+    "descricao": "Esfera de jurisdição sobre a via (federal, estadual, municipal, particular), conforme o domínio jurisdicao."
+   },
+   {
+    "nome": "sigla",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Sigla oficial da rodovia (por exemplo, BR-101, SP-070), base do rótulo do escudo na carta."
+   },
+   {
+    "nome": "administracao",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecida",
+     "1": "Federal",
+     "2": "Estadual",
+     "3": "Municipal",
+     "6": "Particular",
+     "7": "Concessionada"
+    },
+    "descricao": "Esfera que administra a via (federal, estadual, municipal, particular, concessionada), conforme o domínio administracao."
+   },
+   {
+    "nome": "concessionaria",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome da concessionária que opera a via, quando concessionada."
+   },
+   {
+    "nome": "tipo_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "101": "Túnel",
+     "102": "Túnel - Passagem subterrânea sob via",
+     "201": "Ponte móvel",
+     "202": "Ponte pênsil",
+     "203": "Ponte fixa",
+     "204": "Ponte estaiada",
+     "205": "Ponte flutuante",
+     "301": "Passagem elevada",
+     "302": "Viaduto",
+     "401": "Travessia - Vau natural",
+     "402": "Travessia - Vau construído",
+     "601": "Barragem",
+     "602": "Dique",
+     "701": "Corte",
+     "702": "Aterro",
+     "97": "Não aplicável"
+    },
+    "descricao": "Tipo de obra de arte que o trecho de via atravessa (ponte, túnel, viaduto), conforme o domínio tipo_elemento_viario; usa não aplicável quando não há obra de arte."
+   },
+   {
+    "nome": "nome_elemento_viario",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Nome da obra de arte atravessada pelo trecho de via."
+   },
+   {
+    "nome": "posicao_pista_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "12": "Adjacentes",
+     "13": "Superpostas",
+     "97": "Não aplicável"
+    },
+    "descricao": "Disposição das pistas na obra de arte atravessada (adjacentes ou superpostas), conforme o domínio posicao_pista."
+   },
+   {
+    "nome": "material_construcao_elemento_viario",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "0": "Desconhecido",
+     "1": "Alvenaria",
+     "2": "Concreto",
+     "3": "Metal",
+     "4": "Rocha",
+     "5": "Madeira",
+     "23": "Terra",
+     "97": "Não aplicável",
+     "98": "Outros"
+    },
+    "descricao": "Material da obra de arte atravessada pelo trecho de via, conforme o domínio material_construcao."
+   },
+   {
+    "nome": "texto_edicao",
+    "tipo": "varchar(255)",
+    "obrigatorio": false,
+    "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+   },
+   {
+    "nome": "visivel",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+   },
+   {
+    "nome": "ordem_simbologia",
+    "tipo": "integer",
+    "obrigatorio": false
+   },
+   {
+    "nome": "carga_suport_maxima",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Carga máxima suportada pela obra de arte no trecho, em toneladas; dado de trafegabilidade de interesse militar."
+   },
+   {
+    "nome": "gabarito_vertical",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Altura livre sob a obra de arte no trecho (gabarito vertical), em metros."
+   },
+   {
+    "nome": "largura",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Largura útil da obra de arte no trecho, em metros."
+   },
+   {
+    "nome": "vao_livre",
+    "tipo": "real",
+    "obrigatorio": false,
+    "descricao": "Maior vão livre entre apoios da obra de arte no trecho, em metros."
+   },
+   {
+    "nome": "limite_legal",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Limite Internacional",
+     "2": "Limite Estadual",
+     "3": "Limite Municipal",
+     "4": "Limite Distrital",
+     "97": "Não aplicável"
+    },
+    "descricao": "Nível da divisa político-administrativa que corre sobre a linha, o mais alto em que ela ocorre (internacional, estadual, municipal ou distrital), conforme o domínio tipo_limite_legal; Não aplicável quando a linha não é limite. A divisa sobre a feição não se desenha: a feição a carrega."
+   },
+   {
+    "nome": "limite_especial",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica que a linha é também limite de área especial (terra indígena, território quilombola, assentamento, unidade de conservação, área militar) e entra na construção do limite especial de todos os regimes, conforme o domínio booleano."
+   },
+   {
+    "nome": "em_litigio",
+    "tipo": "smallint",
+    "obrigatorio": true,
+    "valores": {
+     "1": "Sim",
+     "2": "Não"
+    },
+    "descricao": "Indica que o trecho, quando é limite legal, é fronteira ou divisa disputada, conforme o domínio booleano."
+   }
+  ],
+  "regras": [
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R126_V)",
+    "regra": "tipo in (3,5,6) and not (administracao in (0))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R118_V)",
+    "regra": "tipo in (2) and not (administracao in (0,1,2,7))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "administracao",
+    "descricao": "administracao - Atributo incorreto para este tipo (R134_V)",
+    "regra": "tipo in (4) and not (administracao in (1,2,7))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "canteiro_divisorio",
+    "descricao": "canteiro_divisorio - Atributo incorreto para este tipo (R123_V)",
+    "regra": "tipo in (3,6) and not (canteiro_divisorio in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "canteiro_divisorio",
+    "descricao": "canteiro_divisorio - Auto-estrada deve ter canteiro divisório",
+    "regra": "tipo in (4) and not (canteiro_divisorio in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "concessionaria",
+    "descricao": "concessionaria - Falta atributo (R107_V)",
+    "regra": "(administracao in (7) and (concessionaria is NULL or concessionaria ='')) or ( not(administracao in (7)) and ( not (concessionaria is NULL or concessionaria ='')))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R117_V)",
+    "regra": "tipo in (2) and not (jurisdicao in (0,1,2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R125_V)",
+    "regra": "tipo in (3,5,6) and not (jurisdicao in (0))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "jurisdicao",
+    "descricao": "jurisdicao - Atributo incorreto para este tipo (R133_V)",
+    "regra": "tipo in (4) and not (jurisdicao in (1,2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "material_construcao_elemento_viario",
+    "descricao": "material_construcao_elemento_viario - Vau natural não tem material de construção, usar Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (401) and not (material_construcao_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nome_elemento_viario",
+    "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+    "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R113_V)",
+    "regra": "tipo in (2,5) and not (nr_faixas >=1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Incomum, confirmar atributação (R114_A)",
+    "regra": "tipo in (2) and nr_faixas > 4",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R121_V)",
+    "regra": "tipo in (3,6) and not (nr_faixas =1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R130_V)",
+    "regra": "tipo in (4) and not (nr_faixas >=4)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_faixas",
+    "descricao": "nr_faixas - Atributo deve ser numérico",
+    "regra": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R115_V)",
+    "regra": "tipo in (2,5) and not (nr_pistas >=1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - relacionamento com canterio_divisorio incorreto (R116_V)",
+    "regra": "canteiro_divisorio in (1) and not (nr_pistas >1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R122_V)",
+    "regra": "tipo in (3,6) and not (nr_pistas =1)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R131_V)",
+    "regra": "tipo in (4) and not (nr_pistas >=2)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Incomum, confirmar atributação (R132_V)",
+    "regra": "nr_pistas > 2",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "nr_pistas",
+    "descricao": "nr_pistas - Atributo deve ser numérico",
+    "regra": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Elemento viário preenchido exige posição das pistas preenchida",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and posicao_pista_elemento_viario in (9999)",
+    "tipo_estilo": "Preencher atributo"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Sem elemento viário, posição das pistas deve ser Não aplicável (97)",
+    "regra": "tipo_elemento_viario in (97) and not (posicao_pista_elemento_viario in (97))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "posicao_pista_elemento_viario",
+    "descricao": "posicao_pista_elemento_viario - Incomum, relacionamento com nr_pistas (análogo à R88)",
+    "regra": "not (tipo_elemento_viario in (97, 9999)) and ((nr_pistas <= 1 and not (posicao_pista_elemento_viario in (97))) or (nr_pistas > 1 and not (posicao_pista_elemento_viario in (12,13))))",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Incomum, confirmar atributação (R112_A)",
+    "regra": "tipo not in (5) and revestimento in (4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Atributo incorreto para este tipo (R119_V)",
+    "regra": "tipo in (3,6) and not (revestimento in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "revestimento",
+    "descricao": "revestimento - Atributo incorreto para este tipo (R128_V)",
+    "regra": "tipo in (4) and not (revestimento in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Falta atributo ou atributo errado para a jurisdição (R135_V)",
+    "regra": "(sigla is not NULL and not (jurisdicao in (1,2))) or (jurisdicao in (1,2) and sigla is NULL)",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Rodovia Federal sem sigla BR (R136_V)",
+    "regra": "jurisdicao in (1) and not (array_contains( array_foreach( string_to_array( sigla,';'),(regexp_match( @element, '^BR-\\\\d\\\\d\\\\d$'))), true))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "sigla",
+    "descricao": "sigla - Rodovia Estadual com sigla BR (R137_V)",
+    "regra": "jurisdicao in (2) and (array_contains( array_foreach( string_to_array( sigla,';'),(regexp_match( @element, '^BR-\\\\d\\\\d\\\\d$'))), true)) and (array_contains( array_foreach( string_to_array( sigla,';'),not ( regexp_match( @element, '^(AC|AL|AM|AP|BA|CE|DF|ES|GO|MA|MG|MS|MT|PA|PB|PE|PI|PR|RJ|RN|RO|RR|RS|SC|SE|SP|TO)-\\\\d\\\\d\\\\d$'))), true))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "situacao_fisica",
+    "descricao": "situacao_fisica - Atributo incorreto para este tipo (R124_V)",
+    "regra": "tipo in (3,6) and not (situacao_fisica in (3))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "tipo",
+    "descricao": "tipo - Incomum, confirmar atributação (R127_V)",
+    "regra": "tipo in (4)",
+    "tipo_estilo": "Atributo incomum"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Atributo incorreto para este tipo (R120_V)",
+    "regra": "tipo in (3,6) and not (trafego in (2))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Atributo incorreto para este tipo (R129_V)",
+    "regra": "tipo in (4,5) and not (trafego in (1))",
+    "tipo_estilo": "Atributo incorreto"
+   },
+   {
+    "atributo": "trafego",
+    "descricao": "trafego - Incomum, estrada com tráfego periódico",
+    "regra": "tipo in (2) and trafego in (2)",
+    "tipo_estilo": "Atributo incomum"
+   }
+  ]
+ }
+}
