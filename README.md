@@ -22,7 +22,7 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Exemplos
 
-Resultados de teste no trevo da BR-163 com a BR-262, em Campo Grande/MS.
+Resultados de teste em Campo Grande/MS. Salvo indicação, a área é o trevo da BR-163 com a BR-262.
 
 ### Executor
 
@@ -43,6 +43,10 @@ Para testar o revisor, foram inseridos erros de propósito nas vias. As flags qu
 ![Flags do revisor em pontos, linhas e áreas sobre as vias](docs/figuras/revisor_flags.jpg)
 
 ![Nove erros apontados pelo revisor, vistos de perto](docs/figuras/revisor_exemplos.jpg)
+
+Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 flags de outro teste, em um bairro de Campo Grande, também com erros inseridos de propósito. As colunas `id`, `geocodigo` e `subfase_id` estão ocultas. A flag 6 dos pontos era efeito de outro erro e não aparece mais na versão 0.1.0.
+
+![Tabela das flags do revisor nas camadas aux_revisao_p, aux_revisao_l e aux_revisao_a](docs/figuras/revisor_tabela_flags.png)
 
 Imagem de fundo: Google Satellite. Vias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 
