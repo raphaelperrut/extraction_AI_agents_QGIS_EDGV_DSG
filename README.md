@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação e de interseção de hidrografia com transporte estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte e de topônimos estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -14,9 +14,10 @@ Cada agente cuida de uma subfase da extração.
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
-| Vegetação | [0.1.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
+| Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
+| Topônimos | [0.1.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -235,7 +236,7 @@ O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculo
 Testes em duas cidades:
 
 - **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia, a hidrografia e a área edificada extraídas pelos agentes deste repositório.
-- **Palmas/TO**, duas áreas, com 19,76 km² no total. Esses limites vieram da carta oficial 1:25.000, por isso só as tabelas estão aqui.
+- **Palmas/TO**, duas áreas, com 19,76 km² no total. Esses limites vieram da carta oficial 1:25.000, por isso aqui só entram as tabelas e um recorte sem linhas dela.
 
 #### Executor
 
@@ -251,6 +252,12 @@ O agente separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo d
 
 ![Tabela com os tipos, os atributos e os hectares dos 172 centroides de Palmas](docs/figuras/vegetacao_executor_tabela_palmas.png)
 
+Onde há brejo ou pântano, o agente cria também o polígono de **terreno sujeito a inundação**, com o mesmo contorno. Fora do brejo, esse terreno só entra com uma fonte ou com um motivo escrito.
+
+![Imagem de um brejo em Palmas e, ao lado, o terreno sujeito a inundação extraído sobre ele](docs/figuras/vegetacao_executor_tsi_palmas.jpg)
+
+![Tabela com os atributos e os hectares dos quatro terrenos sujeitos a inundação de Palmas](docs/figuras/vegetacao_executor_tabela_tsi_palmas.jpg)
+
 #### Revisor
 
 **Campo Grande.** O revisor achou os 22 erros inseridos de propósito. O número é otimista, porque ele já conhecia a área e a lista de erros.
@@ -262,6 +269,16 @@ O agente separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo d
 **Palmas.** Sem abrir a lista de erros, o revisor achou 61 dos 64: os 51 que as regras alcançam e 10 dos 13 que só a imagem mostra.
 
 ![Tabela com as 78 flags das duas áreas de Palmas](docs/figuras/vegetacao_revisor_tabela_flags_palmas.png)
+
+**Terreno sujeito a inundação.** Num teste à parte, também em Palmas, o revisor achou os 42 erros inseridos:
+
+| | Área sul | Área norte | Total |
+|---|---|---|---|
+| Erros inseridos | 33 | 9 | 42 |
+| Achados | 33 | 9 | 42 |
+| Flags criadas | 40 | 9 | 49 |
+
+São erros que uma regra pega, e o mesmo autor escreveu o detector e a lista de erros. O teste não mede a várzea que só um olho treinado vê.
 
 ### Edificação
 
@@ -338,11 +355,39 @@ O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois
 
 ![Tabela com as 30 flags da maior área de Palmas](docs/figuras/intersecao_revisor_tabela_flags_palmas.png)
 
+### Topônimos
+
+Teste em duas folhas 1:25.000 de Palmas/TO, com 379 km² no total. Os mapas desse teste mostram linhas da carta oficial, por isso só as tabelas estão aqui. Os nomes nelas foram lidos da carta 1:25.000 da DSG e do OpenStreetMap.
+
+#### Executor
+
+O agente reúne nomes de cartas antigas, do IBGE e do OpenStreetMap, confere o lugar na imagem e grava localidades e topônimos fisiográficos, como serra, morro e praia. A fonte de cada nome vai para o campo `observacao`.
+
+| | Folha do Jaú | Folha de Luzimangues |
+|---|---|---|
+| Topônimos gravados | 28 | 51 |
+| Nomes no vetor oficial | 32 | 53 |
+| Achados com carta e OpenStreetMap | 26 | 49 |
+| Achados só com o OpenStreetMap | não medido | 12 |
+
+- **A carta lida foi a própria carta oficial.** O teste mede a leitura, não a completude com uma carta antiga de verdade.
+- **O IBGE só foi testado com pontos simulados.**
+- Sem carta antiga nem IBGE, falta a maior parte dos nomes.
+
+![Tabela com os atributos e a fonte dos 28 topônimos da folha do Jaú](docs/figuras/toponimos_executor_tabela.png)
+
+#### Revisor
+
+O revisor achou 62 dos 65 erros inseridos de propósito. Os três perdidos mostraram defeitos no programa, que foram corrigidos. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e a leitura da carta foi a mesma do executor.
+
+![Tabela com as 38 flags da folha de Luzimangues](docs/figuras/toponimos_revisor_tabela_flags.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
+- Nomes das tabelas de topônimos: carta 1:25.000 da DSG e contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 

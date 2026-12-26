@@ -114,6 +114,29 @@
       "tipo_estilo": "Preencher atributo"
      }
     ]
+   },
+   "elemnat_terreno_sujeito_inundacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Se o objeto aparece na carta."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "visivel",
+      "descricao": "visivel - Preencher atributo",
+      "regra": "visivel in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
    }
   }
  },
@@ -242,6 +265,29 @@
       "tipo_estilo": "Preencher atributo"
      }
     ]
+   },
+   "elemnat_terreno_sujeito_inundacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Se o objeto aparece na carta."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "visivel",
+      "descricao": "visivel - Preencher atributo",
+      "regra": "visivel in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
    }
   }
  },
@@ -272,5 +318,6 @@
   "1101": "Cobertura permanente de neve ou gelo (geleira, campo de gelo perene).",
   "1005": "Crosta de sal: salar ou planície salina, como as do Altiplano-Atacama.",
   "1200": "Vegetação arbustiva (shrubland), dominada por arbustos, de porte intermediário entre campo e floresta."
- }
+ },
+ "terreno_sujeito_inundacao": "EDGV Topo 2.0: área plana sujeita a alagamento periódico por transbordamento de curso d'água ou acúmulo de chuva, sem lâmina d'água permanente. Representada por polígono; distingue-se da massa d'água."
 }

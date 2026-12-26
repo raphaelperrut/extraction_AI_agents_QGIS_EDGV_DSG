@@ -4,13 +4,13 @@ import collections
 import math
 
 import numpy as np
-from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeature, QgsField, QgsFields, QgsGeometry, NULL
+from qgis.core import Qgis, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeature, QgsField, QgsFields, QgsGeometry, NULL
 
 from . import faces as G
 from . import imagem as V
 from .base import limpo
-from .comum import ESTRUTURA, NOMES, TIPO, dec
-from .faces import comprimento, contorno, dentro, linha, partes_area, poligono, ponto, ponto_em, recorta, vertices
+from .comum import ESTRUTURA, NOMES, TIPO, TSI, dec
+from .faces import comprimento, contorno, dentro, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
 
 DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
 PERTO = 30.0     # metros: ponta a até esta distância da linha vizinha é ligação esquecida; a face é remontada como se ligasse
@@ -391,6 +391,88 @@ class Checagens:
             if not l and x["c"] and not x["agua"] and x["g"].area() > 50 and not any(x["g"].buffer(.1, 2).contains(m) for m in repetido):
                 self._ap("P04", "erro", self._anel(x["g"]), x["c"][:1], f"Centroide sem polígono em cobter_vegetacao_a: {dec(x['g'].area() / 1e4, 2)} ha descobertos", tipo="a")
 
+    # ============================================ terreno sujeito a inundação
+    @staticmethod
+    def _sobra(g, area=50, largura=1.0):
+        """Partes de g que são erro de desenho, e não arredondamento."""
+        return [p for a in partes_area(g.buffer(-largura / 2, 3).buffer(largura / 2, 3)) if (p := poligono(a)).area() > area]
+
+    def _ch_tsi(self):
+        """elemnat_terreno_sujeito_inundacao_a: todo brejo ou pântano coberto, água permanente fora, mínimo, atributo e coerência com sujeito_inundacao."""
+        fs, area, par = self._faces(), self._area(), self.par["tsi"]["valor"]
+        minimo, geo = self.minimo("area_min_mm2"), {}
+        solto = [ponto(x["geom"]) for x in self._novos if x["cod"] in ("D01", "D02", "G03", "G04")]
+        for k in self._de("T"):
+            x = self.f[k]
+            g = x["g"].intersection(area) if x["g"].isGeosValid() else x["g"].makeValid().intersection(area)
+            if g.isEmpty() or g.area() < 1:
+                continue
+            geo[k], meio = g, dentro(max((poligono(p) for p in partes_area(g)), key=lambda p: p.area()))
+            if not x["g"].isGeosValid():
+                e = x["g"].validateGeometry(Qgis.GeometryValidationEngine.Geos)
+                q = e[0].where() if e and e[0].hasWhere() else None
+                self._ap("T06", "erro", (q.x(), q.y()) if q else meio, [k], "Terreno sujeito a inundação com contorno inválido: cruza ou toca a si mesmo")
+            v = x["at"].get("visivel")
+            if str(v) not in self.modelo["camadas"][TSI]["atributos"][0]["valores"]:
+                self._ap("T07", "erro", meio, [k], "visivel: " + ("vazio" if v is None else "a preencher (9999)" if str(v) == "9999" else f"valor {v} fora do domínio"), campo="visivel")
+            elif str(v) == "2":
+                self._ap("T07", "conferir", meio, [k], "visivel: Não (2). O terreno sujeito a inundação não deve aparecer na carta?", campo="visivel")
+            if x["g"].area() < minimo and x["g"].distance(self._borda_g) > .5:
+                self._ap("T04", "erro", self._anel(g), [k], f"Terreno sujeito a inundação com {x['g'].area():.0f} m², menor que o mínimo de {minimo:.0f} m²", tipo="a")
+            agua = g.intersection(G.une(self._agua)) if self._agua else QgsGeometry()
+            for p in self._sobra(agua):
+                self._ap("T02", "erro", self._anel(p), [k], f"Terreno sujeito a inundação por cima de massa d'água em {dec(p.area() / 1e4, 2)} ha: água permanente não entra", tipo="a")
+        ks, junta = list(geo), collections.defaultdict(list)
+        for i, a in enumerate(ks):
+            for b in ks[i + 1:]:
+                if geo[a].distance(geo[b]) > .05:
+                    continue
+                s = geo[a].intersection(geo[b])
+                if s.area() > 10:
+                    self._ap("T03", "erro", self._anel(s), [a, b], f"Terrenos sujeitos a inundação sobrepostos em {dec(s.area() / 1e4, 2)} ha: deixe um só", tipo="a")
+                elif (c := contorno(geo[a]).intersection(geo[b].buffer(.05, 2))).length() > 1:
+                    p = max(partes_linha(c), key=comprimento, default=None)
+                    if p and self.f[a]["at"].get("visivel") == self.f[b]["at"].get("visivel"):
+                        self._ap("T05", "erro", ponto_em(p, comprimento(p) / 2)[0], [a, b], "Terrenos sujeitos a inundação encostados, com os mesmos atributos: una num polígono só")
+        tem = G.une(list(geo.values()))
+        # todo brejo ou pântano coberto
+        umidas = [x["g"] for x in fs if not x["agua"] and x["v"] in par["tipos"]]
+        brejo = G.une_faces(umidas)
+        nome = " ou ".join(self._nome_tipo(t) for t in par["tipos"])
+        for g in self._junta_tsi(umidas):
+            if g.area() < minimo and contorno(g).distance(self._borda_g) > .5 and (tem.isEmpty() or not g.intersects(tem)):
+                continue  # o terreno não alcança o mínimo; a vegetação ficou por ser fechada por via ou rio
+            falta = g if tem.isEmpty() else g.difference(tem)
+            cs = [k for x in fs for k in x["c"] if x["v"] in par["tipos"] and g.contains(ponto(self.f[k]["p"]))]
+            for p in self._sobra(falta):
+                if p.area() < 1000 and any(q.distance(p) < 40 for q in solto):
+                    continue
+                self._ap("T01", "erro", self._anel(p), cs[:2], f"{nome} sem terreno sujeito a inundação por cima em {dec(p.area() / 1e4, 2)} ha: " +
+                         ("crie o polígono" if p.area() > .95 * g.area() else "o contorno do terreno não acompanha o da vegetação"), tipo="a")
+        # fora do brejo: precisa de fonte. Onde o tipo ainda não se sabe, espera a correção do centroide
+        brejo = G.une([brejo] + [x["g"] for x in fs if not x["agua"] and x["v"] is None])
+        for k, g in geo.items():
+            obs = "; ".join(o for o in self.f[k]["obs"].split("; ") if o and o not in (nome, "banco"))
+            seco = g if brejo.isEmpty() else g.difference(brejo)
+            seco = seco.difference(G.une(self._agua)) if self._agua else seco  # por cima da água já é o T02
+            for p in self._sobra(seco, 200, 5.0):
+                if not obs or obs.startswith("imagem"):
+                    self._ap("T09", "conferir", self._anel(p), [k], f"Terreno sujeito a inundação fora de {nome} em {dec(p.area() / 1e4, 2)} ha, " + (f"visto só na {obs[:90]}. Alaga mesmo?" if obs else "sem fonte em observacao: o que mostra que alaga?"), tipo="a")
+            d = self._longe_da_agua(g) if obs and not obs.startswith("imagem") and seco.area() > .5 * g.area() else None
+            if d:
+                self._ap("T10", "conferir", dentro(max((poligono(p) for p in partes_area(g)), key=lambda p: p.area())), [k],
+                         "Terreno sujeito a inundação " + (f"a {d:.0f} m da" if d < 9999 else "sem") + " hidrografia: falta um rio, ou o terreno só alaga com a chuva?")
+        # coerência com o atributo da vegetação
+        for x in fs:
+            if x["agua"] or x["v"] is None or x["v"] in (301, 150, 201):
+                continue
+            c = 0 if tem.isEmpty() else x["g"].intersection(tem).area() / x["g"].area()
+            sim = x["inund"] == "1"
+            if sim and c <= par["cobre"]:
+                self._ap("T08", "erro", self.f[x["c"][0]]["p"], x["c"][:1], "sujeito_inundacao: Sim, mas não há terreno sujeito a inundação cobrindo o polígono: falta o terreno, ou o valor é Não", campo="sujeito_inundacao")
+            elif c > par["cobre"] and x["inund"] == "2":
+                self._ap("T08", "erro", self.f[x["c"][0]]["p"], x["c"][:1], f"sujeito_inundacao: Não, mas um terreno sujeito a inundação cobre {100 * c:.0f}% do polígono", campo="sujeito_inundacao")
+
     # ========================================================== imagem
     def _ch_imagem(self):
         fs, minimo, por = self._faces(), self.minimo("area_min_mm2"), collections.defaultdict(list)
@@ -472,6 +554,8 @@ class Checagens:
         x = self.f[k]
         if x["letra"] == "C":
             return x["p"]
+        if x["letra"] == "T":
+            return dentro(max((poligono(p) for p in partes_area(x["g"])), key=lambda g: g.area()))
         L = comprimento(x["pts"])
         c = [ponto_em(x["pts"], L * s)[0] for s in (.5, .4, .6, .25, .75, .1, .9)]
         return next((q for q in c if self._dentro(q)), c[0])

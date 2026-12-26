@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Teste sem internet: terreno simulado com mata, cerrado, campo e lavoura, fechado por ferrovia, via, rio, açude e área edificada.
+"""Teste sem internet: terreno simulado com mata, cerrado, campo, lavoura e brejo, fechado por ferrovia, via, rio, açude e área edificada.
 
 Rode no Python do QGIS. Para guardar os arquivos (o teste do revisor usa), passe uma pasta: teste_sintetico.py <pasta>
 """
@@ -36,7 +36,8 @@ def verdade(x, y):
     xr = np.interp(y, [600, 1000, 1300, 1600], [1200, 1180, 1230, 1200])
     curva = 1050 + 60 * np.sin(x / 90)
     norte = np.where(x < 600, 601, np.where(x < xr, np.where(y > curva, 701, 901), 601))
-    return np.where(y > 600, norte, np.where(x < 800, 197, 198))
+    sul = np.where(x < 800, 197, 198)
+    return np.where(y > 600, norte, np.where(np.hypot(x - 580, y - 230) < 170, 301, sul))      # brejo redondo, encostado no açude
 
 
 xx, yy = np.meshgrid(np.arange(L) + .5, L - np.arange(L) - .5)
@@ -44,7 +45,7 @@ T = verdade(xx, yy)
 rng = np.random.default_rng(1)
 grao = rng.normal(0, 1, (L // 4, L // 4)).repeat(4, 0).repeat(4, 1).astype(np.float32)  # copas de uns 4 m
 img = np.zeros((L, L, 3), np.float32)
-for t, cor, g in ((601, (40, 55, 38), 12), (701, (95, 92, 65), 20), (901, (125, 138, 88), 4), (197, (120, 92, 62), 3), (198, (110, 135, 70), 4)):
+for t, cor, g in ((601, (40, 55, 38), 12), (701, (95, 92, 65), 20), (901, (125, 138, 88), 4), (197, (120, 92, 62), 3), (198, (110, 135, 70), 4), (301, (48, 72, 58), 3)):
     m = T == t
     img[m] = np.array(cor) + g * grao[m][:, None]
 img[(T == 197) & ((xx + .4 * yy) % 12 < 5)] *= .85     # fileiras de plantio
@@ -103,7 +104,7 @@ for k in np.unique(g[g > 0]).tolist():
     x, y = x0 + (i + .5) * 10 - X0, y1 - (j + .5) * 10 - Y0
     u, n = np.unique(verdade(x, y), return_counts=True)
     por.setdefault(int(u[n.argmax()]), []).append(k)
-assert set(por) == {601, 701, 901, 197, 198}, por
+assert set(por) == {601, 701, 901, 197, 198, 301}, por
 for tipo, ks in por.items():
     v.classificar(ks, tipo, "terreno simulado")
 r = v.delimitar_regioes()
@@ -128,17 +129,21 @@ def em(x, y):
 
 
 assert em(300, 1200)[1]["v"] == 601 and em(900, 1500)[1]["v"] == 701 and em(900, 800)[1]["v"] == 901 and em(300, 450)[1]["v"] == 197 and em(1000, 300)[1]["v"] == 198
+assert em(580, 230)[1]["v"] == 301
 assert em(300, 230)[1]["v"] == em(1450, 150)[1]["v"] == "mascara", "açude e vila não recebem vegetação"
 com = sqlite3.connect(banco)
-n = {c: com.execute(f"select count(*) from {c}").fetchone()[0] for c in ("delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a")}
+n = {c: com.execute(f"select count(*) from {c}").fetchone()[0] for c in ("delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a", "elemnat_terreno_sujeito_inundacao_a")}
+tsi = com.execute("select visivel, observacao from elemnat_terreno_sujeito_inundacao_a").fetchall()
 com.close()
 print("no banco:", n)
+assert tsi == [(1, "Brejo/pântano")], "onde há brejo há terreno sujeito a inundação"
+assert abs(s["terreno_sujeito_a_inundacao"]["ha"] - s["por_tipo"]["Brejo/pântano"]["ha"]) < .01
 assert n["centroide_vegetacao_p"] == n["cobter_vegetacao_a"] == s["centroides"]
 # o delimitador entre cerrado e campo tem de acompanhar a curva simulada
 d = [abs(p[1] - Y0 - (1050 + 60 * math.sin((p[0] - X0) / 90))) for x in v.est["delim"].values() for p in x["pts"] if 640 < p[0] - X0 < 1150 and p[1] - Y0 > 700]
 print(f"delimitador cerrado e campo: {len(d)} vértices, desvio médio {np.mean(d):.1f} m, maior {max(d):.1f} m")
 assert np.mean(d) < 12
-assert min(abs(p[0] - X0 - 600) for x in v.est["delim"].values() for p in x["pts"][1:-1]) > 5, "não se desenha delimitador por cima da ferrovia"
+assert min(abs(p[0] - X0 - 600) for x in v.est["delim"].values() for p in x["pts"][1:-1] if p[1] - Y0 > 600) > 5, "não se desenha delimitador por cima da ferrovia"
 
 # um polígono, um centroide: dois tipos na mesma face não passam
 k = em(900, 800)[0]
@@ -147,6 +152,56 @@ assert v.validar(False)["erros"] > 0, "sem o delimitador, a face ficou com dois 
 assert "erro" in v.gravar(), "e gravar() tem de recusar"
 v.desfazer()
 assert v.validar(False)["erros"] == 0
+
+# terreno sujeito a inundação fora do brejo: pequeno não passa, encostado no brejo une, e o atributo da vegetação acompanha
+
+
+def quadro(a, b, c, d):
+    return [(X0 + x, Y0 + y) for x, y in ((a, b), (c, b), (c, d), (a, d))]
+
+
+r = v.desenhar_tsi(quadro(1000, 700, 1060, 760), "teste")
+assert r["menor_que_o_minimo"] and v.validar(False)["resumo"].get("tsi") == 1
+assert v.excluir_tsi(r["id"], "teste")["apagados"] == 1 and v.validar(False)["erros"] == 0
+k = em(1000, 300)[0]
+r = v.desenhar_tsi(quadro(700, 25, 1600, 595), "várzea", "fonte de teste 2026")
+assert v._faces()[k]["inund"] == 1 and r["faces_que_passaram_a_sim"] == [k] and len(v._tsi()) == 1, r
+assert v.gravar(salvar=True)["conferencia"]["ok"]
+com = sqlite3.connect(banco)
+assert [x for x, in com.execute("select observacao from elemnat_terreno_sujeito_inundacao_a")] == ["Brejo/pântano; fonte de teste 2026"]
+com.close()
+w = Vegetacao(os.path.join(D, "corretor_tsi"))
+w.definir(imagem="imagem", area=area, banco="delimitador_vegetacao_l")
+w.carregar_do_destino()
+assert len(w.est["tsi"]) == 1 and len(w._tsi()) == 1 and w._tsi()[0]["fontes"] == ["Brejo/pântano", "fonte de teste 2026"], w.tsi()
+assert v.excluir_tsi(r["id"], "teste")["faces_que_voltaram_a_nao"] == [k]
+# polígono de outra subfase, já no banco: a parte fora do brejo fica, e o conjunto sai unido
+c = P.mapLayersByName("elemnat_terreno_sujeito_inundacao_a")[0]
+assert v.gravar(salvar=True)["conferencia"]["ok"]
+t2 = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:31981"), c.crs(), P)
+f, g = QgsFeature(c.fields()), QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in quadro(650, 100, 1000, 300)]])
+g.transform(t2)
+g.convertToMultiType()
+f.setGeometry(g)
+f["id"], f["visivel"], f["observacao"] = "de-fora", 1, "hidrografia"
+assert c.dataProvider().addFeatures([f])[0]
+r = v.gravar(salvar=True)
+assert r["conferencia"]["ok"] and r["feicoes"]["elemnat_terreno_sujeito_inundacao_a"] == 1 and c.featureCount() == 1, r
+v.excluir_tsi(list(v.est["tsi"]), "teste")
+assert v.gravar(salvar=True)["conferencia"]["ok"]
+
+# mancha de cheia de uma fonte: a parte que passa da área é cortada, o que o brejo já cobre não se repete, e a água sai
+m = QgsVectorLayer("Polygon?crs=EPSG:31981", "cheia", "memory")
+f = QgsFeature()
+f.setGeometry(QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in quadro(100, 100, 1700, 590)]]))
+m.dataProvider().addFeatures([f])
+P.addMapLayer(m)
+r = v.inundacao_da_fonte("cheia", "mancha de teste 2026")
+u = v._tsi()
+assert len(u) == 1 and u[0]["fontes"] == ["Brejo/pântano", "mancha de teste 2026"] and not any(u[0]["g"].intersection(x).area() > 1 for x in v._agua), r
+assert k in r["faces_que_passaram_a_sim"] and len(r["ficam_nao_pela_regra_oficial"]) == 1 and v.gravar(salvar=True)["conferencia"]["ok"], r
+v.excluir_tsi(r["novos"], "teste")
+assert v.gravar(salvar=True)["conferencia"]["ok"] and c.featureCount() == 1
 
 # corretor: carrega do banco, troca um tipo, regrava, e a contagem não muda
 w = Vegetacao(os.path.join(D, "corretor"))

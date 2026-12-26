@@ -41,7 +41,7 @@ def revisa(banco, pasta, imagem=True):
 bom = os.path.join(D, "banco.gpkg")
 r, v, m = revisa(bom, os.path.join(D, "revisao_bom"))
 print("banco bom:", v["erros"], "erros de regra;", m["a_confirmar"], "perguntas da imagem")
-assert v["erros"] == 0 and m["a_confirmar"] == 0, (v, m)
+assert v["erros"] == 0 and v["a_confirmar"] == 0 and m["a_confirmar"] == 0, (v, m)
 assert "erro" in r.gravar_flags(), "tinha de recusar com janelas por ver"
 ruim, gab, perdidos, n, fora = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0, []
 for cod, t in TIPOS.items():                            # um tipo de erro por vez, porque a área é pequena para todos juntos

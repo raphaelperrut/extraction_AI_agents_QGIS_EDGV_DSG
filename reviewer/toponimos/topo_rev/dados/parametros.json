@@ -1,0 +1,125 @@
+{
+ "_leia": "Valores em metros no terreno, salvo os que terminam em _mm, que são milímetros na carta. 'escolha' = valor nosso, pode ser mudado aqui.",
+ "escala_padrao": 25000,
+ "mesmo_lugar_m": {
+  "valor": 1500,
+  "fonte": "escolha: o mesmo nome em duas fontes a menos disto é o mesmo lugar"
+ },
+ "longe_da_fonte_m": {
+  "valor": 600,
+  "fonte": "escolha: topônimo mais longe do que isto de todas as fontes que trazem o nome pede conferência (só o revisor usa)"
+ },
+ "repetido_m": {
+  "valor": 2000,
+  "fonte": "escolha: o mesmo nome duas vezes a menos disto pede conferência. Nas 8 cartas de Palmas há casos certos, de bairro em dois pedaços"
+ },
+ "sobreposto_m": {
+  "valor": 1,
+  "fonte": "workflow de topônimos da EDGV Topo 2.0: localidade e topônimo fisiográfico não se sobrepõem, e a linha não toca o ponto"
+ },
+ "apertado_mm": {
+  "valor": 2,
+  "fonte": "escolha: dois nomes mais perto do que isto não cabem na carta (50 m em 1:25.000)"
+ },
+ "simplifica_m": {
+  "valor": 10,
+  "fonte": "escolha: a linha de serra é apoio de texto e não precisa de mais detalhe"
+ },
+ "praia_agua_m": {
+  "valor": 150,
+  "fonte": "escolha: praia mais longe do que isto da água pede conferência"
+ },
+ "cume_m": {
+  "valor": 250,
+  "fonte": "escolha: o ponto mais alto em volta de um morro ou pico deve estar a menos disto"
+ },
+ "cume_folga_m": {
+  "valor": 15,
+  "fonte": "escolha: diferença de altitude entre o ponto e o topo em volta que já pede conferência"
+ },
+ "mancha_sem_nome_m": {
+  "valor": 300,
+  "fonte": "escolha: área edificada sem localidade dentro dela nem a esta distância pede nome"
+ },
+ "mancha_minima_mm2": {
+  "valor": 100,
+  "fonte": "escolha: só cobra nome de área edificada a partir disto (6,25 ha em 1:25.000)"
+ },
+ "fonte_em_observacao": {
+  "valor": true,
+  "fonte": "escolha: a fonte do nome vai para o campo observacao, porque a EDGV Topo não tem campo próprio"
+ },
+ "camadas": {
+  "agua": ["cobter_massa_dagua_a"],
+  "drenagem": ["elemnat_trecho_drenagem_l"],
+  "area_edificada": ["cobter_area_edificada_a"]
+ },
+ "recebem_nome": {
+  "_leia": "Classes de outras subfases em que este agente só preenche o campo nome, e só quando está vazio. true: a regra oficial R4_V exige o nome",
+  "elemnat_ilha_p": true,
+  "elemnat_ilha_a": true,
+  "centroide_ilha_p": true,
+  "llp_limite_especial_a": true,
+  "centroide_limite_especial_p": true,
+  "elemnat_elemento_fisiografico_p": false,
+  "elemnat_elemento_fisiografico_l": false,
+  "elemnat_elemento_fisiografico_a": false,
+  "elemnat_elemento_hidrografico_p": false,
+  "elemnat_elemento_hidrografico_l": false,
+  "elemnat_elemento_hidrografico_a": false,
+  "elemnat_trecho_drenagem_l": false,
+  "cobter_massa_dagua_a": false,
+  "centroide_massa_dagua_p": false,
+  "infra_barragem_l": false,
+  "infra_barragem_a": false,
+  "constr_ocupacao_solo_p": false,
+  "constr_ocupacao_solo_a": false,
+  "constr_area_uso_especifico_a": false
+ },
+ "genericos": {
+  "_leia": "Primeira palavra do nome -> [classe, tipo]. L localidade, R topônimo fisiográfico, O outra subfase",
+  "serra": ["R", 1], "serrinha": ["R", 1], "cordilheira": ["R", 1], "espigão": ["R", 1],
+  "morro": ["R", 2], "morrinho": ["R", 2], "outeiro": ["R", 2], "colina": ["R", 2], "cerro": ["R", 2], "coxilha": ["R", 2],
+  "montanha": ["R", 3], "chapada": ["R", 4], "chapadão": ["R", 4], "maciço": ["R", 5], "planalto": ["R", 6], "planície": ["R", 7],
+  "península": ["R", 9], "ponta": ["R", 10], "pontal": ["R", 10], "cabo": ["R", 11], "praia": ["R", 12], "prainha": ["R", 12], "pico": ["R", 17],
+  "povoado": ["L", 6], "lugarejo": ["L", 7], "arraial": ["L", 6], "agrovila": ["L", 5], "distrito": ["L", 4], "aldeia": ["L", 9], "quilombo": ["L", 10],
+  "condomínio": ["L", 8], "residencial": ["L", 8], "loteamento": ["L", 8], "assentamento": ["L", 8], "reassentamento": ["L", 8], "chácaras": ["L", 8],
+  "vale": ["L", 8], "vão": ["L", 8], "baixada": ["L", 8], "boqueirão": ["L", 8], "cabeceira": ["L", 8], "gerais": ["L", 8],
+  "bairro": ["L", 11], "jardim": ["L", 11], "vila": ["L", 11], "setor": ["L", 11], "parque": ["L", 11], "conjunto": ["L", 11],
+  "ilha": ["O", "ilha (hidrografia)"], "ilhota": ["O", "ilha (hidrografia)"],
+  "rio": ["O", "drenagem ou massa d'água (hidrografia)"], "ribeirão": ["O", "drenagem ou massa d'água (hidrografia)"], "córrego": ["O", "drenagem ou massa d'água (hidrografia)"], "riacho": ["O", "drenagem ou massa d'água (hidrografia)"], "igarapé": ["O", "drenagem ou massa d'água (hidrografia)"], "arroio": ["O", "drenagem ou massa d'água (hidrografia)"], "sanga": ["O", "drenagem ou massa d'água (hidrografia)"],
+  "lago": ["O", "massa d'água (hidrografia)"], "lagoa": ["O", "massa d'água (hidrografia)"], "laguna": ["O", "massa d'água (hidrografia)"], "represa": ["O", "massa d'água (hidrografia)"], "açude": ["O", "massa d'água (hidrografia)"], "reservatório": ["O", "massa d'água (hidrografia)"], "baía": ["O", "massa d'água (hidrografia)"], "enseada": ["O", "massa d'água (hidrografia)"],
+  "cachoeira": ["O", "elemento hidrográfico (hidrografia)"], "corredeira": ["O", "elemento hidrográfico (hidrografia)"], "salto": ["O", "elemento hidrográfico (hidrografia)"],
+  "gruta": ["O", "elemento fisiográfico (planimetria)"], "caverna": ["O", "elemento fisiográfico (planimetria)"], "lapa": ["O", "elemento fisiográfico (planimetria)"], "pedra": ["O", "elemento fisiográfico (planimetria)"], "dunas": ["O", "elemento fisiográfico (planimetria)"], "duna": ["O", "elemento fisiográfico (planimetria)"], "falésia": ["O", "elemento fisiográfico (planimetria)"], "falésias": ["O", "elemento fisiográfico (planimetria)"], "escarpa": ["O", "elemento fisiográfico (planimetria)"],
+  "praça": ["O", "ocupação do solo (planimetria)"], "largo": ["O", "ocupação do solo (planimetria)"], "bosque": ["O", "ocupação do solo (planimetria)"],
+  "fazenda": ["O", "edificação"], "sítio": ["O", "edificação"], "estância": ["O", "edificação"], "haras": ["O", "edificação"]
+ },
+ "compostos": {
+  "_leia": "Começo do nome que vence a primeira palavra",
+  "parque estadual": ["O", "limite especial"], "parque nacional": ["O", "limite especial"], "parque natural": ["O", "limite especial"], "parque municipal": ["O", "limite especial"], "área de proteção ambiental": ["O", "limite especial"], "reserva biológica": ["O", "limite especial"], "reserva extrativista": ["O", "limite especial"], "estação ecológica": ["O", "limite especial"], "terra indígena": ["O", "limite especial"], "monumento natural": ["O", "limite especial"],
+  "distrito industrial": ["L", 8], "comunidade quilombola": ["L", 10], "aldeia indígena": ["L", 9], "projeto de assentamento": ["L", 8]
+ },
+ "so_ficam_na_2": {
+  "_leia": "Na Topo 1.4 não existem aldeia (9), quilombola (10) nem bairro (11), e praça não tem código: tudo isso é nome local, como nas cartas oficiais de Palmas",
+  "9": 8, "10": 8, "11": 8
+ },
+ "osm": [
+  ["place", "city", "L", 1], ["place", "town", "L", 1], ["place", "village", "L", 6], ["place", "hamlet", "L", 7], ["place", "isolated_dwelling", "L", 8],
+  ["place", "suburb", "L", 11], ["place", "quarter", "L", 11], ["place", "neighbourhood", "L", 11], ["place", "locality", "L", 8], ["place", "farm", "O", "edificação"],
+  ["place", "island", "O", "ilha (hidrografia)"], ["place", "islet", "O", "ilha (hidrografia)"],
+  ["natural", "peak", "R", 17], ["natural", "hill", "R", 2], ["natural", "ridge", "R", 1], ["natural", "mountain_range", "R", 1], ["natural", "plateau", "R", 4],
+  ["natural", "beach", "R", 12], ["natural", "cape", "R", 11], ["natural", "peninsula", "R", 9], ["natural", "valley", "L", 8],
+  ["natural", "cave_entrance", "O", "elemento fisiográfico (planimetria)"], ["natural", "cliff", "O", "elemento fisiográfico (planimetria)"], ["natural", "rock", "O", "elemento fisiográfico (planimetria)"], ["natural", "dune", "O", "elemento fisiográfico (planimetria)"],
+  ["boundary", "aboriginal_lands", "O", "limite especial"], ["boundary", "protected_area", "O", "limite especial"], ["leisure", "nature_reserve", "O", "limite especial"],
+  ["boundary", "administrative", "L", 11], ["landuse", "residential", "L", 8]
+ ],
+ "categorias": {
+  "_leia": "Pedaço do texto da categoria na fonte (IBGE, FUNAI, prefeitura...) -> [classe, tipo]. Vale o primeiro que aparecer",
+  "capital federal": ["L", 3], "capital": ["L", 2], "cidade": ["L", 1], "vila": ["L", 4], "núcleo": ["L", 5], "nucleo": ["L", 5], "povoado": ["L", 6], "lugarejo": ["L", 7],
+  "aldeia": ["L", 9], "indígena": ["L", 9], "indigena": ["L", 9], "quilombola": ["L", 10], "bairro": ["L", 11], "assentamento": ["L", 8], "nome local": ["L", 8], "outros aglomerados": ["L", 7],
+  "serra": ["R", 1], "morro": ["R", 2], "montanha": ["R", 3], "chapada": ["R", 4], "maciço": ["R", 5], "planalto": ["R", 6], "planície": ["R", 7], "península": ["R", 9], "ponta": ["R", 10], "cabo": ["R", 11], "praia": ["R", 12], "pico": ["R", 17]
+ },
+ "campos_de_nome": ["nm_localidade", "nm_loc", "nome_localidade", "nm_bairro", "nm_aglom", "nome_local", "nomelocal", "nomegeo", "nome_geografico", "toponimo", "topônimo", "nome", "name"],
+ "campos_de_categoria": ["nm_categoria", "ds_categoria", "cat_localidade", "nm_categor", "categoria", "nm_nivel", "tipolocali", "tipolocalidade", "tipo_localidade", "tipoelemna", "termo_generico", "classe", "tipo"],
+ "campos_de_populacao": ["populacao", "pop_total", "pop_2022", "pop", "v0001"]
+}

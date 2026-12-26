@@ -18,8 +18,8 @@ from qgis.PyQt.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPen, QPoly
 
 from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
-from .comum import Comum, dec
-from .faces import comprimento, linha, partes_linha, poligono, ponto_em
+from .comum import TSI, Comum, dec
+from .faces import comprimento, linha, partes_area, partes_linha, poligono, ponto_em
 
 MARCA = "veg_rev"
 DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
@@ -28,7 +28,7 @@ DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobt
 class Revisor(Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
-    Código da feição: L e fid para delimitador, C e fid para centroide. Face é o pedaço do terreno fechado pelas linhas.
+    Código da feição: L e fid para delimitador, C e fid para centroide, T e fid para terreno sujeito a inundação. Face é o pedaço do terreno fechado pelas linhas.
     """
     ESTADO = "revisao.json"
 
@@ -84,7 +84,7 @@ class Revisor(Checagens, Comum):
                     p.addMapLayer(c)
                     l = [c]
             return l
-        cams = {n: l[0].id() for n in (DELIM, CENTRO, POLIG) if (l := acha(n))}
+        cams = {n: l[0].id() for n in (DELIM, CENTRO, POLIG, TSI) if (l := acha(n))}
         if DELIM not in cams or CENTRO not in cams:
             return dict(erro=f"Faltam {DELIM} ou {CENTRO} nesse banco.")
         nomes = self._camada(cams[CENTRO]).fields().names()
@@ -146,7 +146,9 @@ class Revisor(Checagens, Comum):
         """Lê as feições da área."""
         perto = self._area().buffer(50, 4)
         self.f, self.sem_geometria, self._fs = {}, [], None
-        for n, letra in ((DELIM, "L"), (CENTRO, "C")):
+        for n, letra in ((DELIM, "L"), (CENTRO, "C"), (TSI, "T")):
+            if n not in self.est["camadas"]:
+                continue
             c = self._camada(self.est["camadas"][n])
             t, campos = self._tr(c.crs(), self.est["crs"]), c.fields().names()
             for f in c.getFeatures():
@@ -163,6 +165,8 @@ class Revisor(Checagens, Comum):
                 if letra == "L":
                     p = partes_linha(g)
                     x.update(pts=max(p, key=comprimento), partes=len(p))
+                elif letra == "T":
+                    x.update(partes=len(partes_area(g)), obs=str(limpo(f["observacao"]) or "") if "observacao" in campos else "")
                 else:
                     q = [(z.x(), z.y()) for z in (g.asMultiPoint() if g.isMultipart() else [g.asPoint()])]
                     x.update(p=q[0], partes=len(q))
@@ -183,7 +187,7 @@ class Revisor(Checagens, Comum):
         j, ap = self.janelas(), self.est["ap"]
         lim = self._limites()
         s = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, delimitadores=sum(x["letra"] == "L" for x in self.f.values()),
-                 km_delimitador=round(sum(comprimento(x["pts"]) for x in self.f.values() if x["letra"] == "L") / 1000, 2), centroides=sum(x["letra"] == "C" for x in self.f.values()),
+                 km_delimitador=round(sum(comprimento(x["pts"]) for x in self.f.values() if x["letra"] == "L") / 1000, 2), centroides=sum(x["letra"] == "C" for x in self.f.values()), terrenos_sujeitos_a_inundacao=sum(x["letra"] == "T" for x in self.f.values()),
                  faces=len(self._faces()), camadas_revisao=sorted(self.est["revisao"]), flags=sum(x["sit"] == "flag" for x in ap), a_triar=len(self._abertos()),
                  descartados=sum(x["sit"] == "descartado" for x in ap), janelas=j["total"], janelas_por_ver=j["por_ver"], checagens_feitas=self.est["feitas"])
         falta = [n for x in "RFHA" for n in self.par["linhas"][x][:1] if not self._camadas_de(x)]
@@ -191,6 +195,8 @@ class Revisor(Checagens, Comum):
             s["aviso_linhas"] = f"Camadas que fecham os polígonos não abertas: {', '.join(falta)}. Se existem no banco e têm feições nesta área, abra-as: sem elas aparecem erros falsos."
         if not self.est["bioma"]:
             s["aviso_bioma"] = "Bioma não informado: a checagem de tipo que não é da região fica de fora."
+        if self.est["camadas"] and TSI not in self.est["camadas"]:
+            s["aviso_tsi"] = f"O banco não tem a camada {TSI}: todo brejo ou pântano vai sair como falta de terreno sujeito a inundação."
         if len(self.est["revisao"]) < 3:
             s["aviso"] = "Faltam camadas aux_revisao no projeto e no banco; veja criar_camadas_revisao(caminho)."
         if self.est["camadas"] and not self.f:
@@ -248,7 +254,7 @@ class Revisor(Checagens, Comum):
             self.est["feitas"].append(n)
 
     def verificar(self):
-        """Tudo o que não depende de imagem: geometria, delimitadores, centroides, mínimos, atributos e polígonos."""
+        """Tudo o que não depende de imagem: geometria, delimitadores, centroides, mínimos, atributos, polígonos e terreno sujeito a inundação."""
         self._carrega()
         self._novos = []
         self._ch_geometria()
@@ -256,7 +262,8 @@ class Revisor(Checagens, Comum):
         self._ch_centroides()
         self._ch_atributos()
         self._ch_poligonos()
-        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P"))
+        self._ch_tsi()
+        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P", "T"))
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), faces=sum(not x["agua"] for x in self._faces()), poligonos=len(self._pol), **r)
@@ -305,10 +312,12 @@ class Revisor(Checagens, Comum):
             if len(x["c"]) > 1 and not x["agua"]:
                 P.fillPath(self._caminho(x["g"], lambda q: QPointF(ox + (q[0] - centro[0] + lado / 2) * px / lado, oy + (centro[1] + lado / 2 - q[1]) * px / lado)), QBrush(QColor(255, 0, 0, 200), Qt.BrushStyle.BDiagPattern))
         P.restore()
+        self._pinta_tsi(P, [x["g"] for x in self.f.values() if x["letra"] == "T"], centro, lado, px, ox, oy)
 
     def _lista(self):
         return [("", letra, "l", [p]) for letra, p in self._limites()] + [(k, "L", "l", [x["pts"]]) for k, x in self.f.items() if x["letra"] == "L"] + \
-               [(k, "C", "p", x["p"]) for k, x in self.f.items() if x["letra"] == "C"]
+               [(k, "C", "p", x["p"]) for k, x in self.f.items() if x["letra"] == "C"] + \
+               [(k, "T", "a", a) for k, x in self.f.items() if x["letra"] == "T" for a in partes_area(x["g"])]
 
     def triagem(self, pagina=1, ns=None, colunas=2, linhas=3, px=440):
         """Painel com os apontamentos a confirmar: à esquerda a imagem limpa, à direita com as linhas e o alvo em amarelo. Olhe e chame confirmar() ou descartar()."""
@@ -400,7 +409,7 @@ class Revisor(Checagens, Comum):
         """Desenha a vista e devolve o arquivo para OLHAR. Réguas de 100 em 100 pixels.
 
         janela: código de janelas(), ou centro=(x, y) em UTM e lado em metros; sem nada, a área inteira.
-        Cada tipo de vegetação com a sua cor e, no rótulo, número da face e código do tipo; branco: sem centroide; hachura vermelha: mais de um centroide. Linhas: amarelo via, branco ferrovia, azul água, laranja área edificada, rosa delimitador. Círculo branco: flag já feita.
+        Cada tipo de vegetação com a sua cor e, no rótulo, número da face e código do tipo; branco: sem centroide; hachura vermelha: mais de um centroide. Linhas: amarelo via, branco ferrovia, azul água, laranja área edificada, rosa delimitador. Hachura azul e T: terreno sujeito a inundação. Círculo branco: flag já feita.
         """
         if janela:
             j = self.janelas()
@@ -530,7 +539,7 @@ class Revisor(Checagens, Comum):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
         t = ["# Relatório da revisão de vegetação", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
-             f'Delimitadores: {s["delimitadores"]}, {dec(s["km_delimitador"], 2)} km. Centroides: {s["centroides"]}. Polígonos fechados pelas linhas: {s["faces"]}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
+             f'Delimitadores: {s["delimitadores"]}, {dec(s["km_delimitador"], 2)} km. Centroides: {s["centroides"]}. Terrenos sujeitos a inundação: {s["terrenos_sujeitos_a_inundacao"]}. Polígonos fechados pelas linhas: {s["faces"]}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
              "As camadas de vegetação não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
 
@@ -541,7 +550,7 @@ class Revisor(Checagens, Comum):
                 d = x["desc"].replace("|", "/")
                 t.append(f'| {x["n"]} | aux_revisao_{x["tipo"]} | {x["cod"]} | {", ".join(x["fs"][:8])} | {"Confirmar: " if x["sit"] == "triar" else ""}{d} | {como(x)} |')
         fora = [x for x in ap if x["sit"] == "descartado"]
-        t += ["", "Código da feição: L delimitador, C centroide; depois o fid.",
+        t += ["", "Código da feição: L delimitador, C centroide, T terreno sujeito a inundação; depois o fid.",
               "Erros de atributo da mesma feição ficam juntos num ponto só na camada.", "", "## Indicações descartadas", ""]
         t += [f'- {x["cod"]}, {", ".join(x["fs"][:4]) or "-"}: {x["desc"]}. Motivo: {x["motivo"]}' for x in fora] or ["Nenhuma."]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferida"] or ["Nenhuma."])
