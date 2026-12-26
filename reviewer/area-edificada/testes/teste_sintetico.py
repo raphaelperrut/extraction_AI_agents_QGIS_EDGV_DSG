@@ -1,0 +1,89 @@
+# -*- coding: utf-8 -*-
+"""Teste sem internet: usa a pasta criada pelo teste do executor, confere que o banco bom não tem erro e que os erros plantados aparecem.
+
+    python extractor/area-edificada/testes/teste_sintetico.py <pasta>
+    python reviewer/area-edificada/testes/teste_sintetico.py <pasta>
+"""
+import json
+import os
+import shutil
+import sys
+
+A = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(A, ".."), A]
+from qgis.core import QgsApplication, QgsFeature, QgsProject, QgsRasterLayer, QgsVectorLayer
+app = QgsApplication([], False)
+app.initQgis()
+from edif_rev import Revisor  # noqa: E402
+from erros_de_teste import TIPOS, conferir, plantar  # noqa: E402
+if len(sys.argv) < 2 or not os.path.exists(os.path.join(sys.argv[1], "banco.gpkg")):
+    sys.exit("Rode antes o teste do executor com uma pasta e passe a mesma pasta aqui.")
+D, P = sys.argv[1], QgsProject.instance()
+with open(os.path.join(D, "area.json")) as f:
+    area = json.load(f)
+P.addMapLayer(QgsRasterLayer(os.path.join(D, "imagem.tif"), "imagem"))
+for n in ("infra_via_deslocamento_l", "infra_ferrovia_l", "elemnat_trecho_drenagem_l"):
+    P.addMapLayer(QgsVectorLayer(os.path.join(D, n + ".gpkg"), n, "ogr"))
+
+
+def revisa(banco, pasta, imagem=True):
+    shutil.rmtree(pasta, ignore_errors=True)
+    c = QgsVectorLayer(f"{banco}|layername=delimitador_area_edificada_l", "delimitador_area_edificada_l", "ogr")
+    P.addMapLayer(c)
+    r = Revisor(pasta)
+    s = r.definir(c.id(), imagem="imagem", area=area)
+    assert "erro" not in s, s
+    v = r.verificar()
+    if imagem:
+        r.medir()
+    return r, v
+
+
+r, v = revisa(os.path.join(D, "banco.gpkg"), os.path.join(D, "revisao_bom"))
+print("banco bom:", v["erros"], "erros;", v["poligono"])
+assert v["erros"] == 0 and v["poligono"].startswith("igual"), v
+dup = os.path.join(D, "poligono_repetido.gpkg")         # o mesmo polígono gravado duas vezes
+shutil.copy(os.path.join(D, "banco.gpkg"), dup)
+a = QgsVectorLayer(f"{dup}|layername=cobter_area_edificada_a", "a", "ogr")
+q = QgsFeature(a.fields())
+q.setGeometry(next(a.getFeatures()).geometry())
+assert a.dataProvider().addFeatures([q])[0]
+_, v = revisa(dup, os.path.join(D, "revisao_dup"), False)
+print("polígono repetido:", v["por_codigo"], v["poligono"])
+assert v["erros"] >= 1 and "P01" in str(v["por_codigo"]), v
+assert "erro" in r.gravar_flags(), "tinha de recusar com triagem e janelas pendentes"
+
+
+def um_por_vez(bom, minimo):
+    """Um tipo de erro por vez, porque a área é pequena para todos juntos. Só os de regra."""
+    ruim, gab, perdidos, n, fora = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0, []
+    for cod, t in TIPOS.items():
+        if t[1]:
+            continue
+        if os.path.exists(ruim):
+            os.remove(ruim)
+        if not plantar(bom, ruim, gab, area, semente=3, so=[cod])["erros"]:
+            fora.append(cod)
+            continue
+        r, v = revisa(ruim, os.path.join(D, "revisao_ruim"), False)
+        g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
+        assert g["area_edificada_intacta"], g
+        c = conferir(gab, ruim)
+        n += c["erros"]
+        perdidos += c["perdidos"]
+    print("erros de regra plantados:", n, "| achados:", n - len(perdidos), "| não couberam:", fora)
+    for x in perdidos:
+        print("  perdido:", x["cod"], x["erro"])
+    assert n > minimo and not perdidos
+
+
+print("áreas unidas")
+um_por_vez(os.path.join(D, "banco.gpkg"), 15)
+q = os.path.join(D, "banco_por_quadra.gpkg")
+r, v = revisa(q, os.path.join(D, "revisao_quadra"))
+assert v["erros"] == 0 and v["centroide"] == "um por quadra", v
+print("um centroide por quadra")
+um_por_vez(q, 12)
+print("Teste concluído sem erro.")
+sys.stdout.flush()
+os._exit(0)

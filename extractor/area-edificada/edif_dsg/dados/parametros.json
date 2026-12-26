@@ -1,0 +1,75 @@
+{
+  "_leia": "Valores em milímetros na carta são multiplicados pelo módulo da escala. 'escolha' = valor nosso, pode ser mudado aqui.",
+  "escala_padrao": 25000,
+  "area_min_mm2": {
+    "valor": 25,
+    "fonte": "ET-ADGV 3.0, Tabela 1, Area_Densamente_Edificada: 25 mm² (15.625 m² em 1:25.000). Mancha menor não entra; fica pelas edificações"
+  },
+  "furo_min_mm2": {
+    "valor": 25,
+    "fonte": "escolha: vazio dentro da mancha só fica aberto se tiver o mesmo mínimo da classe e um motivo"
+  },
+  "raio_topologia_mm": {
+    "valor": 0.04,
+    "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"
+  },
+  "paralelo_mm": {
+    "valor": 0.4,
+    "fonte": "escolha: delimitador a menos de 10 m de via, ferrovia ou rio, e paralelo, está repetindo o limite que já existe"
+  },
+  "juntar_mm": {
+    "valor": 0.8,
+    "fonte": "escolha: construções a menos de 20 m formam o mesmo conjunto"
+  },
+  "indicio_edificado": {
+    "valor": 0.25,
+    "fonte": "escolha: indício médio de telhado (0 a 1) em volta da célula para ela contar como edificada"
+  },
+  "quadra_edificada": {
+    "valor": 0.6,
+    "fonte": "escolha: parte da face com indício para o programa sugerir 'edificada'"
+  },
+  "quadra_vazia": {
+    "valor": 0.15,
+    "fonte": "escolha: abaixo disto o programa sugere 'não edificada'"
+  },
+  "prender_m": {
+    "valor": 15,
+    "fonte": "escolha: distância em que a ponta do delimitador é puxada para a linha vizinha"
+  },
+  "vertice_m": {
+    "valor": 4,
+    "fonte": "escolha: se há vértice da linha vizinha a esta distância da ponta, a ponta vai nele"
+  },
+  "simplificacao_m": {
+    "valor": 1.0,
+    "fonte": "escolha: raio de topologia em 1:25.000"
+  },
+  "linhas": {
+    "R": [
+      "infra_via_deslocamento_l"
+    ],
+    "F": [
+      "infra_ferrovia_l"
+    ],
+    "H": [
+      "elemnat_trecho_drenagem_l",
+      "delimitador_massa_dagua_l",
+      "infra_barragem_l",
+      "infra_vala_l"
+    ],
+    "O": [
+      "infra_mobilidade_urbana_l",
+      "llp_delimitacao_fisica_l",
+      "delimitador_area_sem_dados_l"
+    ],
+    "fonte": "dsgoficial/configuracoes_producao, edgv_topo/2_0, modelo constroi_area_edificada_final (DSGTools)"
+  },
+  "mascaras": {
+    "camadas": [
+      "cobter_massa_dagua_a",
+      "llp_area_sem_dados_a"
+    ],
+    "fonte": "idem: a face que cai dentro delas não é área edificada"
+  }
+}

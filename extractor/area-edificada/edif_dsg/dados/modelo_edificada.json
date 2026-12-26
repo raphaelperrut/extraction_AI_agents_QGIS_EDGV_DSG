@@ -1,0 +1,152 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "definicao": "EDGV 3.0, 1.4.5 Area_Densamente_Edificada: polígono correspondente à área densamente edificada, cuja proximidade das estruturas não permite a sua representação individualizada e, sim, o contorno da área do conjunto.",
+  "camadas": {
+   "delimitador_area_edificada_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "centroide_area_edificada_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "assentamento_precario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a mancha corresponde a assentamento precário (ocupação irregular, favela, aglomerado subnormal)."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "assentamento_precario",
+      "descricao": "assentamento_precario - Preencher atributo",
+      "regra": "assentamento_precario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "cobter_area_edificada_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "assentamento_precario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a mancha corresponde a assentamento precário (ocupação irregular, favela, aglomerado subnormal)."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "assentamento_precario",
+      "descricao": "assentamento_precario - Preencher atributo",
+      "regra": "assentamento_precario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "definicao": "Área ocupada por edificações agrupadas, representada como mancha contínua e não pelas edificações individuais. Delimita o tecido urbano ou o aglomerado consolidado.",
+  "camadas": {
+   "delimitador_area_edificada_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "centroide_area_edificada_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "assentamento_precario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a mancha corresponde a assentamento precário (ocupação irregular, favela, aglomerado subnormal)."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "assentamento_precario",
+      "descricao": "assentamento_precario - Preencher atributo",
+      "regra": "assentamento_precario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "cobter_area_edificada_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "assentamento_precario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a mancha corresponde a assentamento precário (ocupação irregular, favela, aglomerado subnormal)."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "assentamento_precario",
+      "descricao": "assentamento_precario - Preencher atributo",
+      "regra": "assentamento_precario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ }
+}
