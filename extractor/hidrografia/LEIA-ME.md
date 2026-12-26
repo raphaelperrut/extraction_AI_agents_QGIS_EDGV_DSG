@@ -1,6 +1,6 @@
 # Agente executor de Hidrografia
 
-Versão 0.1.1, 25/12/2026. Em teste.
+Versão 0.1.2, 25/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele acha os vales no MDT, leva cada linha para a mata ciliar na imagem, contorna rios de margem dupla, lagos e represas, desenha barragens, ilhas, corredeiras e demais elementos, traça as curvas de nível (ou usa as do banco) e preenche os atributos. Os nomes vêm da base de rios da ANA e, se houver, de cartas antigas abertas no QGIS. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
@@ -13,7 +13,7 @@ Agente de IA que faz a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.000, 
 | `elemnat_ilha_a` e `_p` | ilhas |
 | `infra_barragem_l` e `_a` | barragens e diques |
 | `infra_elemento_infraestrutura_l` e `_p` | comportas (vertedouro de barragem) |
-| `elemnat_elemento_hidrografico_p`, `_l`, `_a` | corredeira, cachoeira, rocha em água, banco de areia, olho d'água |
+| `elemnat_elemento_hidrografico_p`, `_l`, `_a` | corredeira, queda d'água (cachoeira, salto, catarata), banco de areia, rocha em água, olho d'água |
 | `elemnat_sumidouro_vertedouro_p` | sumidouro (a água some) e vertedouro (a água reaparece) |
 | `infra_vala_l`, `elemnat_terreno_sujeito_inundacao_a` | vala, terreno sujeito a inundação |
 | `elemnat_curva_nivel_l` | curvas de 10 m, se o banco não as tiver |
@@ -83,6 +83,12 @@ QGIS 4.2.3 em Linux, imagem Google Satellite, FathomDEM, nomes da ANA, sem carta
 
 **Contra a carta oficial 1:25.000**, em Taquaruçu, sem que o agente a usasse: 85% da rede oficial tem linha do agente a até 50 m, e 91% a até 100 m; da rede do agente, 92% tem linha oficial a até 50 m. Faltam sobretudo nascentes pequenas. A carta pode ser de outra época que a imagem. As curvas do MDT diferem das oficiais em 2,8 m (erro médio quadrático); 95% ficam a até 5 m. Isto não é avaliação de PEC.
 
+## Novidades da 0.1.2
+
+- Ilha, corredeira, queda d'água e banco de areia: a ferramenta escolhe ponto, linha ou área pelo tipo, e o roteiro manda procurá-los em todas as janelas com rio. Antes, banco de areia só saía se a geometria fosse informada.
+- O eixo do rio contorna a ilha desenhada à mão.
+- O teste sintético cria os quatro elementos.
+
 ## Novidades da 0.1.1
 
 - O regime é sempre gravado como desconhecido. A ferramenta recusa outro valor, e o modo corretor troca o que vier diferente do banco.
@@ -90,7 +96,7 @@ QGIS 4.2.3 em Linux, imagem Google Satellite, FathomDEM, nomes da ANA, sem carta
 ## Limites
 
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, com ortoimagem da DSG, nem com carta antiga. Testado só com Claude.
-- Sumidouro, vertedouro, vala e terreno sujeito a inundação têm ferramenta e regra, mas não havia nenhum nas áreas de teste.
+- Queda d'água, banco de areia, sumidouro, vertedouro, vala e terreno sujeito a inundação têm ferramenta e regra, mas nenhum foi extraído nas áreas de teste. Queda d'água e banco de areia passaram só pelo teste sintético.
 - Sob mata fechada o leito não aparece: a linha segue o meio da mata e o fundo do vale, com o erro de um MDT de 30 m.
 - A ANA não tem o nome de todos os afluentes. Em Taquaruçu, três córregos com nome na carta oficial não o têm na ANA. Carta antiga ajuda.
 - O servidor da ANA às vezes não responde; há caminho por arquivo.

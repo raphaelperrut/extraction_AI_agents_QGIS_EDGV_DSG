@@ -98,6 +98,17 @@ assert "erro" not in m, m
 bx = cx - raio
 ba = h.novo("barragem", [P(bx, afluente(cx) - 45), P(bx, afluente(cx) + 45)], tipo=1, material_construcao=23)
 assert "erro" not in ba, ba
+# elementos hidrográficos: a geometria sai do tipo e do número de pontos
+R_ = lambda y, w, k: [P(float(eixo(y)) + w * math.cos(a), y + w * math.sin(a)) for a in np.linspace(0, 2 * math.pi, k, endpoint=False)]
+L_ = lambda y, w: [P(float(eixo(y)) - w, y), P(float(eixo(y)) + w, y)]
+M_ = lambda *ys: [P(float(eixo(y)), y) for y in ys]
+for nome, classe, pts, at, geo in (
+        ("ilha", "ilha", [P(cx + 30 * math.cos(a), afluente(cx) + 30 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 20, endpoint=False)], dict(tipo=3, nome="Ilha do Teste"), "a"),
+        ("corredeira", "elemento_hidrografico", M_(800, 840, 880), dict(tipo=12), "l"), ("corredeira curta", "elemento_hidrografico", M_(600), dict(tipo=12), "p"),
+        ("corredeira larga", "elemento_hidrografico", R_(400, 40, 12), dict(tipo=12, geometria="a"), "a"), ("cachoeira", "elemento_hidrografico", M_(1000), dict(tipo=9), "p"),
+        ("salto", "elemento_hidrografico", L_(1200, 15), dict(tipo=10), "l"), ("banco de areia", "elemento_hidrografico", R_(2200, 35, 16), dict(tipo=14), "a")):
+    n_ = h.novo(classe, pts, **at)
+    assert "erro" not in n_ and not n_["aviso"] and h.fe[n_["id"]]["g"] == geo, (nome, n_)
 print(h.eixos())
 print(h.sentido())
 print(h.finalizar())
@@ -116,6 +127,7 @@ g = h.gravar(mesmo_com_pendencias=True, salvar=True)
 print(g)
 n = g["feicoes"]
 assert n["elemnat_trecho_drenagem_l"] >= 3 and n["cobter_massa_dagua_a"] == 1 and n["infra_barragem_l"] == 1, g
+assert n["elemnat_ilha_a"] == 1 and [n["elemnat_elemento_hidrografico_" + s] for s in "pla"] == [2, 2, 2], g
 assert h.gravar(mesmo_com_pendencias=True, salvar=True)["feicoes"] == n, "regravar mudou a quantidade"
 co = h.coerencia()
 print(co)
