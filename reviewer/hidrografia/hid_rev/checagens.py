@@ -385,7 +385,9 @@ class Checagens:
                 if len(l) != 1:
                     self._ap("P14", "erro", self._meio(k), [k], f"{len(l)} centroides dentro de {k}; deve haver um")
                     continue
-                d = [c for c in ("nome", "tipo", "regime") if l[0].get(c) != M[k]["at"].get(c)]
+                d = [c for c in ("nome", "tipo") if l[0].get(c) != M[k]["at"].get(c)]
+                if l[0].get("regime", N.REGIME) != N.REGIME:
+                    self._ap("P14", "erro", self._meio(k), [k], f"regime: o centroide tem {l[0]['regime']}; deve ser sempre {N.REGIME} (desconhecido)", campo="regime")
                 if d:
                     self._ap("P14", "erro", self._meio(k), [k], f"{d[0]}: o centroide tem {l[0].get(d[0])} e o polígono {M[k]['at'].get(d[0])}", campo=d[0])
             for q, _ in cen:
@@ -434,7 +436,7 @@ class Checagens:
             ctx = QgsExpressionContext()
             ctx.appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(None))
             ctx.setFields(campos)
-            ex = [(r, QgsExpression(r["regra"])) for r in d["regras"]]
+            ex = [(r, QgsExpression(r["regra"])) for r in d["regras"] if r["atributo"] != "regime"]  # regime: vale a decisão do projeto
             for k in ks:
                 at, c, ruim = self.f[k]["at"], self._meio(k), set()
                 for a in d["atributos"]:
@@ -445,6 +447,8 @@ class Checagens:
                     elif a.get("valores") and v is not None and str(v) not in a["valores"]:
                         self._ap("A01", "erro", c, [k], f"{nome}: " + ("9999 (a preencher)" if v == 9999 else f"valor {v} fora do domínio"), nome)
                         ruim.add(nome)
+                if at.get("regime", N.REGIME) != N.REGIME and "regime" not in ruim:
+                    self._ap("A03", "erro", c, [k], f"regime: {self._v(k, 'regime')}; deve ser sempre Desconhecido ({N.REGIME})", "regime")
                 q = QgsFeature(campos)
                 for i, x in enumerate(campos):
                     q.setAttribute(i, at.get(x.name()) if at.get(x.name()) is not None else NULL)
@@ -454,8 +458,6 @@ class Checagens:
                         continue
                     if x.evaluate(ctx) and not x.hasEvalError():
                         raro = "incomum" in r["tipo_estilo"].lower()
-                        if raro and r["atributo"] == "regime":
-                            continue  # a regra acusa todo trecho temporário; aqui o regime é conferido na imagem e na rede
                         # ilha sem nome: a regra oficial exige; sem carta nem base com o nome, o corretor justifica
                         self._ap("A02", "confirmar" if raro or self.f[k]["letra"] == "I" and r["atributo"] == "nome" else "erro", c, [k], r["descricao"].replace(" - ", ": ", 1), r["atributo"])
                 m = N.forma(at.get("nome")) if "nome" in at else None
@@ -480,9 +482,8 @@ class Checagens:
 
     def _ch_coerencia_atributos(self):
         D = self._de("D")
-        paradas = [self._geo(k) for k, f in self._de("M").items() if f["at"].get("tipo") not in (1, 2)]
         maus = {v for x in self._novos if x["cod"][0] == "R" and x["cod"] != "R06" for v in x["fs"]}
-        invertidos, diferente = {x["fs"][0] for x in self._novos if x["cod"] == "R09"}, {}
+        diferente = {}
         for k, f in sorted(D.items(), key=lambda z: len(self._de_montante(z[0]))):
             at, c, s, a = f["at"], self._meio(k), self.segue[k], self.chega[k]
             n = at.get("nome")
@@ -492,11 +493,6 @@ class Checagens:
                 self._ap("A04", "erro", c, [k], f'nome: {self._v(k, "nome")}, mas antes e depois o curso é {" ou ".join(sorted(entre))}', "nome")
             elif n and len(a) == 1 and len(self.nos[self.no_de[(k, "a")]][1]) == 2 and None not in antes and N.nome_proprio(n) not in {N.nome_proprio(x) for x in antes}:
                 self._ap("A04", "confirmar", c, [k], f'nome: muda de {next(iter(antes))} para {n} sem confluência', "nome")
-            # açude permanente em curso temporário é normal
-            perene = [e for e in a if D[e]["at"].get("regime") == 1 and not any(g.distance(ponto(self._meio(e))) == 0 for g in paradas)]
-            if at.get("regime") in (3, 5) and perene and not (len(perene) == 1 and k in invertidos):
-                e = perene[0]
-                self._ap("A03", "erro", c, [k], f"regime: {self._v(k, 'regime')}, mas recebe o trecho {e}, permanente", "regime")
             if "ordem_strahler" in at and at["ordem_strahler"] is not None and (a or self._borda(f["geom"][0][0]) > 2):
                 l = [D[e]["at"].get("ordem_strahler") or 0 for e in a]
                 m = max(l, default=0)
@@ -511,9 +507,6 @@ class Checagens:
                 if x["at"].get("situacao_em_poligono") == 2 and g.distance(ponto(self._meio(e))) == 0:
                     if t in (1, 2) and x["at"].get("nome") != f["at"].get("nome"):
                         self._ap("A03", "erro", self._meio(k), [k], f"nome: {self._v(k, 'nome')}, mas o trecho {e} dentro dela é {self._v(e, 'nome')}", "nome")
-                        break
-                    if x["at"].get("regime") == 3 and f["at"].get("regime") == 1 and t in (1, 2, 9, 10):
-                        self._ap("A03", "confirmar", self._meio(e), [e], f"regime: Temporário no eixo de {k}, que é permanente", "regime")
                         break
         for k, f in self._de("C").items():
             c, at = f["at"].get("cota"), f["at"]

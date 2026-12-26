@@ -498,7 +498,7 @@ class Revisor(Checagens, Insumos, Tarefa):
     def ver_atributos(self, pagina=1, ids=None, lado=200.0, colunas=5, linhas=4, px=330):
         """Painel com uma feição por quadro e os valores do banco escritos em cima, para comparar com a imagem.
 
-        t tipo, r regime (1 permanente, 3 temporário), s situação em polígono, m material da barragem.
+        t tipo, r regime (sempre 0, desconhecido), s situação em polígono, m material da barragem.
         """
         l = list(ids or [k for k, f in self.f.items() if f["letra"] != "C"])
         n = colunas * linhas

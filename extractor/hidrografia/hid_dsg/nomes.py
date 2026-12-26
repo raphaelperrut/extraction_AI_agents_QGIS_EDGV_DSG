@@ -33,10 +33,13 @@ def nome_proprio(texto):
     return " ".join(saida)
 
 
+REGIME = 0  # decisão do projeto: o regime é sempre gravado como 0 (desconhecido); uma imagem só não diz se o curso seca
+
+
 def padrao(camada):
     """Valores iniciais de uma camada do modelo. O que tem de ser visto fica como 9999, para ninguém esquecer."""
     fixo = dict(visivel=1, justificativa_txt=2, posicao_rotulo=1, direcao_fixada=2, em_galeria_bueiro=2, hidrovia=2, limite_legal=97, limite_especial=2,
-                em_litigio=2, situacao_em_poligono=1, sobreposto_transportes=2)
+                em_litigio=2, regime=REGIME, situacao_em_poligono=1, sobreposto_transportes=2)
     return {a["nome"]: (fixo.get(a["nome"], A_PREENCHER) if a["obrigatorio"] else None) for a in camada["atributos"]}
 
 

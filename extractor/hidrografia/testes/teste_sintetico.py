@@ -92,7 +92,7 @@ assert len(trechos()) >= 3 and desvio() < 15
 P = lambda a, b_: [X0 + a, Y0 + b_]
 v = h.ver(centro=P(cx, afluente(cx)), lado=400)
 assert os.path.exists(v["arquivo"] if "arquivo" in v else v["png"]), v
-m = h.novo("massa_dagua", [P(cx + raio * math.cos(a), afluente(cx) + raio * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)], tipo=10, regime=1)
+m = h.novo("massa_dagua", [P(cx + raio * math.cos(a), afluente(cx) + raio * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)], tipo=10)
 print(m)
 assert "erro" not in m, m
 bx = cx - raio
@@ -104,9 +104,10 @@ print(h.finalizar())
 c = h.tracar_curvas()
 print(c)
 assert c["curvas"] > 3, c
-print(h.atribuir(list(h.rede.arestas), regime=1))
-x = h.atribuir(list(h.rede.arestas)[:1], regime=77)
+x = h.atribuir(list(h.rede.arestas)[:1], tipo=77)
 assert "domínio" in x.get("erro", ""), x
+assert "erro" in h.atribuir(list(h.rede.arestas)[:1], regime=1), "o regime é sempre desconhecido"
+assert all(r["at"]["regime"] == 0 for r in list(h.rede.arestas.values()) + list(h.fe.values()) if "regime" in r["at"])
 va = h.validar()
 print(va)
 assert "erro" in h.gravar(), "gravar tem de recusar com janela por ver"

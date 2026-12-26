@@ -46,7 +46,7 @@ Código da feição: D drenagem, M massa d'água, I ilha, B barragem, E elemento
 
 Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2", feicoes=["D74"])`, ou `linha=[[..], [..]]`, ou `area=[...]`, em pixels. A função recusa se a feição citada estiver a mais de 150 m do lugar: confira a janela. Depois `r.marcar_vista(["B2"])`.
 
-**6. Atributos.** `r.ver_atributos(pagina)` mostra cada feição com os valores do banco escritos em cima. Compare **todas** com a imagem: regime, tipo, material, nome. `r.apontar_atributo("Ma22", "regime", "Seco (5), mas há água na imagem")`. Depois `r.atributos_vistos([...])`. Siga cada rio pelo nome, da nascente à foz: nome que some no meio ou muda sem confluência é erro.
+**6. Atributos.** `r.ver_atributos(pagina)` mostra cada feição com os valores do banco escritos em cima. Compare **todas** com a imagem: tipo, material, nome. `r.apontar_atributo("Ma22", "tipo", "Lago (7), mas há barragem na imagem")`. O regime é sempre 0 (desconhecido), por decisão do projeto: `verificar()` acusa qualquer outro valor, e você não o julga pela imagem. Depois `r.atributos_vistos([...])`. Siga cada rio pelo nome, da nascente à foz: nome que some no meio ou muda sem confluência é erro.
 
 **7. Gravar.** `r.gravar_flags()` recusa enquanto houver triagem, janela ou atributo por ver. Se tiver de parar antes, use `mesmo_com_pendencias=True` e diga o que não foi visto. Regravar troca só as flags deste agente que ninguém tratou. O retorno traz `hidrografia_intacta`: tem de ser `True`.
 
@@ -71,4 +71,4 @@ Vão no campo `observacao`, com a feição.
 | F01 a F04 | rio da fonte sem trecho; nome diferente da fonte; massa da fonte sem polígono; vale com mata sem drenagem |
 | I01, I02, V01 | linha fora da mata; contorno fora da água; visto por você |
 
-Não aponte: nascente com menos de 250 m que não foi extraída; rio com menos de 20 m de largura em linha simples; todo trecho temporário (a regra oficial o chama de incomum, não de errado).
+Não aponte: nascente com menos de 250 m que não foi extraída; rio com menos de 20 m de largura em linha simples; regime desconhecido.
