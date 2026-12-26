@@ -1,0 +1,80 @@
+# Agente revisor de Vegetação
+
+Versão 0.1.0, 26/12/2026. Em teste.
+
+Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia, a hidrografia e a área edificada e confere se cada um tem um centroide só, de um tipo só, além de pontas, mínimos, atributos e o que a imagem mostra. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+
+## Conteúdo
+
+| Arquivo | Para quê |
+|---|---|
+| `SKILL.md` | roteiro do agente e lista dos códigos |
+| `AGENTS.md` | entrada para o Codex e outros |
+| `veg_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
+| `veg_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
+| `testes/teste_sintetico.py` | teste sem internet; usa a pasta criada pelo teste do executor |
+| `testes/erros_de_teste.py` | insere 33 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
+
+## Instalar
+
+1. QGIS 4 (testado no 4.2.3).
+2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; testado o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
+3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
+   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
+   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
+   - Outros: servidor stdio com o mesmo comando `uvx`.
+4. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-vegetacao` do seu usuário. No Codex, abra o Codex dentro dela.
+
+O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+
+## Usar
+
+Abra no QGIS o projeto com a imagem, o banco, a moldura, as vias, a ferrovia, a hidrografia e a área edificada e peça:
+
+> Use o agente revisor-vegetacao. Revise a vegetação na moldura selecionada, com a imagem "Ortoimagem". O bioma é cerrado. Pasta de trabalho: C:\trabalho\folha1_revisao.
+
+As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+
+## Como a flag é preenchida
+
+| Campo | Conteúdo |
+|---|---|
+| `descricao` | o que está errado |
+| `corrigido` | 2 (Não) |
+| `subfase_id` | o que o operador informar; senão, vazio |
+| `observacao` | `veg_rev [pasta] código e feição` |
+
+Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corrigida ou com justificativa não é tocada. Uma impressão digital das camadas de vegetação, antes e depois, prova que nada mudou nelas.
+
+## Resultado do teste
+
+Cópias dos bancos de duas áreas de Palmas/TO, extraídas pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
+
+| | Norte | Sul | Total |
+|---|---|---|---|
+| Área | 10,92 km² | 8,84 km² | 19,76 km² |
+| Erros inseridos | 42 | 22 | 64 |
+| Achados | 41 | 20 | 61 |
+| Erros de regra | 35 de 35 | 16 de 16 | 51 de 51 |
+| Erros que só a imagem mostra | 6 de 7 | 4 de 6 | 10 de 13 |
+| Flags criadas | 53 | 25 | 78 |
+| Vegetação alterada | não | não | |
+
+- Perdidos: dois tipos engolidos pelo vizinho, com o delimitador e o centroide apagados, e um delimitador deslocado 64 m.
+- As 12 flags sem par direto na lista são, pela leitura delas, efeito dos erros inseridos (por exemplo, polígono sem centroide ao lado do centroide posto em cima da linha).
+- Antes disso, o revisor achou no nosso próprio resultado da área norte 9 pontos a corrigir, entre eles uma floresta cortada no meio da copa fechada. O executor, como corretor, leu e fechou as 9 flags, e a concordância com a carta oficial subiu de 62% para 65%.
+- Depois da correção, as regras não acusam erro em nenhum dos dois bancos.
+
+**Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu as áreas; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
+
+## Limites
+
+- As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude, e só no cerrado.
+- Tipo trocado entre classes parecidas (cerradão e floresta, campo e pasto, brejo e campo úmido) depende de a IA olhar com atenção, e às vezes de fonte.
+- O revisor confia nas vias, na ferrovia, na hidrografia e na área edificada do projeto. Só avisa quando uma ponta quase toca a vizinha.
+
+## Regras, licenças e créditos
+
+- EDGV Topo 2.0 v1.1.0 e Topo 1.4.7 (`dsgoficial/modelagens`, Apache 2.0); regras de atributação e fluxo de `dsgoficial/configuracoes_producao` (MIT, 1º Centro de Geoinformação); mínimos da ET-ADGV 3.0. Escolhas nossas em `veg_rev/dados/parametros.json`.
+- Este código: GPL 3 (`LICENSE`).
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.

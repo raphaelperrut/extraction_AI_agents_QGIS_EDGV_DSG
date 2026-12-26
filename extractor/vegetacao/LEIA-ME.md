@@ -1,0 +1,93 @@
+# Agente executor de Vegetação
+
+Versão 0.1.0, 26/12/2026. Em teste.
+
+Agente de IA que faz a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo da EDGV, desenha o delimitador só onde o tipo muda e nenhuma linha existente separa, e põe **um centroide, de um tipo só, em cada polígono**. Os polígonos são fechados pelos delimitadores, pela área edificada, pelas vias, pelas ferrovias e pela hidrografia. Não usa aprendizado de máquina nem redes neurais: as medidas são de visão computacional clássica, com limiares escritos num arquivo; um modelo que enxerga imagens (Claude, Codex ou outro) olha e decide.
+
+## O que ele extrai
+
+| Camada | Feições |
+|---|---|
+| `delimitador_vegetacao_l` | o limite entre dois tipos, só onde não há via, ferrovia, rio nem área edificada |
+| `centroide_vegetacao_p` | um ponto em cada polígono, com `tipo` e `sujeito_inundacao` |
+| `cobter_vegetacao_a` | os polígonos fechados, com `tipo` |
+
+São os 26 tipos da EDGV Topo 2.0: floresta densa e esparsa, cerrado, caatinga, campo, vegetação arbustiva, restinga, mangue, brejo, campinarana, reflorestamento, oito classes de cultivo, seis de terreno exposto e neve.
+
+O mesmo tipo dos dois lados de uma via são dois polígonos, cada um com o seu centroide, como faz o workflow do DSGTools.
+
+## Conteúdo
+
+| Arquivo | Para quê |
+|---|---|
+| `SKILL.md` | roteiro do agente |
+| `AGENTS.md` | entrada para o Codex e outros |
+| `veg_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
+| `veg_dsg/dados/` | atributos, domínios, regras oficiais, mínimos da norma e parâmetros |
+| `testes/teste_sintetico.py` | teste sem internet |
+
+## Instalar
+
+1. QGIS 4 (testado no 4.2.3).
+2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; testado o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
+3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
+   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
+   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
+   - Outros: servidor stdio com o mesmo comando `uvx`.
+4. Copie esta pasta. No Claude Code, para `.claude/skills/vegetacao` do seu usuário. No Codex, abra o Codex dentro dela.
+5. O DSGTools é recomendado: o agente roda os algoritmos dele para conferir o fechamento.
+
+O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+
+## Usar
+
+Extraia antes as vias, a ferrovia, a hidrografia e a área edificada. Abra no QGIS o projeto com elas, a imagem, o banco e a moldura e peça, por exemplo:
+
+> Use o agente vegetacao. Extraia a vegetação na moldura selecionada, com a imagem "Ortoimagem" e o banco aberto. O bioma é cerrado. Pasta de trabalho: C:\trabalho\folha1_veg.
+
+> Use o agente vegetacao como corretor: resolva as flags abertas do revisor.
+
+As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz os hectares por tipo e o motivo de cada decisão.
+
+**Atenção:** ao gravar, o agente acrescenta à via, à ferrovia ou ao rio um vértice onde o delimitador encosta. A forma não muda. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools. Se alguma via ou rio para a menos de 5 m da linha vizinha, o agente avisa; só com o seu acordo ele leva a ponta até a linha.
+
+## Regras usadas
+
+- Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino.
+- ET-ADGV 3.0: mancha de no mínimo 25 mm², ou 15.625 m² em 1:25.000. A mancha é a soma dos polígonos vizinhos do mesmo tipo, através de vias e rios.
+- Fluxo de vegetação de `dsgoficial/configuracoes_producao`: as mesmas camadas de limite, máscaras e regras de atributação.
+- Escolhas nossas, em `veg_dsg/dados/parametros.json`: limiares de cor, brilho e textura; faixa mínima de 25 m; tipo sugerido para a vegetação aberta de cada bioma; `sujeito_inundacao` é Não enquanto nenhuma fonte disser o contrário.
+
+## Resultado do teste
+
+Duas áreas de Palmas/TO, QGIS 4.2.3 em Linux, imagem Google Satellite. Vias, hidrografia e área edificada vieram da carta 1:25.000 oficial.
+
+| | Norte | Sul |
+|---|---|---|
+| Área | 10,92 km² | 8,84 km² |
+| Tipos encontrados | 9 | 7 |
+| Polígonos e centroides | 133 | 39 |
+| Delimitadores | 112 (39,2 km) | 36 (21,5 km) |
+| Área sem tipo | 0 | 0 |
+| Polígono com dois centroides | 0 | 0 |
+| Erros nas regras | 0 | 0 |
+
+O algoritmo oficial do DSGTools montou os mesmos 172 polígonos, sem delimitador sobrando, polígono inválido, centroide em conflito ou ponta solta.
+
+**Comparação com a carta oficial**, de data diferente da imagem e com as classes agrupadas: 65% da área norte e 76% da área sul têm o mesmo tipo. As diferenças maiores são pasto dado como cultivo na carta, cerrado contra floresta e cerrado contra campo.
+
+**Tempo.** Uns 25 s de máquina na área norte e 15 s na sul, mais 25 a 40 s para baixar a imagem. O tempo da IA olhando e corrigindo não foi medido.
+
+## Limites
+
+- As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude, e só no cerrado.
+- Uma imagem de uma data só não separa com certeza cerradão de floresta, campo de pasto, nem diz se a lavoura é irrigada ou se o terreno alaga. Nesses casos o agente decide pelo que vê e escreve a dúvida; uma fonte de campo vale mais.
+- Os limiares foram acertados com as duas áreas do teste. Outra imagem ou estação pede ajuste.
+- Ferrovia como limite só foi vista no teste sem internet: não há ferrovia nas áreas reais usadas.
+- O resultado depende das linhas de entrada: via que não toca a vizinha deixa um tipo vazar para o outro.
+
+## Licenças e créditos
+
+- Este código: GPL 3 (`LICENSE`).
+- Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação e fluxo: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
