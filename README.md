@@ -10,7 +10,7 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -29,7 +29,7 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ### Via de deslocamento
 
-Testes em Campo Grande/MS. Salvo indicação, a área é o trevo da BR-163 com a BR-262.
+Testes em Campo Grande/MS, na Serra do Mar e em Cubatão/SP. Salvo indicação, a área é o trevo da BR-163 com a BR-262, em Campo Grande.
 
 #### Executor
 
@@ -42,6 +42,18 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 ![Mapas das vias extraídas, por tipo e por número de faixas](docs/figuras/executor_mapa_atributos.jpg)
 
 ![Tabela de atributos das vias aberta no QGIS](docs/figuras/executor_tabela_atributos.png)
+
+**Serra do Mar/SP.** O agente divide a rodovia em cada túnel, viaduto e ponte e preenche tipo, nome e material. São 7 túneis, 5 viadutos e 2 pontes em 2,08 km². O traçado dentro do túnel é o da fonte.
+
+![Vias extraídas na Serra do Mar, com túneis em vermelho, viadutos em rosa e pontes em azul](docs/figuras/via_executor_mapa_serra.jpg)
+
+![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
+
+**Cubatão/SP.** Além das vias, o agente extrai os outros transportes da EDGV. Aqui há oleoduto, gasoduto, conduto de água, funiculares e passarelas. Duto enterrado, tracejado no mapa, só entra se alguma fonte o trouxer.
+
+![Vias, dutos, funiculares e passarelas extraídos em Cubatão](docs/figuras/via_executor_mapa_cubatao.jpg)
+
+![Tabela de atributos dos cinco trechos de duto de Cubatão](docs/figuras/via_executor_tabela_dutos.png)
 
 #### Revisor
 
@@ -269,7 +281,7 @@ Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com o
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
-- Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+- Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos, nomes e endereços das edificações: contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).

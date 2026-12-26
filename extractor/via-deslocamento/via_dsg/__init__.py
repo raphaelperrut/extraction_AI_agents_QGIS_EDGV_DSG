@@ -6,5 +6,5 @@ Uso, dentro do Python do QGIS (pelo execute_code do MCP ou pelo console):
     from via_dsg import Via
     v = Via(r"<pasta de trabalho>")
 """
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 from .agente import Via  # noqa: E402,F401

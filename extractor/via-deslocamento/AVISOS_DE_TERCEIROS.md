@@ -1,6 +1,6 @@
 # Avisos de terceiros
 
-Regras de atributação em via_dsg/dados/modelo_via.json, de dsgoficial/configuracoes_producao:
+Regras de atributação em via_dsg/dados/modelo_via.json e modelo_transportes.json, de dsgoficial/configuracoes_producao:
 
 MIT License
 
@@ -24,4 +24,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Atributos e domínios no mesmo arquivo, de dsgoficial/modelagens, sob a Apache License 2.0 (texto em `LICENSE-APACHE-2.0.txt`). Convertidos e reduzidos à classe infra_via_deslocamento_l.
+Atributos e domínios nos mesmos arquivos, de dsgoficial/modelagens, sob a Apache License 2.0 (texto em `LICENSE-APACHE-2.0.txt`). Convertidos e reduzidos às classes usadas.
