@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação e de edificação estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação e de interseção de hidrografia com transporte estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -16,6 +16,7 @@ Cada agente cuida de uma subfase da extração.
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.1.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
+| Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -278,11 +279,56 @@ Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com o
 
 ![Painel de recortes que a IA usa para conferir as suspeitas](docs/figuras/edificacao_revisor_triagem.jpg)
 
+### Interseção de hidrografia com transporte
+
+Testes em duas cidades:
+
+- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia e a hidrografia extraídas pelos agentes deste repositório.
+- **Palmas/TO**, quatro áreas, com 281 km² no total. As vias e a drenagem vieram da carta oficial 1:25.000, sem as obras, por isso só as tabelas da maior área estão aqui.
+
+#### Executor
+
+O agente acha cada cruzamento de via ou ferrovia com água, olha a imagem e decide entre ponte, galeria ou bueiro, vau, túnel sob a água e via sobre barragem. Depois divide as linhas nas pontas da obra e preenche os atributos.
+
+A EDGV Topo não tem classe para passagem em nível. Ela vai para uma camada auxiliar de pontos, `aux_passagem_nivel_p`.
+
+**Campo Grande.** Os 6 cruzamentos deram uma galeria de 67 m sob quatro pistas, uma ponte ferroviária, que já estava no banco, e uma passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está cerca de 100 m fora do lugar.
+
+![Galeria, ponte ferroviária e passagem em nível no oeste de Campo Grande](docs/figuras/intersecao_executor_mapa.jpg)
+
+![Tabela de atributos das obras de Campo Grande](docs/figuras/intersecao_executor_tabela.png)
+
+**Palmas.** O resultado foi comparado depois com a carta oficial, que o agente não viu ao decidir. Bueiro sai bem; ponte e vau, não. As pontes perdidas são curtas, quase sempre sob mata ou em estrada de terra. Uma camada de pontes confiável, do DNIT ou do município, melhora o resultado.
+
+| Obra na carta oficial | Com o mesmo tipo no resultado do agente |
+|---|---|
+| Bueiro | 43 de 45 |
+| Ponte | 8 de 18 |
+| Vau | 1 de 4 |
+
+Em outros 41 cruzamentos, a carta não tem obra, e o agente lançou uma, como pede a regra.
+
+![Tabela de atributos das 33 obras da maior área de Palmas](docs/figuras/intersecao_executor_tabela_palmas.png)
+
+#### Revisor
+
+O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois perdidos são uma ponte e um vau trocados por bueiro. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+
+**Campo Grande.** Os números do mapa não são os da tabela.
+
+![Flags do revisor de interseção em Campo Grande e recortes dos casos duvidosos](docs/figuras/intersecao_revisor_flags.jpg)
+
+![Tabela com as 7 flags de Campo Grande](docs/figuras/intersecao_revisor_tabela_flags.png)
+
+**Palmas**
+
+![Tabela com as 30 flags da maior área de Palmas](docs/figuras/intersecao_revisor_tabela_flags_palmas.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
-- Tipos, nomes e endereços das edificações: contribuidores do OpenStreetMap.
+- Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 

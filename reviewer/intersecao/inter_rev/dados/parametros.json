@@ -1,0 +1,107 @@
+{
+ "_leia": "Valores em metros no terreno, salvo os que terminam em _mm, que são milímetros na carta. 'escolha' = valor nosso, pode ser mudado aqui.",
+ "escala_padrao": 25000,
+ "obra_linha_min_mm": {
+  "valor": 0.8,
+  "fonte": "ET-ADGV 3.0, Tabela 1, Ponte, Travessia e Tunel: linha a partir de 0,8 mm (20 m em 1:25.000), senão ponto. A EDGV Topo só tem linha para elemento viário: obra menor entra com o comprimento real"
+ },
+ "mesmo_cruzamento_m": {
+  "valor": 1.5,
+  "fonte": "escolha: interseções da mesma via com a mesma água a menos disto são um cruzamento só (via ou rio divididos no nó)"
+ },
+ "agua_min_m": {
+  "valor": 2,
+  "fonte": "escolha: trecho de via dentro de massa d'água menor que isto é imprecisão da margem"
+ },
+ "folga_margem_m": {
+  "valor": 2,
+  "fonte": "escolha: a ponte proposta passa da margem isto de cada lado"
+ },
+ "ponte_padrao_m": {
+  "valor": 12,
+  "fonte": "escolha: comprimento proposto para ponte sobre rio de linha quando a imagem não mostra as cabeceiras. Confira sempre"
+ },
+ "vau_padrao_m": {
+  "valor": 10,
+  "fonte": "escolha: comprimento proposto para vau sobre rio de linha"
+ },
+ "ponte_min_m": {
+  "valor": 5,
+  "fonte": "escolha: menor que isto não se mede na imagem"
+ },
+ "travessia_longa_m": {
+  "valor": 60,
+  "fonte": "escolha: com mais água que isto, a ponte pode cobrir só o vão sobre o eixo do rio, e o resto ser aterro. O programa pede confirmação"
+ },
+ "ponte_longa_m": {
+  "valor": 40,
+  "fonte": "escolha: ponte maior que isto sobre rio de uma linha só pede confirmação. Nas cartas de Palmas elas têm de 10 a 27 m"
+ },
+ "bueiro_sobra_m": {
+  "valor": 4,
+  "fonte": "escolha: o bueiro proposto passa isto da borda da plataforma, de cada lado. Nas 8 cartas de Palmas, a mediana do bueiro oficial é 25 m"
+ },
+ "bueiro_longo_m": {
+  "valor": 125,
+  "fonte": "ET-ADGV 3.0, Tabela 1, Galeria_Bueiro: linha a partir de 5 mm. A partir disto o programa pede confirmação de que é galeria"
+ },
+ "ponta_min_m": {
+  "valor": 3,
+  "fonte": "escolha: se sobrar pedaço de via ou rio menor que isto, a obra vai até o nó"
+ },
+ "sobre_linha_m": {
+  "valor": 0.5,
+  "fonte": "escolha: distância até a qual a obra está em cima da via ou do rio"
+ },
+ "fonte_perto_m": {
+  "valor": 25,
+  "fonte": "escolha: distância entre a obra da fonte externa e o cruzamento do banco"
+ },
+ "larguras_m": {
+  "valor": {
+   "4": 11,
+   "2": 7,
+   "5": 7,
+   "7": 6,
+   "3": 3.5,
+   "6": 2,
+   "F": 5
+  },
+  "fonte": "escolha: plataforma por tipo de via e por ferrovia, quando nr_faixas está vazio. Com nr_faixas: 3,5 m por faixa"
+ },
+ "parapeito_min": {
+  "valor": 2.3,
+  "fonte": "escolha; medido em 57 cruzamentos de três cartas oficiais de Palmas: abaixo disso a borda da mata engana"
+ },
+ "piso_muda_min": {
+  "valor": 2.5,
+  "fonte": "escolha: diferença de cor do piso no cruzamento, em desvios padrão do piso da própria via"
+ },
+ "agua_lado_min": {
+  "valor": 0.25,
+  "fonte": "escolha: parte do rio, nos dois lados da via, com cor de água"
+ },
+ "grava_nos_dois_lugares": {
+  "valor": {
+   "2.0": false,
+   "1.4": true
+  },
+  "fonte": "configuracoes_producao, edgv_topo/2_0/modelo_qgis/interseccao/README.md: na Topo 2.0 ponte, vau e túnel são atributo da própria via e infra_elemento_viario_l fica para o caso puro; na 1.4 os modelos leem a classe"
+ },
+ "galeria_na_drenagem": {
+  "valor": true,
+  "fonte": "idem: o trecho de drenagem sob a via leva em_galeria_bueiro = Sim"
+ },
+ "camadas": {
+  "via": "infra_via_deslocamento_l",
+  "ferrovia": "infra_ferrovia_l",
+  "drenagem": "elemnat_trecho_drenagem_l",
+  "agua": "cobter_massa_dagua_a",
+  "elemento": "infra_elemento_viario_l",
+  "nivel": "aux_passagem_nivel_p"
+ },
+ "rio_com_nome_sugere_ponte": {
+  "valor": true,
+  "fonte": "escolha; nas oito cartas oficiais de Palmas, 44 de 82 obras em rio com nome são pontes, contra 12 de 140 em drenagem sem nome"
+ }
+}
