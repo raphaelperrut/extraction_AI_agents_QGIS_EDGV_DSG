@@ -1,0 +1,3152 @@
+{
+"1.4": {
+"modelo": "EDGV 3.0 Topo",
+"versao": "1.4.7",
+"camadas": {
+"cobter_massa_dagua_a": {
+"letra": "M",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio (com fluxo)",
+"2": "Canal (com fluxo)",
+"3": "Oceano (sem fluxo)",
+"4": "Baía (sem fluxo)",
+"5": "Enseada (sem fluxo)",
+"6": "Meandro Abandonado (sem fluxo)",
+"7": "Lago ou Lagoa (sem fluxo)",
+"9": "Laguna (com fluxo)",
+"10": "Represa/açude com fluxo",
+"11": "Represa/açude sem fluxo",
+"12": "Canal não operacional (sem fluxo)"
+}
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3,4,5,9) and not(regime in (1))",
+"descricao": "regime - Atributo incorreto para este tipo (R10_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_curva_nivel_l": {
+"letra": "C",
+"geom": "l",
+"atributos": [
+{
+"nome": "cota",
+"tipo": "integer",
+"obrigatorio": true
+},
+{
+"nome": "indice",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Mestra",
+"2": "Normal",
+"3": "Auxiliar"
+}
+},
+{
+"nome": "depressao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "dentro_massa_dagua",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "depressao",
+"regra": "depressao in (9999)",
+"descricao": "depressao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "dentro_massa_dagua",
+"regra": "dentro_massa_dagua in (9999)",
+"descricao": "dentro_massa_dagua - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "indice",
+"regra": " indice in (9999)",
+"descricao": "indice - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_elemento_hidrografico_a": {
+"letra": "E",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"6": "Foz marítima",
+"8": "Rocha em água",
+"12": "Corredeira",
+"14": "Banco de areia fluvial",
+"15": "Banco de areia marítimo",
+"16": "Banco de areia lacustre",
+"17": "Banco de areia cordão arenoso",
+"18": "Recife contíguo",
+"19": "Recife afastado"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_elemento_hidrografico_l": {
+"letra": "E",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"6": "Foz marítima",
+"9": "Cachoeira",
+"10": "Salto",
+"11": "Catarata",
+"12": "Corredeira"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_elemento_hidrografico_p": {
+"letra": "E",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Poço dágua - permanente",
+"2": "Poço artesiano - permanente",
+"3": "Olho dágua - permanente",
+"4": "Olho dágua - intermitente",
+"6": "Foz marítima",
+"8": "Rocha em água",
+"9": "Cachoeira",
+"10": "Salto",
+"11": "Catarata",
+"12": "Corredeira",
+"18": "Recife contíguo",
+"19": "Recife afastado"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_ilha_p": {
+"letra": "I",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_ilha_a": {
+"letra": "I",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_terreno_sujeito_inundacao_a": {
+"letra": "T",
+"geom": "a",
+"atributos": [
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": []
+},
+"elemnat_trecho_drenagem_l": {
+"letra": "D",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio",
+"2": "Canal",
+"3": "Trecho pluvial",
+"4": "Canal encoberto",
+"5": "Canal não operacional"
+}
+},
+{
+"nome": "situacao_em_poligono",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fora de polígono",
+"2": "Dentro de polígono - Trecho principal",
+"3": "Dentro de polígono - Trecho secundário",
+"4": "Dentro de polígono - Trecho compartilhado"
+}
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+}
+},
+{
+"nome": "em_galeria_bueiro",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "posicao_rotulo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Na linha",
+"2": "Acima da linha",
+"3": "Abaixo da linha"
+}
+},
+{
+"nome": "direcao_fixada",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "em_galeria_bueiro",
+"regra": "em_galeria_bueiro in (9999)",
+"descricao": "em_galeria_bueiro - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (1,2,4) and not (regime in (0,1,3,5))",
+"descricao": "regime - Atributo incorreto para este tipo (R71_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3) and not (regime in (0,5))",
+"descricao": "regime - Atributo incorreto para este tipo (R73_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (1,2,4) and regime in (3,5)",
+"descricao": "regime - Incomum, confirmar atributação (R72_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "situacao_em_poligono",
+"regra": "situacao_em_poligono in (9999)",
+"descricao": "situacao_em_poligono - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (4)",
+"descricao": "tipo - Incomum, confirmar atributação (R70_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_sumidouro_vertedouro_p": {
+"letra": "S",
+"geom": "p",
+"atributos": [
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"3": "Sumidouro - Canalização, Gruta ou fenda",
+"4": "Sumidouro - Desconhecida, Absorção",
+"5": "Vertedouro"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+}
+],
+"regras": [
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"infra_barragem_l": {
+"letra": "B",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Barragem",
+"2": "Dique"
+}
+},
+{
+"nome": "material_construcao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Alvenaria",
+"2": "Concreto",
+"3": "Metal",
+"4": "Rocha",
+"5": "Madeira",
+"23": "Terra"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "sobreposto_transportes",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "largura_simbologia",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (9999)",
+"descricao": "material_construcao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (1)",
+"descricao": "material_construcao - Incomum, confirmar atributação (R75_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "sobreposto_transportes",
+"regra": "sobreposto_transportes in (9999)",
+"descricao": "sobreposto_transportes - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (2)",
+"descricao": "tipo - Incomum, confirmar atributação (R74_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_barragem_a": {
+"letra": "B",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Barragem",
+"2": "Dique"
+}
+},
+{
+"nome": "material_construcao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Alvenaria",
+"2": "Concreto",
+"3": "Metal",
+"4": "Rocha",
+"5": "Madeira",
+"23": "Terra"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "sobreposto_transportes",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (9999)",
+"descricao": "material_construcao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (1)",
+"descricao": "material_construcao - Incomum, confirmar atributação (R75_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "sobreposto_transportes",
+"regra": "sobreposto_transportes in (9999)",
+"descricao": "sobreposto_transportes - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (2)",
+"descricao": "tipo - Incomum, confirmar atributação (R74_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_elemento_infraestrutura_l": {
+"letra": "X",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"607": "Pedestre - Passagem subterrânea",
+"608": "Pedestre - Passarela",
+"609": "Pedestre - Pinguela",
+"701": "Quebramar",
+"801": "Molhe",
+"901": "Comporta",
+"1001": "Eclusa",
+"1501": "Funicular",
+"1601": "Cremalheira",
+"1938": "Atrac - Cais",
+"1939": "Atrac - Cais flutuante",
+"1940": "Atrac - Trapiche",
+"1941": "Atrac - Molhe de atracação",
+"1942": "Atrac - Pier",
+"1943": "Atrac - Dolfim",
+"1944": "Atrac - Desembarcadouro",
+"2001": "Caminho Aéreo – Teleférico",
+"2098": "Caminho Aéreo – Outros"
+}
+},
+{
+"nome": "situacao_fisica",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecida",
+"1": "Abandonada",
+"2": "Destruída",
+"3": "Construída",
+"4": "Em construção"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (9999)",
+"descricao": "situacao_fisica - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (1, 2, 4)",
+"descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+"descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)",
+"descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_elemento_infraestrutura_p": {
+"letra": "X",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"901": "Comporta",
+"1001": "Eclusa",
+"1201": "Torre de comunicação",
+"1301": "Antena de comunicação",
+"1400": "Plataforma - Desconhecido",
+"1401": "Plataforma - Petróleo",
+"1402": "Plataforma - Gás",
+"1495": "Plataforma - Mista",
+"1601": "Cremalheira",
+"1701": "Girador Ferroviário",
+"1801": "Fundeadouro",
+"1938": "Atrac - Cais",
+"1939": "Atrac - Cais flutuante",
+"1940": "Atrac - Trapiche",
+"1941": "Atrac - Molhe de atracação",
+"1942": "Atrac - Pier",
+"1943": "Atrac - Dolfim",
+"1944": "Atrac - Desembarcadouro"
+}
+},
+{
+"nome": "situacao_fisica",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecida",
+"1": "Abandonada",
+"2": "Destruída",
+"3": "Construída",
+"4": "Em construção"
+}
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (9999)",
+"descricao": "situacao_fisica - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (1, 2, 4)",
+"descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+"descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)",
+"descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_vala_l": {
+"letra": "V",
+"geom": "l",
+"atributos": [
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "em_galeria_bueiro",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+}
+}
+],
+"regras": [
+{
+"atributo": "em_galeria_bueiro",
+"regra": "em_galeria_bueiro in (9999)",
+"descricao": "em_galeria_bueiro - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"delimitador_massa_dagua_l": {
+"letra": "",
+"geom": "l",
+"atributos": [],
+"regras": []
+},
+"centroide_massa_dagua_p": {
+"letra": "",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio (com fluxo)",
+"2": "Canal (com fluxo)",
+"3": "Oceano (sem fluxo)",
+"4": "Baía (sem fluxo)",
+"5": "Enseada (sem fluxo)",
+"6": "Meandro Abandonado (sem fluxo)",
+"7": "Lago ou Lagoa (sem fluxo)",
+"9": "Laguna (com fluxo)",
+"10": "Represa/açude com fluxo",
+"11": "Represa/açude sem fluxo",
+"12": "Canal não operacional (sem fluxo)"
+}
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3,4,5,9) and not(regime in (1))",
+"descricao": "regime - Atributo incorreto para este tipo (R10_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"centroide_ilha_p": {
+"letra": "",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+}
+}
+},
+"2.0": {
+"modelo": "EDGV Topo 2.0",
+"versao": "1.1.0",
+"camadas": {
+"cobter_massa_dagua_a": {
+"letra": "M",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado do corpo d'água."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio (com fluxo)",
+"2": "Canal (com fluxo)",
+"3": "Oceano (sem fluxo)",
+"4": "Baía (sem fluxo)",
+"5": "Enseada (sem fluxo)",
+"6": "Meandro Abandonado (sem fluxo)",
+"7": "Lago ou Lagoa (sem fluxo)",
+"9": "Laguna (com fluxo)",
+"10": "Represa/açude com fluxo",
+"11": "Represa/açude sem fluxo",
+"12": "Canal não operacional (sem fluxo)"
+},
+"descricao": "Natureza do corpo d'água e presença de fluxo (rio, canal, oceano, baía, lago, represa), conforme o domínio tipo_massa_dagua."
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+},
+"descricao": "Regime de permanência da água no corpo ao longo do ano (permanente, temporário, seco), conforme o domínio regime."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3,4,5,9) and not(regime in (1))",
+"descricao": "regime - Atributo incorreto para este tipo (R10_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_curva_nivel_l": {
+"letra": "C",
+"geom": "l",
+"atributos": [
+{
+"nome": "cota",
+"tipo": "integer",
+"obrigatorio": true,
+"descricao": "Cota altimétrica da curva, em metros, referida ao datum vertical."
+},
+{
+"nome": "indice",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Mestra",
+"2": "Normal",
+"3": "Auxiliar"
+},
+"descricao": "Categoria da curva quanto ao intervalo de equidistância (mestra, normal, auxiliar), conforme o domínio indice."
+},
+{
+"nome": "depressao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a curva delimita uma depressão, em que o terreno desce para dentro do fechamento em vez de subir, conforme o domínio booleano."
+},
+{
+"nome": "dentro_massa_dagua",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a curva está submersa, dentro de uma massa d'água, conforme o domínio booleano."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "depressao",
+"regra": "depressao in (9999)",
+"descricao": "depressao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "dentro_massa_dagua",
+"regra": "dentro_massa_dagua in (9999)",
+"descricao": "dentro_massa_dagua - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "indice",
+"regra": " indice in (9999)",
+"descricao": "indice - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_elemento_hidrografico_a": {
+"letra": "E",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"6": "Foz marítima",
+"8": "Rocha em água",
+"12": "Corredeira",
+"14": "Banco de areia fluvial",
+"15": "Banco de areia marítimo",
+"16": "Banco de areia lacustre",
+"17": "Banco de areia cordão arenoso",
+"18": "Recife contíguo",
+"19": "Recife afastado"
+},
+"descricao": "Natureza do elemento hidrográfico (poço, olho d'água, foz, rocha em água, cachoeira, salto, corredeira, banco de areia, recife), conforme o domínio tipo_elemento_hidrografico."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_elemento_hidrografico_l": {
+"letra": "E",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"6": "Foz marítima",
+"9": "Cachoeira",
+"10": "Salto",
+"11": "Catarata",
+"12": "Corredeira",
+"18": "Recife contíguo"
+},
+"descricao": "Natureza do elemento hidrográfico (poço, olho d'água, foz, rocha em água, cachoeira, salto, corredeira, banco de areia, recife), conforme o domínio tipo_elemento_hidrografico."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_elemento_hidrografico_p": {
+"letra": "E",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Poço dágua",
+"2": "Poço artesiano",
+"3": "Olho dágua - permanente",
+"4": "Olho dágua - intermitente",
+"6": "Foz marítima",
+"8": "Rocha em água",
+"9": "Cachoeira",
+"10": "Salto",
+"11": "Catarata",
+"12": "Corredeira",
+"18": "Recife contíguo",
+"19": "Recife afastado"
+},
+"descricao": "Natureza do elemento hidrográfico (poço, olho d'água, foz, rocha em água, cachoeira, salto, corredeira, banco de areia, recife), conforme o domínio tipo_elemento_hidrografico."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (6, 11)",
+"descricao": "tipo - Incomum, confirmar atributação (R67_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_ilha_p": {
+"letra": "I",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+},
+"descricao": "Corpo d'água que circunda a ilha (fluvial, marítima, lacustre), conforme o domínio tipo_ilha."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_ilha_a": {
+"letra": "I",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+},
+"descricao": "Corpo d'água que circunda a ilha (fluvial, marítima, lacustre), conforme o domínio tipo_ilha."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"elemnat_terreno_sujeito_inundacao_a": {
+"letra": "T",
+"geom": "a",
+"atributos": [
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": []
+},
+"elemnat_trecho_drenagem_l": {
+"letra": "D",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio",
+"2": "Canal",
+"3": "Trecho pluvial",
+"4": "Canal encoberto",
+"5": "Canal não operacional"
+},
+"descricao": "Natureza do trecho de drenagem (rio, canal, trecho pluvial, canal encoberto, canal não operacional), conforme o domínio tipo_trecho_drenagem."
+},
+{
+"nome": "situacao_em_poligono",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fora de polígono",
+"2": "Dentro de polígono - Trecho principal",
+"3": "Dentro de polígono - Trecho secundário",
+"4": "Dentro de polígono - Trecho compartilhado"
+},
+"descricao": "Posição do trecho em relação a uma massa d'água representada como área: fora do polígono ou, se dentro, se é o fluxo principal, secundário ou compartilhado, conforme o domínio situacao_em_poligono."
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+},
+"descricao": "Regime de permanência da água no trecho ao longo do ano (permanente, temporário, seco), conforme o domínio regime."
+},
+{
+"nome": "em_galeria_bueiro",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que o trecho corre em galeria ou bueiro, encoberto sob via ou terreno, conforme o domínio booleano."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "tamanho_txt",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+},
+{
+"nome": "posicao_rotulo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Na linha",
+"2": "Acima da linha",
+"3": "Abaixo da linha"
+},
+"descricao": "Posição do rótulo do curso em relação à linha de drenagem (na linha, acima, abaixo), conforme o domínio posicao_rotulo."
+},
+{
+"nome": "direcao_fixada",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que o sentido de fluxo do trecho foi fixado manualmente, sobrepondo a direção inferida da geometria, conforme o domínio booleano."
+},
+{
+"nome": "ordem_strahler",
+"tipo": "smallint",
+"obrigatorio": false,
+"descricao": "Ordem de Strahler (hierarquia da rede de drenagem)"
+},
+{
+"nome": "largura",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Largura do curso d'agua em metros"
+},
+{
+"nome": "hidrovia",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que o trecho é também trecho de hidrovia, conforme o domínio booleano. A hidrovia sobre a drenagem não se desenha: a drenagem a carrega; a classe trecho_hidroviario fica para a hidrovia em água sem eixo de drenagem."
+},
+{
+"nome": "nome_hidrovia",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome da hidrovia que passa pelo trecho, quando a drenagem é hidrovia."
+},
+{
+"nome": "calado_max_seca",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Calado máximo na seca, em metros, da hidrovia que passa pelo trecho."
+},
+{
+"nome": "limite_legal",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Limite Internacional",
+"2": "Limite Estadual",
+"3": "Limite Municipal",
+"4": "Limite Distrital",
+"97": "Não aplicável"
+},
+"descricao": "Nível da divisa político-administrativa que corre sobre a linha, o mais alto em que ela ocorre (internacional, estadual, municipal ou distrital), conforme o domínio tipo_limite_legal; Não aplicável quando a linha não é limite. A divisa sobre a feição não se desenha: a feição a carrega."
+},
+{
+"nome": "limite_especial",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a linha é também limite de área especial (terra indígena, território quilombola, assentamento, unidade de conservação, área militar) e entra na construção do limite especial de todos os regimes, conforme o domínio booleano."
+},
+{
+"nome": "em_litigio",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que o trecho, quando é limite legal, é fronteira ou divisa disputada, conforme o domínio booleano."
+}
+],
+"regras": [
+{
+"atributo": "em_galeria_bueiro",
+"regra": "em_galeria_bueiro in (9999)",
+"descricao": "em_galeria_bueiro - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (1,2,4) and not (regime in (0,1,3,5))",
+"descricao": "regime - Atributo incorreto para este tipo (R71_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3) and not (regime in (0,5))",
+"descricao": "regime - Atributo incorreto para este tipo (R73_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (1,2,4) and regime in (3,5)",
+"descricao": "regime - Incomum, confirmar atributação (R72_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "situacao_em_poligono",
+"regra": "situacao_em_poligono in (9999)",
+"descricao": "situacao_em_poligono - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (4)",
+"descricao": "tipo - Incomum, confirmar atributação (R70_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"elemnat_sumidouro_vertedouro_p": {
+"letra": "S",
+"geom": "p",
+"atributos": [
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"3": "Sumidouro - Canalização, Gruta ou fenda",
+"4": "Sumidouro - Desconhecida, Absorção",
+"5": "Vertedouro"
+},
+"descricao": "Distingue sumidouro (a água some) de vertedouro (a água ressurge) e a forma do sumidouro, conforme o domínio tipo_sumidouro_vertedouro."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+}
+],
+"regras": [
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"infra_barragem_l": {
+"letra": "B",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Barragem",
+"2": "Dique"
+},
+"descricao": "Distingue a barragem, que represa a água em reservatório, do dique, que contém a água para proteger área baixa, conforme o domínio tipo_barragem."
+},
+{
+"nome": "material_construcao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Alvenaria",
+"2": "Concreto",
+"3": "Metal",
+"4": "Rocha",
+"5": "Madeira",
+"23": "Terra"
+},
+"descricao": "Material predominante da estrutura, conforme o domínio material_construcao."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "sobreposto_transportes",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a crista da barragem também é usada como via (a barragem serve de passagem), conforme o domínio booleano."
+},
+{
+"nome": "largura_simbologia",
+"tipo": "real",
+"obrigatorio": false
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (9999)",
+"descricao": "material_construcao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (1)",
+"descricao": "material_construcao - Incomum, confirmar atributação (R75_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "sobreposto_transportes",
+"regra": "sobreposto_transportes in (9999)",
+"descricao": "sobreposto_transportes - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (2)",
+"descricao": "tipo - Incomum, confirmar atributação (R74_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_barragem_a": {
+"letra": "B",
+"geom": "a",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Barragem",
+"2": "Dique"
+},
+"descricao": "Distingue a barragem, que represa a água em reservatório, do dique, que contém a água para proteger área baixa, conforme o domínio tipo_barragem."
+},
+{
+"nome": "material_construcao",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Alvenaria",
+"2": "Concreto",
+"3": "Metal",
+"4": "Rocha",
+"5": "Madeira",
+"23": "Terra"
+},
+"descricao": "Material predominante da estrutura, conforme o domínio material_construcao."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "sobreposto_transportes",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a crista da barragem também é usada como via (a barragem serve de passagem), conforme o domínio booleano."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (9999)",
+"descricao": "material_construcao - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "material_construcao",
+"regra": "material_construcao in (1)",
+"descricao": "material_construcao - Incomum, confirmar atributação (R75_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "sobreposto_transportes",
+"regra": "sobreposto_transportes in (9999)",
+"descricao": "sobreposto_transportes - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (2)",
+"descricao": "tipo - Incomum, confirmar atributação (R74_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_elemento_infraestrutura_l": {
+"letra": "X",
+"geom": "l",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"607": "Pedestre - Passagem subterrânea",
+"608": "Pedestre - Passarela",
+"609": "Pedestre - Pinguela",
+"701": "Quebramar",
+"801": "Molhe",
+"901": "Comporta",
+"1001": "Eclusa",
+"1501": "Funicular",
+"1601": "Cremalheira",
+"1938": "Atrac - Cais",
+"1939": "Atrac - Cais flutuante",
+"1940": "Atrac - Trapiche",
+"1941": "Atrac - Molhe de atracação",
+"1942": "Atrac - Pier",
+"1943": "Atrac - Dolfim",
+"1944": "Atrac - Desembarcadouro",
+"2001": "Caminho Aéreo – Teleférico",
+"2098": "Caminho Aéreo – Outros",
+"1101": "Trecho de comunicação - Sinal de TV",
+"1102": "Trecho de comunicação - Dados",
+"1103": "Trecho de comunicação - Telefônica",
+"1104": "Trecho de comunicação - Cabo submarino",
+"1105": "Trecho de comunicação - Fibra óptica terrestre",
+"1198": "Trecho de comunicação - Outros"
+},
+"descricao": "Tipo do elemento de infraestrutura (travessia de pedestre, estrutura portuária, torre ou antena de comunicação, eclusa, comporta, plataforma, caminho aéreo, trecho de comunicação), conforme o domínio tipo_elemento_infraestrutura."
+},
+{
+"nome": "situacao_fisica",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecida",
+"1": "Abandonada",
+"2": "Destruída",
+"3": "Construída",
+"4": "Em construção"
+},
+"descricao": "Situação física do elemento (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (9999)",
+"descricao": "situacao_fisica - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (1, 2, 4)",
+"descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+"descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)",
+"descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_elemento_infraestrutura_p": {
+"letra": "X",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Nome oficial ou consagrado da feição."
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"901": "Comporta",
+"1001": "Eclusa",
+"1201": "Torre de comunicação",
+"1301": "Antena de comunicação",
+"1400": "Plataforma - Desconhecido",
+"1401": "Plataforma - Petróleo",
+"1402": "Plataforma - Gás",
+"1495": "Plataforma - Mista",
+"1601": "Cremalheira",
+"1701": "Girador Ferroviário",
+"1801": "Fundeadouro",
+"1938": "Atrac - Cais",
+"1939": "Atrac - Cais flutuante",
+"1940": "Atrac - Trapiche",
+"1941": "Atrac - Molhe de atracação",
+"1942": "Atrac - Pier",
+"1943": "Atrac - Dolfim",
+"1944": "Atrac - Desembarcadouro"
+},
+"descricao": "Tipo do elemento de infraestrutura (travessia de pedestre, estrutura portuária, torre ou antena de comunicação, eclusa, comporta, plataforma, caminho aéreo, trecho de comunicação), conforme o domínio tipo_elemento_infraestrutura."
+},
+{
+"nome": "situacao_fisica",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecida",
+"1": "Abandonada",
+"2": "Destruída",
+"3": "Construída",
+"4": "Em construção"
+},
+"descricao": "Situação física do elemento (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+},
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "label_x",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "label_y",
+"tipo": "real",
+"obrigatorio": false,
+"descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+},
+{
+"nome": "justificativa_txt",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Esquerda",
+"2": "Centro",
+"3": "Direita"
+},
+"descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+},
+{
+"nome": "simb_rot",
+"tipo": "real",
+"obrigatorio": false
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (9999)",
+"descricao": "situacao_fisica - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "situacao_fisica",
+"regra": "situacao_fisica in (1, 2, 4)",
+"descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+"tipo_estilo": "Atributo incomum"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "tipo",
+"regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+"descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)",
+"descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+"tipo_estilo": "Atributo incomum"
+}
+]
+},
+"infra_vala_l": {
+"letra": "V",
+"geom": "l",
+"atributos": [
+{
+"nome": "texto_edicao",
+"tipo": "varchar(255)",
+"obrigatorio": false,
+"descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+},
+{
+"nome": "em_galeria_bueiro",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a vala corre canalizada em galeria ou bueiro em algum trecho, conforme o domínio booleano."
+},
+{
+"nome": "visivel",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+}
+],
+"regras": [
+{
+"atributo": "em_galeria_bueiro",
+"regra": "em_galeria_bueiro in (9999)",
+"descricao": "em_galeria_bueiro - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"delimitador_massa_dagua_l": {
+"letra": "",
+"geom": "l",
+"atributos": [
+{
+"nome": "limite_legal",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Limite Internacional",
+"2": "Limite Estadual",
+"3": "Limite Municipal",
+"4": "Limite Distrital",
+"97": "Não aplicável"
+}
+},
+{
+"nome": "limite_especial",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que a linha é também limite de área especial (terra indígena, território quilombola, assentamento, unidade de conservação, área militar) e entra na construção do limite especial de todos os regimes, conforme o domínio booleano."
+},
+{
+"nome": "em_litigio",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Sim",
+"2": "Não"
+},
+"descricao": "Indica que o trecho, quando é limite legal, é fronteira ou divisa disputada, conforme o domínio booleano."
+}
+],
+"regras": []
+},
+"centroide_massa_dagua_p": {
+"letra": "",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Rio (com fluxo)",
+"2": "Canal (com fluxo)",
+"3": "Oceano (sem fluxo)",
+"4": "Baía (sem fluxo)",
+"5": "Enseada (sem fluxo)",
+"6": "Meandro Abandonado (sem fluxo)",
+"7": "Lago ou Lagoa (sem fluxo)",
+"9": "Laguna (com fluxo)",
+"10": "Represa/açude com fluxo",
+"11": "Represa/açude sem fluxo",
+"12": "Canal não operacional (sem fluxo)"
+}
+},
+{
+"nome": "regime",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"0": "Desconhecido",
+"1": "Permanente",
+"3": "Temporário",
+"5": "Seco"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "regime",
+"regra": "regime in (9999)",
+"descricao": "regime - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+},
+{
+"atributo": "regime",
+"regra": "tipo in (3,4,5,9) and not(regime in (1))",
+"descricao": "regime - Atributo incorreto para este tipo (R10_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+},
+"centroide_ilha_p": {
+"letra": "",
+"geom": "p",
+"atributos": [
+{
+"nome": "nome",
+"tipo": "varchar(255)",
+"obrigatorio": false
+},
+{
+"nome": "tipo",
+"tipo": "smallint",
+"obrigatorio": true,
+"valores": {
+"1": "Fluvial",
+"2": "Marítima",
+"3": "Lacustre"
+}
+}
+],
+"regras": [
+{
+"atributo": "nome",
+"regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+"descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is not null and length( nome)<2",
+"descricao": "nome - string vazia, setar atributo para null (R2_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "nome",
+"regra": "nome is null",
+"descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+"tipo_estilo": "Atributo incorreto"
+},
+{
+"atributo": "tipo",
+"regra": "tipo in (9999)",
+"descricao": "tipo - Preencher atributo",
+"tipo_estilo": "Preencher atributo"
+}
+]
+}
+}
+}
+}

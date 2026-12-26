@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento e de ferrovia estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia e de hidrografia estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -12,6 +12,7 @@ Cada agente cuida de uma subfase da extração.
 |---|---|---|
 | Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
+| Hidrografia | [0.1.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -101,7 +102,54 @@ Também aqui os erros foram inseridos de propósito. O número no mapa é o da f
 
 ![Tabela com as 11 flags de Indubrasil](docs/figuras/ferrovia_revisor_tabela_flags_indubrasil.png)
 
-Imagem de fundo: Google Satellite. Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+### Hidrografia
+
+Testes em duas áreas do Tocantins: Ribeirão Taquaruçu, em Palmas, e Barragem de Lajeado, no Rio Tocantins.
+
+#### Executor
+
+O agente acha os vales no modelo digital de terreno (MDT) e leva a linha para a mata ciliar na imagem.
+
+![Drenagem ajustada à mata ciliar, com massas d'água e curvas de nível, em dois trechos](docs/figuras/hidrografia_executor_mata_ciliar.jpg)
+
+**Ribeirão Taquaruçu**
+
+![Drenagem, massas d'água, ilhas, barragem e curvas de nível no Ribeirão Taquaruçu](docs/figuras/hidrografia_executor_mapa_taquarucu.jpg)
+
+![Tabela de atributos dos trechos de drenagem do Ribeirão Taquaruçu](docs/figuras/hidrografia_executor_tabela_drenagem_taquarucu.png)
+
+![Tabela de atributos das demais feições do Ribeirão Taquaruçu](docs/figuras/hidrografia_executor_tabela_outras_taquarucu.png)
+
+**Barragem de Lajeado.** Além da drenagem, há barragens, comporta, rocha em água e corredeira.
+
+![Drenagem, reservatório, barragens e demais feições em Lajeado](docs/figuras/hidrografia_executor_mapa_lajeado.jpg)
+
+![Tabela de atributos dos trechos de drenagem de Lajeado](docs/figuras/hidrografia_executor_tabela_drenagem_lajeado.png)
+
+![Tabela de atributos das demais feições de Lajeado](docs/figuras/hidrografia_executor_tabela_outras_lajeado.png)
+
+#### Revisor
+
+Os erros foram inseridos de propósito. As flags estão em laranja.
+
+**Ribeirão Taquaruçu.** O revisor achou os 35 erros inseridos.
+
+![Flags do revisor de hidrografia no Ribeirão Taquaruçu](docs/figuras/hidrografia_revisor_flags_taquarucu.jpg)
+
+![Tabela com as 45 flags do Ribeirão Taquaruçu](docs/figuras/hidrografia_revisor_tabela_flags_taquarucu.png)
+
+**Barragem de Lajeado.** O revisor achou 33 dos 36 erros inseridos. Uma das flags está errada: a "soleira" é uma corredeira pequena.
+
+![Flags do revisor de hidrografia em Lajeado](docs/figuras/hidrografia_revisor_flags_lajeado.jpg)
+
+![Tabela com as 46 flags de Lajeado](docs/figuras/hidrografia_revisor_tabela_flags_lajeado.png)
+
+### Créditos das figuras
+
+- Imagem de fundo: Google Satellite.
+- Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+- Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
+- Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 
 ## Começar
 
@@ -142,4 +190,4 @@ Fora as figuras deste README, imagens, vetores, bancos e resultados de teste nã
 
 ## Licença
 
-[GNU GPL versão 3](LICENSE) para o código e a documentação. A licença não cobre a imagem do Google Satellite que aparece nas figuras, cujos direitos são do Google e de seus fornecedores; os dados do OpenStreetMap estão sob a ODbL. Código ou modelagem de terceiros mantém a licença de origem, indicada no `LEIA-ME.md` de cada agente.
+[GNU GPL versão 3](LICENSE) para o código e a documentação. A licença não cobre a imagem do Google Satellite que aparece nas figuras, cujos direitos são do Google e de seus fornecedores; os dados do OpenStreetMap estão sob a ODbL. As curvas de nível das figuras de hidrografia derivam do FathomDEM e seguem a CC BY-NC-SA 4.0, que proíbe uso comercial. Código ou modelagem de terceiros mantém a licença de origem, indicada no `LEIA-ME.md` de cada agente.

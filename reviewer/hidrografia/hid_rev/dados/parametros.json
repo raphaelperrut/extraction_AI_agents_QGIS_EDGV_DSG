@@ -1,0 +1,23 @@
+{
+  "_leia": "Valores em milímetros na carta são multiplicados pelo módulo da escala. 'escolha' = valor nosso, pode ser mudado aqui.",
+  "escala_padrao": 25000,
+  "ponta_solta_min_mm": {"valor": 10, "fonte": "ET-ADGV 3.0, Tabela 1, Trecho_Drenagem (linha D >= 10 mm)"},
+  "largura_min_massa_mm": {"valor": 0.8, "fonte": "ET-ADGV 3.0, Tabela 1, Massa_Dagua"},
+  "area_min_ilha_mm2": {"valor": 4, "fonte": "ET-ADGV 3.0, Tabela 1, Ilha e Banco_Areia"},
+  "barragem_min_mm": {"valor": 0.8, "fonte": "ET-ADGV 3.0, Tabela 1, Barragem (linha)"},
+  "area_min_barragem_mm2": {"valor": 12.5, "fonte": "ET-ADGV 3.0, Tabela 1, Barragem (área)"},
+  "dique_min_mm": {"valor": 5, "fonte": "ET-ADGV 3.0, Tabela 1, Dique (linha)"},
+  "corredeira_min_mm": {"valor": 2, "fonte": "ET-ADGV 3.0, Tabela 1, Corredeira (linha)"},
+  "queda_min_mm": {"valor": 0.8, "fonte": "ET-ADGV 3.0, Tabela 1, Queda_Dagua"},
+  "equidistancia_m": {"valor": 10, "fonte": "ET-RDG e decisão do projeto para 1:25.000"},
+  "ziguezague_graus": {"valor": 55, "fonte": "escolha: três viradas seguidas, para lados opostos, maiores que isto; meandro digitalizado tem viradas menores"},
+  "bico_graus": {"valor": 25, "fonte": "escolha: ângulo interno menor que isto é bico"},
+  "passa_max_m": {"valor": 60, "fonte": "escolha: sobra de linha depois do encontro"},
+  "vao_max_m": {"valor": 60, "fonte": "escolha: ponta de jusante a menos que isto de outro trecho devia estar ligada"},
+  "vao_max_montante_m": {"valor": 15, "fonte": "escolha: ponta de montante a menos que isto de outro trecho devia estar ligada"},
+  "moldura_max_m": {"valor": 40, "fonte": "escolha: ponta voltada para a moldura e parada a menos que isto dela"},
+  "area_drenagem_ha": {"valor": 20, "fonte": "escolha: contribuição a partir da qual um vale com mata sem linha é apontado para conferir"},
+  "subida_max_m": {"valor": 3, "fonte": "escolha: subida tolerada ao longo do fluxo, por ruído do MDT"},
+  "talvegue_max_m": {"valor": 60, "fonte": "escolha: distância tolerada até o fundo do vale no MDT (2 células de 30 m)"},
+  "fonte_max_m": {"valor": 200, "fonte": "escolha: a base da ANA é 1:50.000 ou menor e costuma estar deslocada"}
+}
