@@ -26,7 +26,7 @@ from .faces import comprimento, ponto_em
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
 GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
-CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", O="#b0b0b0", L="#ff2fd0", G="#ff2020")
+CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", O="#b0b0b0", L="#ff2fd0", G="#ff2020", T="#4d7dff")
 
 
 def leia(nome):
