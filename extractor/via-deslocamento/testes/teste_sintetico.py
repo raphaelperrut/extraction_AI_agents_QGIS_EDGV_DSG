@@ -7,6 +7,7 @@ from osgeo import gdal, osr
 from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsPointXY
 app = QgsApplication([], False); app.initQgis()
 from via_dsg import Via
+from via_dsg.rede import comprimento, ponto_em
 D = tempfile.mkdtemp()
 X0, Y0, N, R = 748000.0, 7735000.0, 2400, 0.3   # EPSG:31981
 rng = np.random.default_rng(1)
@@ -73,6 +74,11 @@ assert "erro" in v.gravar()
 for e, q in v.rede.arestas.items():
     if q["at"]["revestimento"] == 9999: v._atribui(e, dict(revestimento=3), "imagem")
 v.confirmar(list(v.rede.arestas)); v.marcar_vista(list(v.janelas()["centros"]))
+p0 = v.gravar(); assert "demais_transportes" in p0["pendencias"], p0  # avisa que os demais transportes não foram procurados
+json.dump({"elements": []}, open(v._arq("osm_transportes.json"), "w"))
+e0 = max(v.rede.arestas, key=lambda e: comprimento(v.rede.pts(e))); q0 = v.rede.pts(e0); L0 = comprimento(q0)
+m0 = ponto_em(q0, L0 / 2)[0]; v.remendar(e0, [ponto_em(q0, L0 / 2 - 10)[0], (m0[0] + 1, m0[1] + 1), ponto_em(q0, L0 / 2 + 10)[0]])
+assert v.rede.pts(e0)[0] == q0[0] and v.rede.pts(e0)[-1] == q0[-1] and abs(comprimento(v.rede.pts(e0)) - L0) < 3; v.desfazer()
 g = v.gravar(salvar=True); print(g); assert "erro" not in g, g
 n = v._camada(v.est["destino"]).featureCount(); g = v.gravar(salvar=True); assert v._camada(v.est["destino"]).featureCount() == n == g["substituidas"]
 c = v.carregar_do_destino(); print(c, "erros:", v.validar()["erros"]); assert c["vias"] == n and v.validar()["erros"] == 0
@@ -83,7 +89,7 @@ v.dividir(_e, [(_a[0] + _b[0]) / 2, (_a[1] + _b[1]) / 2]); v.gravar(mesmo_com_pe
 _ids = [f["id"] for f in v._camada(v.est["destino"]).getFeatures()]
 assert len(_ids) == len(set(_ids)) == n + 1, "id repetido depois de dividir"
 from via_dsg.atributos import nome_proprio
-assert [nome_proprio(x) for x in ("Rua A", "RUA E", "Rua da Paz")] == ["Rua A", "Rua E", "Rua da Paz"]
+assert [nome_proprio(x) for x in ("Rua A", "RUA E", "Rua da Paz", "Rua José A Lima")] == ["Rua A", "Rua E", "Rua da Paz", "Rua José A Lima"]
 from qgis.core import QgsFeature, QgsGeometry
 cr = QgsProject.instance().mapLayersByName("aux_revisao_p")[0]; f = QgsFeature(cr.fields()); f["descricao"] = "via deslocada"
 f.setGeometry(QgsGeometry.fromWkt("MultiPoint((%f %f))" % (b.center().x(), b.center().y()))); cr.dataProvider().addFeature(f)

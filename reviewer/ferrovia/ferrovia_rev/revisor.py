@@ -22,6 +22,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
 
 from . import checagens as C
 from . import nomes as N
+from . import obras as O
 from .fonte import Fonte
 from .imagem import Imagem, _texto
 
@@ -52,7 +53,7 @@ class Revisor(Imagem, Fonte):
         self.empresas = {k: v for k, v in _json("concessionarias.json").items() if isinstance(v, dict)}
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, vias=None, revisao={}, modelo="2.0", moldura=True, subfase=None, resumo_vias=None,
-                        ap=[], prox=1, vistas={}, atributos_vistos=[], dnit=None, brigas=[], registro=[])
+                        ap=[], prox=1, vistas={}, atributos_vistos=[], obras_vistas=[], dnit=None, brigas=[], registro=[])
         self.vias = {}
         self._cache = None
         if os.path.exists(self._arq("revisao.json")):
@@ -140,7 +141,7 @@ class Revisor(Imagem, Fonte):
             return dict(erro="A camada de ferrovias não segue a EDGV Topo 1.4 nem 2.0.", campos_ausentes=falta)
         # reabrir o banco em outro projeto muda o id da camada, mas a revisão é a mesma
         if c.id() != self.est["vias"] and c.source() != self.est.get("fonte"):
-            self.est.update(ap=[], prox=1, vistas={}, atributos_vistos=[], revisao={}, brigas=[])
+            self.est.update(ap=[], prox=1, vistas={}, atributos_vistos=[], obras_vistas=[], revisao={}, brigas=[])
         self.est.update(vias=c.id(), fonte=c.source(), modelo="2.0" if "limite_legal" in nomes else "1.4")
         if imagem:
             self.est["imagem"] = self._camada(imagem).id()
@@ -252,7 +253,8 @@ class Revisor(Imagem, Fonte):
                  km=round(sum(C.comprimento(self.vias[f]["pts"]) for f in ids) / 1000, 2),
                  camadas_revisao=sorted(self.est["revisao"]), flags=sum(x["sit"] == "flag" for x in ap), a_triar=len(self._abertos()),
                  descartados=sum(x["sit"] == "descartado" for x in ap), janelas=j["total"], janelas_por_ver=j["por_ver"],
-                 atributos_por_ver=len(set(ids) - set(self.est["atributos_vistos"])))
+                 atributos_por_ver=len(set(ids) - set(self.est["atributos_vistos"])),
+                 obras=len(self._obras_na_area()), obras_por_ver=len(set(self._obras_na_area()) - set(self.est.get("obras_vistas", []))))
         if len(self.est["revisao"]) < 3:
             s["aviso"] = "Faltam camadas aux_revisao no projeto e no banco; veja criar_camadas_revisao(caminho)."
         if self.sem_geometria:
@@ -368,8 +370,15 @@ class Revisor(Imagem, Fonte):
                 ap("A03", "erro", f, "posicao_relativa", f"posicao_relativa: {C._v(pr)} em túnel; o certo é subterrâneo (6)")
             elif ev in (201, 202, 203, 204, 205, 301, 302) and pr == 6:
                 ap("A03", "erro", f, "posicao_relativa", "posicao_relativa: subterrâneo (6) em ponte ou viaduto")
+            elif ev in (201, 202, 203, 204, 205, 301, 302) and pr != 3:
+                ap("A03", "erro", f, "posicao_relativa", f"posicao_relativa: {C._v(pr)} em {O.nome_tipo(ev)}; o certo é elevado (3)")
             elif ev == 97 and pr in (3, 6) and at.get("tipo") == 7:
                 ap("A03", "confirmar", f, "posicao_relativa", f"posicao_relativa: {pr}, sem ponte, viaduto nem túnel")
+            mat = at.get("material_construcao_elemento_viario")
+            if ev in O.OBRAS and mat == 97:
+                ap("A07", "erro", f, "material_construcao_elemento_viario", f"material_construcao_elemento_viario: não se aplica (97) em {O.nome_tipo(ev)}")
+            elif ev in O.PONTES + O.VIADUTO and mat == 0:
+                ap("A07", "confirmar", f, "material_construcao_elemento_viario", f"material_construcao_elemento_viario: 0 (desconhecido) em {O.nome_tipo(ev)}; a imagem mostra concreto ou metal?")
             emp = at.get("concessionaria")
             if emp:
                 nomes = sorted({x["nome"] for x in self.empresas.values() if x.get("nome")})
@@ -607,6 +616,7 @@ class Revisor(Imagem, Fonte):
         lote = l[(pagina - 1) * k: pagina * k]
         im = self._camada(self.est["imagem"])
         tot = QImage(px * colunas, px * max(1, math.ceil(len(lote) / colunas)), QImage.Format.Format_RGB32)
+        tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setFont(QFont("Arial", 9, QFont.Weight.Bold))
         for i, f in enumerate(lote):
@@ -629,6 +639,49 @@ class Revisor(Imagem, Fonte):
         self.est["atributos_vistos"] = sorted(set(self.est["atributos_vistos"]) | set(vias))
         self._guardar()
         return dict(por_ver=len(set(self._na_area()) - set(self.est["atributos_vistos"])))
+
+    # ================================================== viadutos e túneis
+    def _obras_na_area(self):
+        return [f for f in self._na_area() if self.vias[f]["at"].get("tipo_elemento_viario") in O.OBRAS]
+
+    def ver_obras(self, ids=None, pagina=1, linhas=5, realce=True):
+        """As duas pontas de cada viaduto, túnel e ponte, esticadas ao longo da linha: início à esquerda, fim à direita.
+
+        A linha magenta é a ponta do banco; os números são metros a partir dela, negativos fora da obra. Olhe se ela cai onde o
+        tabuleiro encosta no aterro ou no emboque, se o tipo, o nome e o material combinam com a imagem. Ponta fora do lugar:
+        medir_obra(id, inicio=, fim=). Outro erro: apontar_atributo(). Depois: obras_vistas(ids).
+        """
+        l = [ids] if isinstance(ids, int) else ids or self._obras_na_area()
+        lote = l[(pagina - 1) * linhas: pagina * linhas]
+        if not lote:
+            return dict(erro="Nenhum viaduto, túnel nem ponte nesta página.", paginas=math.ceil(len(l) / linhas))
+        im, cr, dados = self._camada(self.est["imagem"]), self.cruzamentos(), {}
+        for f in lote:
+            a = self.vias[f]["at"]
+            dados[f] = dict(tipo=a.get("tipo_elemento_viario"), obra=O.nome_tipo(a.get("tipo_elemento_viario")), nome=a.get("nome_elemento_viario"), m=round(C.comprimento(self.vias[f]["pts"])),
+                            material=a.get("material_construcao_elemento_viario"), cruza=sorted({f'{x["classe"]} {x["nome"] or "sem nome"}' for x in cr if x["id"] == f}))
+        png = O.folha((lambda *q: O.realca(self._render(*q, [im]))) if realce else (lambda *q: self._render(*q, [im])), C.ponto_em,
+                      [(f, f'{f}  {x["obra"]} ({x["tipo"]})  {x["nome"] or "sem nome"}  mat {x["material"]}  {x["m"]} m', self.vias[f]["pts"], [v["pts"] for k, v in self.vias.items() if k != f])
+                       for f, x in dados.items()], self._arq(f"obras_{pagina}.png"))
+        return dict(png=png, paginas=math.ceil(len(l) / linhas), obras=dados)
+
+    def medir_obra(self, id, inicio=None, fim=None):
+        """Flag de ponta fora do lugar, com o número lido em ver_obras(): negativo, a obra devia ser maior; positivo, menor."""
+        if id not in self._obras_na_area():
+            return dict(erro=f"{id} não é viaduto, túnel nem ponte na área.")
+        p, nome, n = self.vias[id]["pts"], O.nome_tipo(self.vias[id]["at"]["tipo_elemento_viario"]), 0
+        for qual, d, q in (("inicial", inicio, p[0]), ("final", fim, p[-1])):
+            if d is not None and abs(d) >= self.par["obra_ponta_m"]["valor"]:
+                n += 1
+                self.apontar(f"{nome.capitalize()} com a ponta {qual} fora do lugar: na imagem {'acaba' if qual == 'final' else 'começa'} cerca de {abs(d):.0f} m {'antes' if (d > 0) == (qual == 'final') else 'depois'}, no sentido do desenho",
+                             ponto=q, vias=[id], cod="I02")
+        return dict(flags=n, limite_m=self.par["obra_ponta_m"]["valor"])
+
+    def obras_vistas(self, ids):
+        """Registra os viadutos, túneis e pontes que você olhou de verdade nas duas pontas."""
+        self.est["obras_vistas"] = sorted(set(self.est.get("obras_vistas", [])) | set([ids] if isinstance(ids, int) else ids))
+        self._guardar()
+        return dict(por_ver=len(set(self._obras_na_area()) - set(self.est["obras_vistas"])))
 
     # ============================================================ gravação
     def _montar(self):
@@ -672,7 +725,7 @@ class Revisor(Imagem, Fonte):
         Regravar troca só as flags deste agente que o corretor ainda não tocou. Não mexe em flag de outra pessoa.
         """
         s = self.situacao()
-        pend = {k: s[k] for k in ("a_triar", "janelas_por_ver", "atributos_por_ver") if s[k]}
+        pend = {k: s[k] for k in ("a_triar", "janelas_por_ver", "atributos_por_ver", "obras_por_ver") if s[k]}
         if pend and not mesmo_com_pendencias:
             return dict(erro="A revisão não terminou; conclua ou chame com mesmo_com_pendencias=True e explique ao operador.", pendencias=pend)
         if len(self.est["revisao"]) < 3:

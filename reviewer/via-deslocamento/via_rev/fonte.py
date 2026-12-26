@@ -23,6 +23,14 @@ REVEST = dict([(k, 3) for k in ("paved", "asphalt", "concrete", "concrete:plates
               [(k, 2) for k in ("gravel", "fine_gravel", "compacted", "pebblestone")] +
               [(k, 1) for k in ("unpaved", "ground", "dirt", "earth", "sand", "grass", "mud", "clay")])
 
+# O que se pede ao OpenStreetMap, além das vias
+TAGS = ('["highway"]', '["man_made"~"^(pipeline|goods_conveyor|pier)$"]', '["bridge"="aqueduct"]', '["aerialway"]', '["railway"="funicular"]', '["route"="ferry"]', '["aeroway"~"^(runway|taxiway|helipad)$"]')
+
+
+def _interessa(t):
+    return "highway" in t or "aerialway" in t or t.get("man_made") in ("pipeline", "goods_conveyor", "pier") or t.get("bridge") == "aqueduct" or t.get("railway") == "funicular" \
+        or t.get("route") == "ferry" or t.get("aeroway") in ("runway", "taxiway", "helipad")
+
 
 def _busca(url, corpo=None):
     """HTTP pela rede do QGIS (respeita o proxy e os certificados configurados nele)."""
@@ -48,7 +56,8 @@ class Fonte:
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
-        q = f'[out:json][timeout:90];way["highway"]({b.yMinimum():.6f},{b.xMinimum():.6f},{b.yMaximum():.6f},{b.xMaximum():.6f});(._;>;);out body;'
+        c = f"{b.yMinimum():.6f},{b.xMinimum():.6f},{b.yMaximum():.6f},{b.xMaximum():.6f}"
+        q = f'[out:json][timeout:90];({"".join(f"way{x}({c});" for x in TAGS)});(._;>;);out body;'
         try:
             d, origem = json.loads(_busca(OVERPASS, b"data=" + bytes(QUrl.toPercentEncoding(q))).decode("utf-8")), "Overpass"
         except (RuntimeError, ValueError):
@@ -56,7 +65,8 @@ class Fonte:
         with open(self._arq("osm.json"), "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False)
         self._guardar("baixar_osm", servidor=origem)
-        return dict(servidor=origem, vias=sum(1 for e in d["elements"] if e["type"] == "way"))
+        return dict(servidor=origem, vias=sum(1 for e in d["elements"] if e["type"] == "way" and "highway" in e.get("tags", {})),
+                    outros_transportes=sum(1 for e in d["elements"] if e["type"] == "way" and "highway" not in e.get("tags", {})))
 
     @staticmethod
     def _osm_api(b, quadro=0.02):
@@ -71,7 +81,7 @@ class Fonte:
                 for e in json.loads(_busca(u).decode("utf-8"))["elements"]:
                     if e["type"] in ("node", "way"):
                         vistos[(e["type"], e["id"])] = e
-        vias = [e for (t, _), e in vistos.items() if t == "way" and "highway" in e.get("tags", {})]
+        vias = [e for (t, _), e in vistos.items() if t == "way" and _interessa(e.get("tags", {}))]
         usados = {n for w in vias for n in w["nodes"]}
         return dict(elements=[e for (t, i), e in vistos.items() if t == "node" and i in usados] + vias)
 
@@ -106,7 +116,7 @@ class Fonte:
 
         Tudo aqui vira apontamento A CONFIRMAR na imagem: a fonte também erra.
         """
-        linhas = [(p, t) for p, t in self._linhas_fonte(camada, campos) if t.get("area") != "yes"]
+        linhas = [(p, t) for p, t in self._linhas_fonte(camada, campos) if t.get("area") != "yes" and t.get("highway")]
         uteis = [(p, t) for p, t in linhas if t.get("highway") and t["highway"] not in FORA]
         out, perto = [], 16.0
         iv = Indice([(f, v["pts"]) for f, v in self.vias.items()])
@@ -191,7 +201,7 @@ class Fonte:
                 continue
             tg = collections.defaultdict(collections.Counter)
             for i, c in votos.items():
-                for k in ("name", "ref", "surface", "highway", "bridge"):
+                for k in ("name", "ref", "surface", "highway", "bridge", "tunnel"):
                     tg[k][linhas[i][1].get(k)] += c
             maior = {k: c.most_common(1)[0][0] for k, c in tg.items()}
             at, nome = v["at"], N.nome_proprio(maior["name"])
@@ -205,7 +215,7 @@ class Fonte:
             ref = [] if alca else N.siglas(maior["ref"])
             tem = N.siglas(at.get("sigla"))
             if set(ref) - set(tem) or (tem and maior["highway"] and camada is None and not ref and at.get("tipo") != 7):
-                ap("sigla", f"sigla: {at.get('sigla') or 'vazia'}; a fonte diz {';'.join(ref) or 'nenhuma'}")
+                ap("sigla", f"sigla: {at.get('sigla') or 'vazia'}; a fonte diz {';'.join(ref) or 'nenhuma'}" + ("; conferir no SNV do DNIT, que vale mais que o OpenStreetMap" if camada is None else ""))
             r = REVEST.get(maior["surface"])
             if r and at.get("revestimento") != r and at.get("tipo") not in (3, 6):
                 ap("revestimento", f"revestimento: {at.get('revestimento')}; a fonte diz {r} ({maior['surface']})")
@@ -216,6 +226,8 @@ class Fonte:
                 ap("tipo", f"tipo: {at.get('tipo')}; a fonte diz {maior['highway']}")
             if maior["bridge"] not in (None, "no") and at.get("tipo_elemento_viario") in (97, None):
                 ap("tipo_elemento_viario", "tipo_elemento_viario: 97; a fonte diz que há ponte ou viaduto")
+            elif maior["tunnel"] in ("yes", "covered") and at.get("tipo_elemento_viario") in (97, None):
+                ap("tipo_elemento_viario", "tipo_elemento_viario: 97; a fonte diz que há túnel ou passagem subterrânea")
         # a mesma divergência de sigla ao longo da rodovia é uma pergunta só
         juntos, resto = {}, []
         for x in out:
@@ -229,7 +241,7 @@ class Fonte:
             if len(x["vias"]) > 1:
                 x["desc"] += f" ({len(x['vias'])} trechos)"
         out = resto + list(juntos.values())
-        self._entra(out, "F")
+        self._entra(out, ("F01", "F02", "F03"))
         self._guardar("comparar_fonte", fonte=str(camada or "osm.json"), linhas=len(uteis), apontamentos=len(out))
         return dict(linhas_da_fonte=len(uteis), apontamentos=dict(collections.Counter(x["cod"] for x in out)),
                     sem_saida_menor_que_o_minimo_m=round(fora_min), proximo="triagem(): confira na imagem")

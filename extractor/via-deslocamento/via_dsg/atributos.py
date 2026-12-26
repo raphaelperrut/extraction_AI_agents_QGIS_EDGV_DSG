@@ -49,8 +49,8 @@ def nome_proprio(texto):
             saida.append(ABREVIADO[chave])
         elif chave in TITULOS and (p.endswith(".") or chave in {"dr", "dra", "prof", "profa", "cel", "gen", "mal", "sgt"}) and i > 0:
             saida.append(TITULOS[chave])
-        elif i > 0 and i == len(partes) - 1 and p in ("A", "E", "O"):
-            saida.append(p)  # "Rua A": a letra é o nome
+        elif i > 0 and p in ("A", "E", "O") and (i == len(partes) - 1 or not todo_igual):
+            saida.append(p)  # "Rua A": a letra é o nome; "Rua José A Barbosa": é inicial
         elif i > 0 and p.lower() in MINUSCULAS:
             saida.append(p.lower())
         elif ROMANO.match(p.upper()) and i > 0 and (len(p) > 1 or p == "I" or p.upper() in "VX"):
@@ -92,6 +92,15 @@ def padrao(modelo, tipo=5):
     return {k: v for k, v in a.items() if k in nomes}
 
 
+NOME_DE_OBRA = re.compile(r"^(Túnel|Viaduto|Ponte|Pontilhão|Elevado|Passagem|Complexo Viário)\b")
+
+
+def medida(texto):
+    """'4.5', '4,5 m', '30 t' -> número. Qualquer outra coisa (default, none, pés) -> None."""
+    m = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*(m|t)?\s*", str(texto or ""))
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
 def do_osm(tags, modelo):
     """tags do OSM -> (atributos, fonte de cada um, extras) ou None se não for via desta subfase."""
     hw = tags.get("highway", "")
@@ -130,17 +139,31 @@ def do_osm(tags, modelo):
         a["nr_faixas"], f["nr_faixas"] = faixas.group(0), "osm"
         extras["faixas_osm"] = int(faixas.group(0))
     if tags.get("bridge") not in (None, "no"):
-        a.update(tipo_elemento_viario=203, material_construcao_elemento_viario=0)
-        nome_ponte = nome_proprio(tags.get("bridge:name"))
-        if nome_ponte:
-            a["nome_elemento_viario"], f["nome_elemento_viario"] = nome_ponte, "osm"
+        a.update(tipo_elemento_viario=302 if tags["bridge"] == "viaduct" else 203, material_construcao_elemento_viario=0)
         f["tipo_elemento_viario"] = "osm"
-    elif tags.get("tunnel") == "yes":
+    elif tags.get("tunnel") in ("yes", "avalanche_protector"):
         a.update(tipo_elemento_viario=101, material_construcao_elemento_viario=0)
         f["tipo_elemento_viario"] = "osm"
     elif tags.get("ford") in ("yes", "stepping_stones"):
         a.update(tipo_elemento_viario=401, material_construcao_elemento_viario=NAO_APLICA)
         f["tipo_elemento_viario"] = "osm"
+    if a["tipo_elemento_viario"] in (101, 203, 302):
+        da_obra = nome_proprio(tags.get("tunnel:name") or tags.get("bridge:name"))
+        if nome and NOME_DE_OBRA.match(nome):  # o OSM troca o nome da via pelo da obra: o da via vem do trecho vizinho
+            da_obra = da_obra or nome
+            outro = nome_proprio(re.sub(r"\s*\(.*\)", "", tags.get("alt_name") or ""))
+            if outro and not NOME_DE_OBRA.match(outro):
+                a["nome"], f["nome"] = outro, "osm"
+            else:
+                a["nome"], f["nome"], extras["sem_nome_da_via"] = None, "padrao", True
+        if da_obra:
+            a["nome_elemento_viario"], f["nome_elemento_viario"] = da_obra, "osm"
+        # medidas da obra, que só a Topo 2.0 guarda na via
+        ponte = a["tipo_elemento_viario"] != 101
+        for k, v in (("gabarito_vertical", None if ponte else tags.get("maxheight")), ("largura", tags.get("bridge:width") if ponte else None),
+                     ("carga_suport_maxima", tags.get("maxweight") if ponte else None)):
+            if medida(v) and any(x["nome"] == k for x in modelo["atributos"]):
+                a[k], f[k] = medida(v), "osm"
     return a, f, extras
 
 

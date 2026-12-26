@@ -81,6 +81,8 @@ class Rede:
     def __init__(self):
         self.nos = {}       # id -> (x, y)
         self.arestas = {}   # id -> {"a","b","meio":[pts],"at":{...},"fonte":{...},"visto":bool}
+        self.outros = {}    # demais transportes: id -> {"camada","pts","at","fonte","origem","visto"}
+        self.n_outros = 0
         self._n = 0
         self._e = 0
 
@@ -120,7 +122,7 @@ class Rede:
 
     def salvar(self, caminho):
         with open(caminho, "w", encoding="utf-8") as f:
-            json.dump(dict(nos=self.nos, arestas=self.arestas, n=self._n, e=self._e), f, ensure_ascii=False)
+            json.dump(dict(nos=self.nos, arestas=self.arestas, n=self._n, e=self._e, outros=self.outros, n_outros=self.n_outros), f, ensure_ascii=False)
 
     @classmethod
     def abrir(cls, caminho):
@@ -132,6 +134,10 @@ class Rede:
         for v in r.arestas.values():
             v["meio"] = [tuple(p) for p in v["meio"]]
         r._n, r._e = d["n"], d["e"]
+        r.outros = {int(k): v for k, v in d.get("outros", {}).items()}
+        for v in r.outros.values():
+            v["pts"] = [tuple(p) for p in v["pts"]]
+        r.n_outros = d.get("n_outros", 0)
         return r
 
     # ------------------------------------------------------------- edição

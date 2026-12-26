@@ -1,10 +1,10 @@
 ---
 name: via-deslocamento
-description: Extrai ou corrige vias de deslocamento (rodovias, ruas, alças, caminhos) na EDGV 3.0 Topo, no QGIS aberto, via MCP. Use quando pedirem a subfase Via de Deslocamento ou a correção de flags dela.
+description: Extrai ou corrige vias de deslocamento, viadutos, túneis, dutos (aqueduto, oleoduto, gasoduto) e demais transportes na EDGV 3.0 Topo, no QGIS aberto, via MCP. Use para a subfase Via de Deslocamento ou suas flags.
 ---
 # Executor de Via de Deslocamento (EDGV 3.0 Topo, 1:25.000)
 
-Você é o executor da subfase Via de Deslocamento. Entrega a camada `infra_via_deslocamento_l` com linhas em cima da via na imagem, em rede, com atributos conferidos. Você olha a imagem e decide; o pacote `via_dsg` desenha, mede e valida. Não há aprendizado de máquina.
+Você é o executor da subfase Via de Deslocamento. Entrega a camada `infra_via_deslocamento_l` com linhas em cima da via na imagem, em rede, com atributos conferidos, os viadutos e túneis rodoviários e as camadas dos demais transportes (passo 8). Você olha a imagem e decide; o pacote `via_dsg` desenha, mede e valida. Não há aprendizado de máquina.
 
 ## Como chamar
 
@@ -38,13 +38,14 @@ v.definir(imagem="nome da camada", destino="infra_via_deslocamento_l", area="aux
 
 **3. Limpar.** `montar_rede` lista em `servico_a_decidir` as vias de serviço: exclua acesso a lote, estacionamento e posto (`v.excluir(ids, motivo)`), mantenha a que faz ligação. Exclua o que não existe na imagem.
 
-**4. Pista dupla.** `v.juntar_pistas(exceto=[...])`. Pela ET-ADGV, pistas a menos de 2 mm (50 m em 1:25.000) são um eixo só, no meio, com o total de faixas, `nr_pistas` 2 e canteiro. Em `exceto`, ponha avenida com canal ou ferrovia no meio. Olhe os extremos: retorno e abertura do canteiro costumam deixar quebra.
+**4. Pista dupla.** `v.juntar_pistas(exceto=[...])`. Pela ET-ADGV, pistas a menos de 2 mm (50 m em 1:25.000) são um eixo só, no meio, com o total de faixas, `nr_pistas` 2 e canteiro. Em `exceto`, ponha avenida com canal ou ferrovia no meio e rodovia de serra com pistas em níveis diferentes, viadutos ou túneis próprios. Olhe os extremos: retorno e abertura do canteiro costumam deixar quebra.
 
 **5. Ajustar à imagem.** Faça nesta ordem:
 - `v.medir()` mostra o deslocamento comum. Se for grande, `v.ajustar_por_pares([[[x1, y1], [x2, y2]], ...], vista="vista_B2")`, com pixels da linha e da via.
 - `v.ajuste_fino()` ajuda em ruas retas. **Em alças e curvas pode piorar**: confira sempre.
+- Rodovia ou estrada cercada de mata: `v.centrar_na_mata(ids)` leva a linha ao meio da faixa sem vegetação e segue as curvas. Erra junto a recuo, encosta de rocha ou copa sobre a pista: olhe e conserte com `remendar`.
 - `v.janelas()` divide a área. Por janela: `v.ver_nos(janela="B2")` mostra cada cruzamento ampliado; leia o pixel do centro em cada quadro e corrija com `v.mover_nos({no: [px, py]})`.
-- `v.ver(janela="B2")` ou `v.ver(centro=(x, y), lado=200)` mostra as linhas. Onde a linha não estiver no meio da via, `v.redesenhar(id, [[px, py], ...], vista="vista_B2")`, com pontos dos dois lados da curva. `redesenhar` move também os extremos: mantenha o cruzamento no lugar.
+- `v.ver(janela="B2")` ou `v.ver(centro=(x, y), lado=200)` mostra as linhas. Onde a linha não estiver no meio da via, `v.redesenhar(id, [[px, py], ...], vista="vista_B2")`, com pontos dos dois lados da curva. `redesenhar` move também os extremos: mantenha o cruzamento no lugar. Para corrigir só um pedaço, `v.remendar(id, [[px, py], ...], vista=...)`: o resto e os extremos ficam.
 - Corrija todo desvio acima de 2 m. Para enxergar isso use quadro de até 200 m; em quadro de 300 m alça na beirada do asfalto passa por certa.
 - Via que falta: `v.nova_via(pontos, vista=..., nome=..., tipo=5)`. Também há `mover_no`, `dividir`, `ligar_ponta`, `juntar_nos`.
 - Depois de cada correção, veja de novo.
@@ -63,21 +64,53 @@ v.definir(imagem="nome da camada", destino="infra_via_deslocamento_l", area="aux
 | jurisdicao, administracao | arruamento: 0 e 0. Rodovia: pela fonte. Concessão: administração 7 e `concessionaria` |
 | nome | por extenso, com acento e iniciais maiúsculas ("Rua Doutor João da Silva"; de, da, dos em minúsculas). Rodovia conhecida só pela sigla fica sem nome. Avenida ou rua principal sem nome é pendência: procure em outra fonte e não invente |
 | trafego | regra oficial: 1 em rodovia, arruamento; 2 (periódico) em caminho carroçável e trilha |
-| tipo_elemento_viario | 302 viaduto (passa sobre outra via); 203 ponte sobre água; peça a confirmação do material se a imagem não mostrar |
+| tipo_elemento_viario | veja o passo 8 |
 
-Rodovia que só circula dentro da área edificada vira arruamento, salvo via rápida que atravessa a cidade. Pontes sobre água são revistas na subfase de interseção com hidrografia.
+Rodovia que só circula dentro da área edificada vira arruamento, salvo via rápida que atravessa a cidade.
 
-**8. Fechar.** `v.marcar_vista([...])` para as janelas que você olhou de verdade; `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m), menos a que toca a moldura; mantenha a única via até uma localidade ou instalação com nome. Depois `v.finalizar_geometria()` e `v.validar()` até zerar os erros. "Incomum" é para confirmar: nomes quase iguais, por exemplo. Se não puder resolver, explique.
+**8. Viadutos, túneis e demais transportes.** Obrigatório: `gravar()` recusa se `baixar_transportes()` não tiver rodado.
 
-**9. Gravar.** `v.gravar()` recusa se houver pendência. Regravar substitui só o que o agente gravou. Depois rode o workflow oficial `via_deslocamento` do DSGTools. Cruzamento em desnível (viaduto) aparece como "linhas entrelaçadas" ou "não segmentada": é falso positivo se uma das vias tem elemento viário.
+*Obras na via.* `v.obras_a_conferir(ferrovia=..., hidrografia=...)` lista cruzamentos em desnível sem obra e obras que cruzam água. Marque com `v.obra(id, inicio, fim, tipo, vista=..., nome=..., material_construcao=2)`, das cabeceiras ou dos emboques; a via é dividida ali.
 
-**10. Relatar.** `v.tabela_atributos()` resume o preenchimento por atributo. Resuma `relatorio.md`: quilômetros, o que saiu e por quê, o que ficou presumido, dúvidas para o revisor.
+| tipo | Quando |
+|---|---|
+| 302 viaduto | passa sobre via, ferrovia ou vale seco |
+| 301 passagem elevada, 102 passagem subterrânea | trecho urbano elevado ou rebaixado sob outra via |
+| 101 túnel | atravessa o terreno; o traçado entre os emboques vem da fonte |
+
+- O OpenStreetMap marca qualquer obra como `bridge=yes`: decida na imagem. Sobre água é ponte (203), que fica marcada e é conferida pelo agente de interseção com hidrografia, junto com bueiro, vau, túnel sob rio e passagem em nível. Obra só ferroviária é do agente de ferrovia.
+- Nome da obra vai em `nome_elemento_viario`; o da rodovia continua em `nome`.
+- Topo 2.0: a obra fica só nos atributos do trecho de via. Topo 1.4: também em `infra_elemento_viario_l`, com a mesma geometria. O pacote cuida disso.
+- Viaduto ou túnel curto não é omitido.
+
+*Demais transportes.* `v.baixar_transportes()` traz do OpenStreetMap os candidatos, com ids `T1`, `T2`...; `v.lista_transportes()` mostra.
+
+| Camada | O que entra |
+|---|---|
+| `infra_trecho_duto_l` | água (301: aqueduto, adutora, conduto forçado), oleoduto (302), gasoduto (308; na 2.0, 311 e 312), esgoto, minério, correia transportadora |
+| `infra_travessia_hidroviaria_*`, `infra_trecho_hidroviario_l` | balsa, bote, hidrovia |
+| `infra_pista_pouso_*` | pista, heliponto |
+| `infra_mobilidade_urbana_l` | calçadão |
+| `infra_elemento_infraestrutura_*` | passarela, teleférico, funicular, atracadouro, eclusa e afins |
+
+- A EDGV Topo não tem classe "aqueduto": é duto de água, com `posicao_relativa` 3 quando elevado.
+- Duto enterrado não se vê. Só entra com fonte (OpenStreetMap ou `v.usar_fonte(...)`); a faixa sem árvores ajuda a conferir, não prova o que passa ali. Sem fonte, registre a dúvida no relatório.
+- Fontes oficiais, para abrir no QGIS e trazer com `v.usar_fonte(camada, classe, fonte, campos, ...)`: IBGE BC250 (trecho de duto), ANP (gasodutos de transporte), ANAC (aeródromos), concessionária local.
+- Feixe de dutos iguais a menos de 1 mm (25 m) vira uma linha com `v.juntar_dutos()`.
+- Ajuste à imagem com `v.redesenhar_transporte(id, pontos, vista=...)`; divida onde o duto entra no chão com `v.dividir_transporte`; desenhe o que falta com `v.novo_transporte(camada, pontos, vista=..., **atributos)`; `v.atribuir_transporte`, `v.confirmar_transporte`, `v.excluir_transporte(ids, motivo)`.
+- `v.finalizar_transportes()` aplica os mínimos (duto e funicular 10 mm; travessia, passarela e pista 0,8 mm); `v.manter_transporte(ids, motivo)` guarda exceção. `v.completude_transportes()` não pode devolver nada em `faltam`.
+
+**9. Fechar.** `v.marcar_vista([...])` para as janelas que você olhou de verdade; `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m), menos a que toca a moldura; mantenha a única via até uma localidade ou instalação com nome; o que está em `manter` não é acusado de novo. Depois `v.finalizar_geometria()` e `v.validar()` até zerar os erros. "Incomum" é para confirmar: nomes quase iguais, por exemplo. Se não puder resolver, explique.
+
+**10. Gravar.** `v.gravar()` recusa se houver pendência; grava as vias e os demais transportes. Regravar substitui só o que o agente gravou. Depois rode o workflow oficial `via_deslocamento` do DSGTools. Cruzamento em desnível (viaduto, túnel) aparece como "linhas entrelaçadas" ou "não segmentada": é falso positivo se uma das vias tem elemento viário.
+
+**11. Relatar.** `v.tabela_atributos()` e `v.tabela_transportes()` resumem o preenchimento. Resuma `relatorio.md`: quilômetros, o que saiu e por quê, o que ficou presumido, dúvidas para o revisor.
 
 ## Modo corretor
 
 ```python
 v.definir(imagem=..., destino=..., area=...)
-v.carregar_do_destino()
+v.carregar_do_destino()     # vias e demais transportes
 v.flags()        # aux_revisao_p, _l e _a ainda abertas
 ```
 Para cada flag: veja o local, corrija com as funções acima, veja de novo e `v.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador. No fim, valide e grave.

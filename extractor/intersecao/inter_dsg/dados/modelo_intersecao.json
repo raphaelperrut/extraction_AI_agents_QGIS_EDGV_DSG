@@ -1,0 +1,1070 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "camadas": {
+   "infra_elemento_viario_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "501": "Galeria/Bueiro"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "modal_uso",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "4": "Rodoviário",
+       "5": "Ferroviário",
+       "6": "Metroviário",
+       "9": "Aeroportuário",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "posicao_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "largura_simbologia",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "config_comprimento_simb",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_lado_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambos os lados",
+       "2": "Exibir lado esquerdo",
+       "3": "Exibir lado direito"
+      }
+     },
+     {
+      "nome": "exibir_ponta_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambas as pontas",
+       "2": "Exibir ponta inicial",
+       "3": "Exibir ponta final"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R80_A)",
+      "regra": "material_construcao in (1,4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R93_A)",
+      "regra": "tipo in (302) and material_construcao in (5)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R79_V)",
+      "regra": "((tipo - tipo %100)/100) in (1,2,5,6,7) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R89_V)",
+      "regra": "tipo in (301) and not (material_construcao in (2,3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R92_V)",
+      "regra": "tipo in (302) and not (material_construcao in (2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R95_V)",
+      "regra": "((tipo - tipo %100)/100) in (4,7) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R81_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (modal_uso in (4,5,6,8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Incomum, confirmar atributação (R82_A)",
+      "regra": "modal_uso in (3,8,9)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R87_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (modal_uso in (4,5,8,9))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R90_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (modal_uso in (3,4,5,8,9))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R96_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (modal_uso in (4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R97_V)",
+      "regra": "((tipo - tipo %100)/100) in (5,6,7) and not (modal_uso in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_faixas",
+      "descricao": "nr_faixas - Atributo incorreto para este tipo (R83_V)",
+      "regra": "(modal_uso in (4,8) and not (nr_faixas >=1)) or (modal_uso not in (4,8) and not(nr_faixas =0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_faixas",
+      "descricao": "nr_faixas - Atributo deve ser numérico",
+      "regra": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_pistas",
+      "descricao": "nr_pistas - Atributo incorreto para este tipo (R84_V)",
+      "regra": "(modal_uso in (4,8) and not (nr_pistas >=1)) or (modal_uso not in (4,8) and not(nr_pistas =0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_pistas",
+      "descricao": "nr_pistas - Atributo deve ser numérico",
+      "regra": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista",
+      "descricao": "posicao_pista - Incomum, confirmar atributação (R155_A)",
+      "regra": "posicao_pista in (13)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "posicao_pista",
+      "descricao": "posicao_pista - Atributo incorreto para este tipo (R88_V)",
+      "regra": "((nr_pistas <= 1) and posicao_pista not in (97)) or ((nr_pistas > 1) and posicao_pista not in (12,13)) or (modal_uso in (3,5,6,97) and posicao_pista not in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R78_A)",
+      "regra": "tipo in (102, 201, 202, 204)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "infra_via_deslocamento_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "nome_elemento_viario",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "posicao_pista_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "material_construcao_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Vau natural não tem material de construção, usar Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (401) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome_elemento_viario",
+      "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+      "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Elemento viário preenchido exige posição das pistas preenchida",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and posicao_pista_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Sem elemento viário, posição das pistas deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (posicao_pista_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Incomum, relacionamento com nr_pistas (análogo à R88)",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and ((nr_pistas <= 1 and not (posicao_pista_elemento_viario in (97))) or (nr_pistas > 1 and not (posicao_pista_elemento_viario in (12,13))))",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "infra_ferrovia_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "posicao_relativa",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Superfície",
+       "3": "Elevado",
+       "6": "Subterrâneo"
+      }
+     },
+     {
+      "nome": "tipo_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "nome_elemento_viario",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "material_construcao_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo_elemento_viario",
+      "descricao": "tipo_elemento_viario - Preencher atributo",
+      "regra": "tipo_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome_elemento_viario",
+      "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+      "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "elemnat_trecho_drenagem_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "em_galeria_bueiro",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": []
+   }
+  }
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "camadas": {
+   "infra_elemento_viario_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "205": "Ponte flutuante",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "501": "Galeria/Bueiro"
+      },
+      "descricao": "Tipo da obra de arte viária (ponte, túnel, viaduto, passagem elevada, galeria, bueiro, travessia por vau), conforme o domínio tipo_elemento_viario."
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      },
+      "descricao": "Material predominante da obra de arte, conforme o domínio material_construcao."
+     },
+     {
+      "nome": "modal_uso",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "4": "Rodoviário",
+       "5": "Ferroviário",
+       "6": "Metroviário",
+       "9": "Aeroportuário",
+       "97": "Não aplicável"
+      },
+      "descricao": "Modal de transporte servido pela obra de arte (rodoviário, ferroviário, dutoviário, etc.), conforme o domínio modal_uso."
+     },
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de faixas de rolamento comportadas pela obra de arte."
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de pistas (conjuntos de faixas de mesmo sentido) da obra de arte."
+     },
+     {
+      "nome": "posicao_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      },
+      "descricao": "Disposição das pistas na obra de arte (adjacentes ou superpostas), conforme o domínio posicao_pista."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da obra de arte (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "largura_simbologia",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "config_comprimento_simb",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "exibir_lado_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambos os lados",
+       "2": "Exibir lado esquerdo",
+       "3": "Exibir lado direito"
+      }
+     },
+     {
+      "nome": "exibir_ponta_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambas as pontas",
+       "2": "Exibir ponta inicial",
+       "3": "Exibir ponta final"
+      }
+     },
+     {
+      "nome": "carga_suport_maxima",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Carga máxima que a obra de arte suporta, em toneladas; dado de trafegabilidade de interesse militar."
+     },
+     {
+      "nome": "gabarito_vertical",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altura livre sob a obra de arte (gabarito vertical), em metros."
+     },
+     {
+      "nome": "largura",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Largura útil da obra de arte, em metros."
+     },
+     {
+      "nome": "vao_livre",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Maior vão livre entre apoios da obra de arte, em metros."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R80_A)",
+      "regra": "material_construcao in (1,4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R93_A)",
+      "regra": "tipo in (302) and material_construcao in (5)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R79_V)",
+      "regra": "((tipo - tipo %100)/100) in (1,2,5,6,7) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R89_V)",
+      "regra": "tipo in (301) and not (material_construcao in (2,3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R92_V)",
+      "regra": "tipo in (302) and not (material_construcao in (2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R95_V)",
+      "regra": "((tipo - tipo %100)/100) in (4,7) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R81_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (modal_uso in (4,5,6))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Incomum, confirmar atributação (R82_A)",
+      "regra": "modal_uso in (9)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R87_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (modal_uso in (4,5,9))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R90_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (modal_uso in (4,5,9))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R96_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (modal_uso in (4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "modal_uso",
+      "descricao": "modal_uso - Atributo incorreto para este tipo (R97_V)",
+      "regra": "((tipo - tipo %100)/100) in (5,6,7) and not (modal_uso in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_faixas",
+      "descricao": "nr_faixas - Atributo incorreto para este tipo (R83_V)",
+      "regra": "(modal_uso in (4) and not (nr_faixas >=1)) or (modal_uso not in (4) and not(nr_faixas =0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_faixas",
+      "descricao": "nr_faixas - Atributo deve ser numérico",
+      "regra": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_pistas",
+      "descricao": "nr_pistas - Atributo incorreto para este tipo (R84_V)",
+      "regra": "(modal_uso in (4) and not (nr_pistas >=1)) or (modal_uso not in (4) and not(nr_pistas =0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nr_pistas",
+      "descricao": "nr_pistas - Atributo deve ser numérico",
+      "regra": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista",
+      "descricao": "posicao_pista - Incomum, confirmar atributação (R155_A)",
+      "regra": "posicao_pista in (13)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "posicao_pista",
+      "descricao": "posicao_pista - Atributo incorreto para este tipo (R88_V)",
+      "regra": "((nr_pistas <= 1) and posicao_pista not in (97)) or ((nr_pistas > 1) and posicao_pista not in (12,13)) or (modal_uso in (5,6,97) and posicao_pista not in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R78_A)",
+      "regra": "tipo in (102, 201, 202, 204)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "infra_via_deslocamento_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de faixas de rolamento da via."
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de pistas (conjuntos de faixas de mesmo sentido) da via."
+     },
+     {
+      "nome": "tipo_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "205": "Ponte flutuante",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "601": "Barragem",
+       "602": "Dique",
+       "701": "Corte",
+       "702": "Aterro",
+       "97": "Não aplicável"
+      },
+      "descricao": "Tipo de obra de arte que o trecho de via atravessa (ponte, túnel, viaduto), conforme o domínio tipo_elemento_viario; usa não aplicável quando não há obra de arte."
+     },
+     {
+      "nome": "nome_elemento_viario",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome da obra de arte atravessada pelo trecho de via."
+     },
+     {
+      "nome": "posicao_pista_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      },
+      "descricao": "Disposição das pistas na obra de arte atravessada (adjacentes ou superpostas), conforme o domínio posicao_pista."
+     },
+     {
+      "nome": "material_construcao_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "23": "Terra",
+       "97": "Não aplicável",
+       "98": "Outros"
+      },
+      "descricao": "Material da obra de arte atravessada pelo trecho de via, conforme o domínio material_construcao."
+     },
+     {
+      "nome": "carga_suport_maxima",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Carga máxima suportada pela obra de arte no trecho, em toneladas; dado de trafegabilidade de interesse militar."
+     },
+     {
+      "nome": "gabarito_vertical",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altura livre sob a obra de arte no trecho (gabarito vertical), em metros."
+     },
+     {
+      "nome": "largura",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Largura útil da obra de arte no trecho, em metros."
+     },
+     {
+      "nome": "vao_livre",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Maior vão livre entre apoios da obra de arte no trecho, em metros."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Vau natural não tem material de construção, usar Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (401) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome_elemento_viario",
+      "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+      "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Elemento viário preenchido exige posição das pistas preenchida",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and posicao_pista_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Sem elemento viário, posição das pistas deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (posicao_pista_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "posicao_pista_elemento_viario",
+      "descricao": "posicao_pista_elemento_viario - Incomum, relacionamento com nr_pistas (análogo à R88)",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and ((nr_pistas <= 1 and not (posicao_pista_elemento_viario in (97))) or (nr_pistas > 1 and not (posicao_pista_elemento_viario in (12,13))))",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "infra_ferrovia_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "posicao_relativa",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Superfície",
+       "3": "Elevado",
+       "6": "Subterrâneo"
+      },
+      "descricao": "Posição do trecho em relação ao terreno (superfície, elevado, subterrâneo, etc.), conforme o domínio posicao_relativa."
+     },
+     {
+      "nome": "tipo_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "205": "Ponte flutuante",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "601": "Barragem",
+       "602": "Dique",
+       "701": "Corte",
+       "702": "Aterro",
+       "97": "Não aplicável"
+      },
+      "descricao": "Tipo de obra de arte que o trecho de ferrovia atravessa (ponte, túnel, viaduto), conforme o domínio tipo_elemento_viario; usa não aplicável quando não há obra de arte."
+     },
+     {
+      "nome": "nome_elemento_viario",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome da obra de arte atravessada pelo trecho de ferrovia."
+     },
+     {
+      "nome": "material_construcao_elemento_viario",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "23": "Terra",
+       "97": "Não aplicável",
+       "98": "Outros"
+      },
+      "descricao": "Material da obra de arte atravessada pelo trecho de ferrovia, conforme o domínio material_construcao."
+     },
+     {
+      "nome": "carga_suport_maxima",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Carga máxima suportada pela obra de arte no trecho, em toneladas; dado de trafegabilidade de interesse militar."
+     },
+     {
+      "nome": "gabarito_vertical",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altura livre sob a obra de arte no trecho (gabarito vertical), em metros."
+     },
+     {
+      "nome": "largura",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Largura útil da obra de arte no trecho, em metros."
+     },
+     {
+      "nome": "vao_livre",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Maior vão livre entre apoios da obra de arte no trecho, em metros."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo_elemento_viario",
+      "descricao": "tipo_elemento_viario - Preencher atributo",
+      "regra": "tipo_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Elemento viário preenchido exige material de construção preenchido",
+      "regra": "not (tipo_elemento_viario in (97, 9999)) and material_construcao_elemento_viario in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao_elemento_viario",
+      "descricao": "material_construcao_elemento_viario - Sem elemento viário, material de construção deve ser Não aplicável (97)",
+      "regra": "tipo_elemento_viario in (97) and not (material_construcao_elemento_viario in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome_elemento_viario",
+      "descricao": "nome_elemento_viario - Sem elemento viário não há nome de elemento viário",
+      "regra": "tipo_elemento_viario in (97, 9999) and not (nome_elemento_viario is null or nome_elemento_viario = '')",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "elemnat_trecho_drenagem_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "em_galeria_bueiro",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o trecho corre em galeria ou bueiro, encoberto sob via ou terreno, conforme o domínio booleano."
+     }
+    ],
+    "regras": []
+   }
+  }
+ }
+}

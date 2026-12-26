@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação e de edificação estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação e de interseção de hidrografia com transporte estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -10,12 +10,13 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
-| Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
+| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.2.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.1.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
+| Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -29,7 +30,7 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ### Via de deslocamento
 
-Testes em Campo Grande/MS. Salvo indicação, a área é o trevo da BR-163 com a BR-262.
+Testes em Campo Grande/MS, na Serra do Mar e em Cubatão/SP. Salvo indicação, a área é o trevo da BR-163 com a BR-262, em Campo Grande.
 
 #### Executor
 
@@ -43,9 +44,21 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 ![Tabela de atributos das vias aberta no QGIS](docs/figuras/executor_tabela_atributos.png)
 
+**Serra do Mar/SP.** O agente divide a rodovia em cada túnel, viaduto e ponte e preenche tipo, nome e material. São 7 túneis, 5 viadutos e 2 pontes em 2,08 km². O traçado dentro do túnel é o da fonte.
+
+![Vias extraídas na Serra do Mar, com túneis em vermelho, viadutos em rosa e pontes em azul](docs/figuras/via_executor_mapa_serra.jpg)
+
+![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
+
+**Cubatão/SP.** Além das vias, o agente extrai os outros transportes da EDGV. Aqui há oleoduto, gasoduto, conduto de água, funiculares e passarelas. Duto enterrado, tracejado no mapa, só entra se alguma fonte o trouxer.
+
+![Vias, dutos, funiculares e passarelas extraídos em Cubatão](docs/figuras/via_executor_mapa_cubatao.jpg)
+
+![Tabela de atributos dos cinco trechos de duto de Cubatão](docs/figuras/via_executor_tabela_dutos.png)
+
 #### Revisor
 
-Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
+**Campo Grande/MS.** Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
 
 ![Flags do revisor em pontos, linhas e áreas sobre as vias](docs/figuras/revisor_flags.jpg)
 
@@ -55,9 +68,23 @@ Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 f
 
 ![Tabela das flags do revisor nas camadas aux_revisao_p, aux_revisao_l e aux_revisao_a](docs/figuras/revisor_tabela_flags.png)
 
+**Serra do Mar e Cubatão/SP.** O teste da versão 0.2.0 inclui viadutos, túneis, dutos e demais transportes. O revisor achou 66 dos 68 erros inseridos, em 3,55 km². O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e as regras foram ajustadas nos mesmos bancos.
+
+![Flags do revisor na Serra do Mar](docs/figuras/via_revisor_flags_serra.jpg)
+
+![Seis casos da Serra do Mar vistos de perto, com viadutos, um duto e uma via](docs/figuras/via_revisor_exemplos_serra.jpg)
+
+![Tabela com as 30 flags da Serra do Mar](docs/figuras/via_revisor_tabela_flags_serra.png)
+
+![Flags do revisor em Cubatão](docs/figuras/via_revisor_flags_cubatao.jpg)
+
+![Nove casos de Cubatão vistos de perto, com dutos, funiculares e uma passarela que faltava](docs/figuras/via_revisor_exemplos_cubatao.jpg)
+
+![Tabela com as 49 flags de Cubatão](docs/figuras/via_revisor_tabela_flags_cubatao.png)
+
 ### Ferrovia
 
-Testes em três áreas: Guaramirim/SC, pátio Boa Vista, em Campinas/SP, e Indubrasil, em Campo Grande/MS.
+Testes em Guaramirim/SC, no pátio Boa Vista, em Campinas/SP, em Indubrasil, em Campo Grande/MS, e em duas áreas da Ferrovia do Trigo, no Rio Grande do Sul.
 
 #### Executor
 
@@ -71,7 +98,7 @@ O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStr
 
 ![Tabela de atributos das ferrovias extraídas em Guaramirim/SC](docs/figuras/ferrovia_executor_tabela_guaramirim.png)
 
-**Campinas/SP.** Pátio com linhas simples, duplas e múltiplas, viadutos e bitolas larga e mista.
+**Campinas/SP.** Pátio com linhas simples, duplas e múltiplas, três viadutos, um túnel e bitolas larga e mista.
 
 ![Ferrovias extraídas no pátio Boa Vista, em Campinas/SP](docs/figuras/ferrovia_executor_mapa_campinas.jpg)
 
@@ -82,6 +109,22 @@ O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStr
 ![Ferrovias extraídas em Indubrasil, com os trechos abandonados em laranja](docs/figuras/ferrovia_executor_mapa_indubrasil.jpg)
 
 ![Tabela de atributos das ferrovias extraídas em Indubrasil](docs/figuras/ferrovia_executor_tabela_indubrasil.png)
+
+**Ferrovia do Trigo/RS.** Duas áreas, com 18 km² no total, 6 viadutos e 7 túneis. O agente divide a linha nas pontas de cada um e preenche tipo, nome, material e posição. O traçado dentro do túnel é estimado entre as duas bocas.
+
+![Ferrovia extraída na área do Viaduto Mula Preta, com viadutos em vermelho e túneis tracejados](docs/figuras/ferrovia_executor_mapa_mulapreta.jpg)
+
+![Os três viadutos da área Mula Preta, com as pontas marcadas](docs/figuras/ferrovia_executor_viadutos_mulapreta.jpg)
+
+![Tabela de atributos da área Mula Preta](docs/figuras/ferrovia_executor_tabela_mulapreta.png)
+
+![Ferrovia extraída na área do Viaduto 13, com viadutos em vermelho e túneis tracejados](docs/figuras/ferrovia_executor_mapa_viaduto13.jpg)
+
+![Os três viadutos da área Viaduto 13, com as pontas marcadas](docs/figuras/ferrovia_executor_viadutos_viaduto13.jpg)
+
+![Tabela de atributos da área Viaduto 13](docs/figuras/ferrovia_executor_tabela_viaduto13.png)
+
+A linha segue o tabuleiro visto na imagem. Como a imagem não corrige a altura, um viaduto alto aparece deslocado: no Viaduto 13, cerca de 36 m em relação à base dos pilares, mais que os 12,5 m do PEC A.
 
 #### Revisor
 
@@ -97,13 +140,23 @@ Também aqui os erros foram inseridos de propósito. O número no mapa é o da f
 
 ![Flags do revisor de ferrovia em Campinas/SP](docs/figuras/ferrovia_revisor_flags_campinas.jpg)
 
-![Tabela com as 28 flags de Campinas/SP](docs/figuras/ferrovia_revisor_tabela_flags_campinas.png)
+![Tabela com as 18 flags de Campinas/SP](docs/figuras/ferrovia_revisor_tabela_flags_campinas.png)
 
 **Indubrasil, Campo Grande/MS**
 
 ![Flags do revisor de ferrovia em Indubrasil](docs/figuras/ferrovia_revisor_flags_indubrasil.jpg)
 
 ![Tabela com as 11 flags de Indubrasil](docs/figuras/ferrovia_revisor_tabela_flags_indubrasil.png)
+
+**Ferrovia do Trigo/RS.** Os erros incluem viadutos e túneis com tipo, nome, material ou ponta errados. Somando Campinas, o revisor achou 47 de 50 erros, 18 dos 20 em viaduto, ponte ou túnel. O número é otimista, porque o mesmo autor escreveu o detector e os erros.
+
+![Flags do revisor na área Mula Preta](docs/figuras/ferrovia_revisor_flags_mulapreta.jpg)
+
+![Tabela com as 18 flags da área Mula Preta](docs/figuras/ferrovia_revisor_tabela_flags_mulapreta.png)
+
+![Flags do revisor na área Viaduto 13](docs/figuras/ferrovia_revisor_flags_viaduto13.jpg)
+
+![Tabela com as 14 flags da área Viaduto 13](docs/figuras/ferrovia_revisor_tabela_flags_viaduto13.png)
 
 ### Hidrografia
 
@@ -240,11 +293,56 @@ Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com o
 
 ![Painel de recortes que a IA usa para conferir as suspeitas](docs/figuras/edificacao_revisor_triagem.jpg)
 
+### Interseção de hidrografia com transporte
+
+Testes em duas cidades:
+
+- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia e a hidrografia extraídas pelos agentes deste repositório.
+- **Palmas/TO**, quatro áreas, com 281 km² no total. As vias e a drenagem vieram da carta oficial 1:25.000, sem as obras, por isso só as tabelas da maior área estão aqui.
+
+#### Executor
+
+O agente acha cada cruzamento de via ou ferrovia com água, olha a imagem e decide entre ponte, galeria ou bueiro, vau, túnel sob a água e via sobre barragem. Depois divide as linhas nas pontas da obra e preenche os atributos.
+
+A EDGV Topo não tem classe para passagem em nível. Ela vai para uma camada auxiliar de pontos, `aux_passagem_nivel_p`.
+
+**Campo Grande.** Os 6 cruzamentos deram uma galeria de 67 m sob quatro pistas, uma ponte ferroviária, que já estava no banco, e uma passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está cerca de 100 m fora do lugar.
+
+![Galeria, ponte ferroviária e passagem em nível no oeste de Campo Grande](docs/figuras/intersecao_executor_mapa.jpg)
+
+![Tabela de atributos das obras de Campo Grande](docs/figuras/intersecao_executor_tabela.png)
+
+**Palmas.** O resultado foi comparado depois com a carta oficial, que o agente não viu ao decidir. Bueiro sai bem; ponte e vau, não. As pontes perdidas são curtas, quase sempre sob mata ou em estrada de terra. Uma camada de pontes confiável, do DNIT ou do município, melhora o resultado.
+
+| Obra na carta oficial | Com o mesmo tipo no resultado do agente |
+|---|---|
+| Bueiro | 43 de 45 |
+| Ponte | 8 de 18 |
+| Vau | 1 de 4 |
+
+Em outros 41 cruzamentos, a carta não tem obra, e o agente lançou uma, como pede a regra.
+
+![Tabela de atributos das 33 obras da maior área de Palmas](docs/figuras/intersecao_executor_tabela_palmas.png)
+
+#### Revisor
+
+O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois perdidos são uma ponte e um vau trocados por bueiro. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+
+**Campo Grande.** Os números do mapa não são os da tabela.
+
+![Flags do revisor de interseção em Campo Grande e recortes dos casos duvidosos](docs/figuras/intersecao_revisor_flags.jpg)
+
+![Tabela com as 7 flags de Campo Grande](docs/figuras/intersecao_revisor_tabela_flags.png)
+
+**Palmas**
+
+![Tabela com as 30 flags da maior área de Palmas](docs/figuras/intersecao_revisor_tabela_flags_palmas.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
-- Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
-- Tipos, nomes e endereços das edificações: contribuidores do OpenStreetMap.
+- Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+- Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 

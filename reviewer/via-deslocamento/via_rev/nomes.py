@@ -35,6 +35,8 @@ def nome_proprio(texto):
             saida.append(TITULOS[chave])
         elif i > 0 and i == len(partes) - 1 and p in "AEO":
             saida.append(p)  # "Rua A", "Travessa E": a letra é o nome
+        elif i > 1 and p in ("A", "E", "O") and not todo_igual and partes[i - 1][:1].isupper() and partes[i + 1:][0][:1].isupper():
+            saida.append(p)  # "Rua José A Barbosa": inicial do meio
         elif i > 0 and p.lower() in MINUSCULAS:
             saida.append(p.lower())
         elif ROMANO.match(p.upper()) and i > 0 and (len(p) > 1 or p == "I" or p.upper() in "VX"):
@@ -67,14 +69,17 @@ def chave(n):
     return "".join(x for x in unicodedata.normalize("NFD", str(n or "").lower()) if x.isalnum())
 
 
-def forma(n):
-    """Diz o que está fora do padrão no nome, ou None. Nome por extenso, iniciais maiúsculas, sem espaço sobrando."""
+def forma(n, sigla=False):
+    """Diz o que está fora do padrão no nome, ou None. Nome por extenso, iniciais maiúsculas, sem espaço sobrando.
+
+    sigla=True aceita palavra toda em maiúsculas (dutos: "GASAN", "OSSP-SSPC 18").
+    """
     if n is None:
         return None
     certo = nome_proprio(n)
     if certo is None:
         return f'nome: "{n}" não é nome; deixar vazio'
-    if certo != n:
+    if certo != n and not (sigla and len(certo) == len(n) and all(a == b or a.lower() == b.lower() and b == b.upper() for a, b in zip(certo.split(" "), n.split(" ")))):
         return f'nome: "{n}" fora do padrão (por extenso, iniciais maiúsculas); esperado "{certo}"'
     if re.search(r"[^\w\s\-'’.ºª()/]", n):
         return f'nome: "{n}" tem caractere estranho'
