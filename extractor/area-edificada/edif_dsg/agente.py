@@ -589,6 +589,35 @@ class Edificada(Comum):
         self._guardar("aceitar_furo", centro=centro, motivo=motivo)
         return dict(aceito=h["m2"])
 
+    def _passagens(self):
+        """[(geometria, faces, justificada)] dos trechos finos que ligam duas partes da mancha."""
+        f, out = self._faces(), []
+        for h in G.passagens(self._mancha(), self.minimo("passagem_mm"), self._borda_g):
+            c = dentro(h)
+            ks = {k: x["g"].intersection(h).area() for k, x in f.items() if x["v"] is True and x["g"].boundingBoxIntersects(h)}
+            out.append(dict(g=h, centro=r1(c), faces=sorted((k for k, a in ks.items() if a > 20), key=lambda k: -ks[k]), aceita=any(h.distance(ponto(j["p"])) < 5 for j in self.est["justificados"])))
+        return out
+
+    def passagens(self):
+        """Trechos finos (menos de 2 mm na carta) que ligam duas partes da área edificada. Se não têm construção, tire-os: cada lado fecha o seu polígono.
+
+        ligadas: faces edificadas com pouca construção que continuam a passagem (pista, alça, canteiro) e costumam sair junto com ela.
+        """
+        f, parte, out = self._faces(), self._parte_edificada(), []
+        poucas = {k for k, x in f.items() if x["v"] is True and parte[k] < self.par["quadra_edificada"]["valor"]}
+        for x in self._passagens():
+            if x["aceita"]:
+                continue
+            fila, vistas = list(x["faces"]), set(x["faces"])
+            while fila:
+                a = f[fila.pop()]["g"]
+                for k in poucas - vistas:
+                    if f[k]["g"].distance(a) < .01 and contorno(f[k]["g"]).buffer(.05, 2).intersection(contorno(a)).length() > 2:
+                        vistas.add(k)
+                        fila.append(k)
+            out.append(dict(centro=x["centro"], m2=round(x["g"].area()), faces={k: dict(ha=round(f[k]["m2"] / 1e4, 2), parte_edificada=round(parte[k], 2)) for k in x["faces"]}, ligadas=sorted(vistas - set(x["faces"]))))
+        return dict(passagens=out, proximo="ver(centro=..., lado=400); sem construção: nao_edificada(faces, motivo), com delimitar() antes se só parte da face sai; com construção: justificar(centro, motivo)" if out else None)
+
     def precario_da_fonte(self, camada, fonte):
         """Marca assentamento precário nas faces cobertas em mais da metade pelos polígonos de uma camada (favelas do IBGE, prefeitura)."""
         c, t = self._camada(camada), None
@@ -785,6 +814,11 @@ class Edificada(Comum):
             g = poligono(p)
             if g.area() < minimo and contorno(g).distance(self._borda_g) > .5:
                 e.append(("minimo", f"Mancha isolada de {g.area():.0f} m², menor que {minimo:.0f} m²: não entra como área edificada", 0, dentro(g)))
+            elif g.area() < minimo / 10:
+                e.append(("incomum", f"Pedaço de {g.area():.0f} m² encostado na moldura: a área edificada continua do outro lado, ou sobrou de pista ou canteiro?", 0, dentro(g)))
+        for x in self._passagens():
+            if not x["aceita"]:
+                e.append(("passagem", f"Passagem com menos de {self.minimo('passagem_mm'):.0f} m de largura ligando duas áreas edificadas: sem construção, tire-a e feche cada lado; com construção, use justificar()", x["faces"][0] if x["faces"] else 0, x["centro"]))
         for k, q, d in self._pontas_soltas():
             e.append(("ponta", f"Delimitador com ponta solta, a {d:.1f} m da linha mais próxima", f"L{k}", q))
         for k, l in self._sem_uso():
@@ -827,7 +861,7 @@ class Edificada(Comum):
         return e
 
     def justificar(self, centro, motivo):
-        """Registra por que um apontamento 'imagem' de validar() não é erro (galpão isolado, praça, campo de futebol). centro: o ponto do apontamento."""
+        """Registra por que um apontamento 'imagem' ou 'passagem' de validar() não é erro (galpão isolado, praça, casas ao longo de uma rua). centro: o ponto do apontamento."""
         self._antes()
         for c in ([centro] if isinstance(centro[0], (int, float)) else centro):
             self.est["justificados"].append(dict(p=list(c), motivo=motivo))

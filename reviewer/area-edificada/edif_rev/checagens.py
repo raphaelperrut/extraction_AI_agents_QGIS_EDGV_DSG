@@ -356,6 +356,11 @@ class Checagens:
             if g.area() < minimo and contorno(g).distance(self._borda_g) > .5:
                 self._ap("M01", "erro", self._anel(g), [k for k in self._de("C") if g.contains(ponto(self.f[k]["p"]))][:3],
                          f"Área edificada isolada de {g.area():.0f} m², menor que o mínimo de {minimo:.0f} m²: represente as edificações, sem a mancha", tipo="a")
+            elif g.area() < minimo / 10:
+                self._ap("M01", "conferir", self._anel(g), [], f"Pedaço de {g.area():.0f} m² encostado na moldura: a área edificada continua do outro lado, ou sobrou de pista ou canteiro?", tipo="a")
+        largura = self.minimo("passagem_mm")
+        for h in G.passagens(m, largura, self._borda_g):
+            self._ap("C08", "conferir", self._anel(h), [], f"Passagem de {h.area():.0f} m², com menos de {largura:.0f} m de largura, ligando duas áreas edificadas: se não tem construção, tire-a e feche o polígono de cada lado", tipo="a")
 
     # ======================================================= atributos
     def _ch_atributos(self):

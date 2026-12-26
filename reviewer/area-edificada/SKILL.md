@@ -47,6 +47,7 @@ O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem:
 - campo, mata ou terreno vazio grande colorido: **falta um delimitador** ali;
 - conjunto de casas ou de galpões inteiro de fora;
 - delimitador que passa por cima de telhado, ou longe da última casa;
+- avenida, alça ou canteiro sem construção ligando duas áreas, ou passando entre dois vazios: cada lado tem de fechar o seu polígono. A regra C08 só vê o trecho fino; siga a pista;
 - casas espalhadas ou construção isolada que entraram.
 
 Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2", feicoes=["C74"])`, ou `linha=[[..], [..]]`, ou `area=[...]`, em pixels. A função recusa se a feição citada estiver a mais de 150 m do lugar: confira a janela. Depois `r.marcar_vista(["B2"])`.
@@ -71,6 +72,7 @@ Vão no campo `observacao`, com a feição.
 | C02, C03, C04 | dois centroides no mesmo polígono; centroide em cima da linha ou fora da área; em água ou área sem dados |
 | C05 | área unida sem centroide |
 | C06, C07 | vazio grande a conferir; pedaço pequeno de fora na beira de um vazio grande, a conferir |
+| C08 | passagem fina, com menos de 50 m, ligando duas áreas edificadas |
 | P01, P02 | polígonos um sobre o outro; vizinhos com os mesmos atributos, por unir |
 | P03, P04 | contorno que não segue as linhas; atributo diferente do centroide |
 | M01 | mancha isolada menor que 15.625 m² |
@@ -80,4 +82,4 @@ Vão no campo `observacao`, com a feição.
 | I05, I06 | delimitador deixa casas fora; delimitador folgado |
 | V01 | visto por você |
 
-Não aponte: canteiro, alça e pistas entre quadras edificadas com centroide; praça, escola ou campo de futebol cercado de quadras; vazio de 15.625 m² ou mais, sem construção, deixado aberto; cada quadra com o seu centroide, num banco feito para o workflow do DSGTools; rua que passa por dentro de uma área unida.
+Não aponte: canteiro, alça e pistas com quadras coladas dos dois lados; passagem fina com casas ao longo da rua; praça, escola ou campo de futebol cercado de quadras; vazio de 15.625 m² ou mais, sem construção, deixado aberto; cada quadra com o seu centroide, num banco feito para o workflow do DSGTools; rua que passa por dentro de uma área unida.

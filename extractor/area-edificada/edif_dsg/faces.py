@@ -172,3 +172,28 @@ def une_faces(gs):
 def unidas(n_faces, n_centroides):
     """O banco tem um centroide por área unida (True) ou um por quadra (False)? n_faces: quadras cobertas pelos polígonos do banco."""
     return n_faces > 0 and n_centroides <= max(1, .5 * n_faces)
+
+
+def passagens(mancha, largura, borda=None):
+    """Trechos mais estreitos que `largura` que ligam dois lados de um conjunto de polígonos, ou dois pontos do mesmo polígono em volta de um vazio.
+
+    A mancha é encolhida meia largura e volta ao tamanho: o que não volta é estreito. Só conta o que encosta no resto em dois lugares; bico de um lado só, não.
+    borda: contorno da área de trabalho; o trecho cortado por ela não conta, porque não se sabe como continua.
+    """
+    r, out = largura / 2, []
+    for p in partes_area(mancha):
+        g = poligono(p)
+        miolo = g.buffer(-r, 8)
+        if miolo.isEmpty():
+            continue
+        largo = miolo.buffer(r + .5, 8).intersection(g)
+        beira = contorno(largo)
+        for q in partes_area(g.difference(largo)):
+            h = poligono(q)
+            if h.area() < 10 or (borda is not None and h.distance(borda) < .5):
+                continue
+            toque = [linha(t) for t in partes_linha(beira.intersection(h.buffer(.3, 4)))]
+            grupos = une([t.buffer(1, 4) for t in toque if t.length() > 1])
+            if len(partes_area(grupos)) > 1:
+                out.append(h)
+    return sorted(out, key=lambda h: -h.area())

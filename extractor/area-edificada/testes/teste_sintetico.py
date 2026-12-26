@@ -17,6 +17,7 @@ from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordina
 app = QgsApplication([], False)
 app.initQgis()
 from edif_dsg import Edificada  # noqa: E402
+from edif_dsg import faces as G  # noqa: E402
 D = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(D, exist_ok=True)
 X0, Y0, L, R = 740000.0, 7736000.0, 1200, 0.5          # EPSG:31981, 1,2 x 1,2 km
@@ -86,6 +87,15 @@ for nome, ls in (("infra_via_deslocamento_l", nos), ("infra_ferrovia_l", ferrovi
     QgsVectorFileWriter.writeAsVectorFormatV3(m, os.path.join(D, nome + ".gpkg"), P.transformContext(), o)
     P.addMapLayer(QgsVectorLayer(os.path.join(D, nome + ".gpkg"), nome, "ogr"))
 
+# passagem fina: liga dois blocos, ou dois pontos do mesmo bloco em volta de um vazio; bico de um lado só e ligação larga não contam
+def q_(x0, y0, x1, y1):
+    return QgsGeometry.fromPolygonXY([[QgsPointXY(a, b) for a, b in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))]])
+
+
+blocos = [q_(0, 0, 200, 300), q_(300, 0, 500, 300)]
+for nome, extra, certo in (("ligação de 30 m", [q_(200, 100, 300, 130)], 1), ("de 80 m", [q_(200, 100, 300, 180)], 0), ("bico", [q_(200, 100, 260, 130)], 0),
+                           ("em volta de um vazio", [q_(200, 100, 300, 130), q_(200, 200, 300, 300)], 1), ("nenhuma", [], 0)):
+    assert len(G.passagens(G.une_faces(blocos + extra), 50)) == certo, nome
 e = Edificada(os.path.join(D, "tarefa"))
 print(e.criar_banco(os.path.join(D, "banco.gpkg"))["modelo"])
 b = t.transformBoundingBox(r.extent().buffered(-30))
