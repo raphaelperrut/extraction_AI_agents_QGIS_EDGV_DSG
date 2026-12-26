@@ -64,7 +64,7 @@ Sumidouro quase nunca se vê na imagem: procure drenagem que termina de repente 
 
 **7. Segunda passada.** Depois da rede limpa, `h.completar()` procura nascentes e afluentes menores (8 ha). A maioria é falsa: fique só com os que têm vale **e** mata ou canal, e exclua os outros com motivo.
 
-**8. Regime e tipo.** Permanente (1) se há água visível ou o curso é o principal; temporário (3) em nascente e grota sem água à vista. Trecho temporário não recebe trecho permanente. A regra oficial acusa todo temporário como "incomum": é só para confirmar.
+**8. Regime e tipo.** O regime é **sempre 0 (desconhecido)**, por decisão do projeto: a ferramenta já grava assim e recusa outro valor, mesmo que a imagem mostre água. O tipo vem da imagem.
 
 | Massa d'água | tipo |
 |---|---|

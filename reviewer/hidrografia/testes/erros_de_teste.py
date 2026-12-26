@@ -74,7 +74,7 @@ def _abrevia(n):
 
 # código: (o que é, só imagem/fonte?, camada (começo do nome), campo, condição, novo valor)
 ATRIB = {
-    "A01": ("Trecho temporário no meio de curso permanente", False, D, "regime", lambda a, v: a["regime"] == 1 and v["antes_perene"], lambda a, r, n: 3),
+    "A01": ("Regime do trecho diferente de desconhecido", False, D, "regime", lambda a, v: a["regime"] == 0, lambda a, r, n: r.choice([1, 3])),
     "A02": ("Regime fora do domínio", False, D, "regime", lambda a, v: True, lambda a, r, n: 7),
     "A03": ("Atributo a preencher (9999)", False, "infra_barragem", "material_construcao", lambda a, v: True, lambda a, r, n: 9999),
     "A04": ("Nome abreviado", False, D, "nome", lambda a, v: a["nome"] and _abrevia(a["nome"]), lambda a, r, n: _abrevia(a["nome"])),
@@ -89,7 +89,7 @@ ATRIB = {
     "A13": ("Cota errada em 10 m", False, C, "cota", lambda a, v: a["indice"] == 2 and v["m"] > 600, lambda a, r, n: a["cota"] + r.choice([-10, 10])),
     "A14": ("Material da barragem errado, mas possível", True, "infra_barragem", "material_construcao", lambda a, v: a["material_construcao"] in (1, 2, 4), lambda a, r, n: 5 if a["material_construcao"] != 5 else 1),
     "A15": ("Rocha classificada como outro elemento", True, "elemnat_elemento_hidrografico_a", "tipo", lambda a, v: a["tipo"] == 8, lambda a, r, n: 14),
-    "A16": ("Rio permanente classificado como seco", True, M, "regime", lambda a, v: a["regime"] == 1, lambda a, r, n: 5),
+    "A16": ("Regime da massa d'água diferente de desconhecido", False, M, "regime", lambda a, v: a["regime"] == 0, lambda a, r, n: r.choice([1, 5])),
 }
 
 
@@ -284,7 +284,7 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
             if any(o != k and geo(o).distance(linha(pts)) < 20 for o in de(D)):
                 return
             V[k]["pts"], o = recorta(p, 0, s), novo(D, recorta(p, s, comprimento(p)), V[k]["at"])
-            v = novo(D, pts, dict(V[k]["at"], nome=None, regime=3))
+            v = novo(D, pts, dict(V[k]["at"], nome=None))
             nota(cod, pts, [v], "não existia", f"nascente de {n:.0f} m")
             usados.update((k, o))
         elif cod == "E07":
@@ -457,7 +457,7 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
                 if cam == D:
                     en = [o for o, e in N[(round(p[0][0], 1), round(p[0][1], 1))] if e == "b"]
                     sa = [o for o, e in N[(round(p[-1][0], 1), round(p[-1][1], 1))] if e == "a"]
-                    x2.update(antes_perene=any(V[o]["at"]["regime"] == 1 and terra(o) for o in en), antes_nome=any(V[o]["at"]["nome"] == v["at"]["nome"] for o in en),
+                    x2.update(antes_nome=any(V[o]["at"]["nome"] == v["at"]["nome"] for o in en),
                               depois_nome=any(V[o]["at"]["nome"] == v["at"]["nome"] for o in sa))
                 if cam == M:
                     x2["tem_eixo"] = any(not terra(o) and geo(k).intersection(geo(o)).length() > 30 for o in de(D))

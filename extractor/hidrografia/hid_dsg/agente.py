@@ -283,7 +283,7 @@ class Hidro(Insumos, Tarefa):
                 if a == b:
                     continue
                 self.rede.nova_aresta(a, b, t[1:-1], dict(N.padrao(self.modelo["camadas"]["elemnat_trecho_drenagem_l"]), tipo=1),
-                                      dict(tipo="padrao", regime="padrao"), origem="mdt", visto=False)
+                                      dict(tipo="padrao"), origem="mdt", visto=False)
                 novos += 1
         self.est["fontes"]["drenagem"] = f"MDT, contribuição mínima de {area_ha} ha"
         self._guardar("drenagem_do_mdt", area_ha=area_ha, cursos=novos)
@@ -321,7 +321,7 @@ class Hidro(Insumos, Tarefa):
                 a, b = self.rede.novo_no(t[0]), (self.rede.conecta(t[-1], 25) if alvo else None) or self.rede.novo_no(t[-1])
                 if a != b:
                     self.rede.nova_aresta(a, b, t[1:-1], dict(N.padrao(self.modelo["camadas"]["elemnat_trecho_drenagem_l"]), tipo=1),
-                                          dict(tipo="padrao", regime="padrao"), origem="mdt2", visto=False)
+                                          dict(tipo="padrao"), origem="mdt2", visto=False)
         novos = [e for e, r in self.rede.arestas.items() if r.get("origem") == "mdt2" and not r.get("visto")]  # um novo pode ter dividido outro
         self._guardar("completar", area_ha=area_ha, ids=novos)
         return dict(novos=self.apoio(novos)["trechos"] if novos else [], proximo="ver_trechos(ids), excluir(ids, motivo)")
@@ -399,7 +399,7 @@ class Hidro(Insumos, Tarefa):
         return dict(arquivo=arq, vista=nome, metros_por_pixel=round(lado / px, 3), feicoes=info)
 
     def ver_trechos(self, ids=None, pagina=1, lado=160.0, colunas=4, linhas=3, px=400):
-        """Painel com um quadro no meio de cada trecho ou feição, para decidir regime, tipo e ligação. A linha não cobre o centro."""
+        """Painel com um quadro no meio de cada trecho ou feição, para decidir tipo e ligação. A linha não cobre o centro."""
         ids = list(ids or self.rede.arestas)
         k = colunas * linhas
         lote = ids[(pagina - 1) * k: pagina * k]
@@ -458,7 +458,7 @@ class Hidro(Insumos, Tarefa):
         if n[0] == n[1]:
             return dict(erro="As duas pontas caíram no mesmo nó.")
         at = dict(N.padrao(self.modelo["camadas"]["elemnat_trecho_drenagem_l"]), tipo=1)
-        e = self.rede.nova_aresta(n[0], n[1], p[1:-1], at, dict(tipo="padrao", regime="padrao"), origem="agente", visto=False)
+        e = self.rede.nova_aresta(n[0], n[1], p[1:-1], at, dict(tipo="padrao"), origem="agente", visto=False)
         r = self._atribui(e, atributos, fonte)
         if r:
             del self.rede.arestas[e]
@@ -519,7 +519,7 @@ class Hidro(Insumos, Tarefa):
         return dict(id=id, m=round(m))
 
     def dividir(self, id, ponto, vista=None):
-        """Divide o trecho onde um atributo muda (regime, canal, nome)."""
+        """Divide o trecho onde um atributo muda (canal, nome)."""
         n, es = self.rede.divide(id, self._coord(ponto, vista))
         self._guardar("dividir", id=id)
         return dict(trechos=es)
@@ -712,6 +712,8 @@ class Hidro(Insumos, Tarefa):
                 return dict(erro=f"{k}: a camada não tem o atributo {n}.", atributos=list(d))
             if d[n].get("valores") and str(v) not in d[n]["valores"]:
                 return dict(erro=f"{k}: valor {v} fora do domínio de {n}.", valores=d[n]["valores"])
+            if n == "regime" and v != N.REGIME:
+                return dict(erro=f"{k}: o regime é sempre {N.REGIME} (desconhecido), por decisão do projeto; não informe outro valor.")
         for n, v in novos.items():
             if n == "observacao":
                 r["observacao"] = v
@@ -739,11 +741,11 @@ class Hidro(Insumos, Tarefa):
         return dict(ok=True)
 
     def _faltando(self):
-        """Feições com atributo a preencher ou com valor que ninguém conferiu."""
+        """Feições com atributo a preencher."""
         out = {}
         for k in list(self.rede.arestas) + list(self.fe):
             r = self._item(k)
-            f = [n for n, v in r["at"].items() if v == 9999 or r["fonte"].get(n) == "padrao" and n in ("regime",)]
+            f = [n for n, v in r["at"].items() if v == 9999]
             if f:
                 out[k] = f
         return out
@@ -1072,7 +1074,7 @@ class Hidro(Insumos, Tarefa):
             ligados = [r for r in self.rede.arestas.values() if n == r["b"]]
             a2 = dict(at, situacao_em_poligono=2 if principal else 3)
             if ligados and not principal:
-                a2.update({x: ligados[0]["at"].get(x) for x in ("nome", "regime", "tipo")})
+                a2.update({x: ligados[0]["at"].get(x) for x in ("nome", "tipo")})
             if n == fim or (n in sai and n not in entra):  # outra saída (tomada d'água, vertedouro): corre do eixo para ela
                 n, b2, p = b2, n, p[::-1]
             novos.append(self.rede.nova_aresta(n, b2, p[1:-1], a2, dict((ligados[0] if ligados else base)["fonte"], situacao_em_poligono="regra"), origem="eixo", visto=True, massa=k))
@@ -1161,10 +1163,20 @@ class Hidro(Insumos, Tarefa):
         nomes = [a["nome"] for a in self.modelo["camadas"]["elemnat_trecho_drenagem_l"]["atributos"] if a["nome"] not in ("ordem_strahler", "largura")]
         return self.rede.une_seguidos(nomes)
 
+    def _fixa_regime(self):
+        """Regime sempre desconhecido, também no que veio do banco. Devolve quantas feições mudaram."""
+        n = 0
+        for r in list(self.rede.arestas.values()) + list(self.fe.values()):
+            if "regime" in r["at"] and r["at"]["regime"] != N.REGIME:
+                r["at"]["regime"], r["fonte"]["regime"] = N.REGIME, "decisão do projeto"
+                n += 1
+        return n
+
     def finalizar(self, manter=()):
         """Fecha a geometria: corta na moldura, tira nascente menor que 10 mm (250 m), transforma ilha pequena em ponto, fura a massa nas ilhas,
         marca a situação em polígono, simplifica e calcula a ordem de Strahler. Pode rodar de novo a qualquer hora."""
         area, lim, saem, manter = self._area(), self.minimo("ponta_solta_min_mm"), [], set(manter)
+        self._fixa_regime()
         self._apara()
         self._recorta(area)
         for k in list(self.fe):
@@ -1225,8 +1237,6 @@ class Hidro(Insumos, Tarefa):
             s = r["at"].get("situacao_em_poligono")
             r["at"]["situacao_em_poligono"] = 1 if k is None else s if s in (2, 3, 4) else 2
             r["fonte"]["situacao_em_poligono"] = "regra"
-            if k is not None and r["at"].get("regime") in (3, 5) and self.fe[k]["at"].get("regime") == 1:
-                r["at"]["regime"], r["fonte"]["regime"] = 1, "regra"  # eixo dentro de água permanente
             r["massa"] = k
         self._unir()
         self.rede.remove_minimas(self.minimo("raio_topologia_mm"))
@@ -1343,7 +1353,7 @@ class Hidro(Insumos, Tarefa):
             ctx = QgsExpressionContext()
             ctx.appendScopes(QgsExpressionContextUtils.globalProjectLayerScopes(None))
             ctx.setFields(campos)
-            ex = [(r, QgsExpression(r["regra"])) for r in d["regras"]]
+            ex = [(r, QgsExpression(r["regra"])) for r in d["regras"] if r["atributo"] != "regime"]  # regime: vale a decisão do projeto
             for k in ks:
                 a = self._item(k)["at"]
                 f = QgsFeature(campos)
@@ -1356,6 +1366,8 @@ class Hidro(Insumos, Tarefa):
                     if x["obrigatorio"] and v is None or x.get("valores") and v is not None and str(v) not in x["valores"]:
                         ruim.add(x["nome"])
                         ap("atributo", f'{n}: {x["nome"]} ' + ("a preencher" if v in (None, 9999) else f"= {v}, fora do domínio"), k)
+                if a.get("regime", N.REGIME) != N.REGIME and "regime" not in ruim:
+                    ap("atributo", f"{n}: regime = {a['regime']}; deve ser {N.REGIME} (desconhecido): rode finalizar()", k)
                 for r, x in ex:
                     if r["atributo"] not in ruim and x.evaluate(ctx) and not x.hasEvalError():
                         ap("incomum" if "incomum" in r["tipo_estilo"].lower() else "atributo", f'{n}: {r["descricao"]}', k)
@@ -1401,8 +1413,6 @@ class Hidro(Insumos, Tarefa):
                 r = self.rede.arestas[e]
                 if nomes and r["at"].get("nome") not in nomes:
                     ap("rede", f'Falta o nome {" ou ".join(sorted(nomes))}: o curso tem esse nome antes e depois', e)
-                if r["at"].get("regime") in (3, 5) and any(self.rede.arestas[x]["at"].get("regime") == 1 and self.fe.get(self.rede.arestas[x].get("massa"), dict(at=dict(tipo=1)))["at"].get("tipo") in (1, 2) for x in en):
-                    ap("rede", "Trecho temporário recebe trecho permanente: confira o regime", e)
             if len(sa) > 1 and not en and self._borda(self.rede.nos[n]) > 2:
                 ap("rede", "Trechos saem e nenhum chega: sentido do fluxo", sa[0], self.rede.nos[n])
         for k in self._massas(True):

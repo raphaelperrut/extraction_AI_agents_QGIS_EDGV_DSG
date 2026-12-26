@@ -1,6 +1,6 @@
 # Agente executor de Hidrografia
 
-Versão 0.1.0, 25/12/2026. Em teste.
+Versão 0.1.1, 25/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele acha os vales no MDT, leva cada linha para a mata ciliar na imagem, contorna rios de margem dupla, lagos e represas, desenha barragens, ilhas, corredeiras e demais elementos, traça as curvas de nível (ou usa as do banco) e preenche os atributos. Os nomes vêm da base de rios da ANA e, se houver, de cartas antigas abertas no QGIS. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
@@ -58,7 +58,8 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, 
 - Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino.
 - ET-ADGV 3.0, em 1:25.000: nascente de no mínimo 250 m; massa d'água a partir de 20 m de largura; ilha em área a partir de 2.500 m²; barragem a partir de 20 m; dique, 125 m; corredeira em linha, 50 m.
 - Equidistância de 10 m, com mestra a cada 50 m.
-- Regras de atributação de `dsgoficial/configuracoes_producao`.
+- Regras de atributação de `dsgoficial/configuracoes_producao`, menos as do regime.
+- **Regime sempre 0 (desconhecido)**, em trechos, massas d'água e centroides, por decisão do projeto. A regra oficial R10_V pede 1 (permanente) em oceano, baía, enseada e laguna: ali o DSGTools vai acusar.
 - Escolhas nossas, em `hid_dsg/dados/parametros.json`: curso candidato a partir de 20 ha de contribuição e segunda passada com 8 ha; a linha pode andar até 70 m do vale do MDT para achar a mata ciliar.
 
 ## Resultado do teste
@@ -82,6 +83,10 @@ QGIS 4.2.3 em Linux, imagem Google Satellite, FathomDEM, nomes da ANA, sem carta
 
 **Contra a carta oficial 1:25.000**, em Taquaruçu, sem que o agente a usasse: 85% da rede oficial tem linha do agente a até 50 m, e 91% a até 100 m; da rede do agente, 92% tem linha oficial a até 50 m. Faltam sobretudo nascentes pequenas. A carta pode ser de outra época que a imagem. As curvas do MDT diferem das oficiais em 2,8 m (erro médio quadrático); 95% ficam a até 5 m. Isto não é avaliação de PEC.
 
+## Novidades da 0.1.1
+
+- O regime é sempre gravado como desconhecido. A ferramenta recusa outro valor, e o modo corretor troca o que vier diferente do banco.
+
 ## Limites
 
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, com ortoimagem da DSG, nem com carta antiga. Testado só com Claude.
@@ -89,7 +94,6 @@ QGIS 4.2.3 em Linux, imagem Google Satellite, FathomDEM, nomes da ANA, sem carta
 - Sob mata fechada o leito não aparece: a linha segue o meio da mata e o fundo do vale, com o erro de um MDT de 30 m.
 - A ANA não tem o nome de todos os afluentes. Em Taquaruçu, três córregos com nome na carta oficial não o têm na ANA. Carta antiga ajuda.
 - O servidor da ANA às vezes não responde; há caminho por arquivo.
-- Permanente ou temporário é julgado por uma imagem de uma data só.
 
 ## Licenças e créditos
 
