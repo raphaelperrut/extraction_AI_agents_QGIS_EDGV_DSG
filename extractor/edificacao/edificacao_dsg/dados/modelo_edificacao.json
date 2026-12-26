@@ -1,0 +1,3551 @@
+{
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "camadas": {
+   "constr_edificacao_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Edificação genérica",
+       "3": "Edif. Flutuante / Palafita",
+       "101": "Com - Centro de operações de comunicação",
+       "102": "Com - Central de comutação e transmissão",
+       "103": "Com - Estação rádio-base",
+       "104": "Com - Estação repetidora",
+       "105": "Com - Administrativo",
+       "106": "Com - Datacenter",
+       "107": "Com - Estação de aterrissagem de cabos",
+       "201": "Edificação de energia",
+       "301": "Abast - Edificação de captação de água",
+       "302": "Abast - Edificação de tratamento de água",
+       "303": "Abast - Edificação de recalque de água",
+       "304": "Abast - Administrativa",
+       "395": "Abast - Mista",
+       "398": "Abast - Outros",
+       "403": "Saneam - Edificação de recalque de resíduos",
+       "405": "Saneam - Edificação de tratamento de esgoto",
+       "406": "Saneam - Usina de reciclagem",
+       "407": "Saneam - Incinerador de resíduos",
+       "408": "Saneam - Administração",
+       "498": "Saneam - Outros",
+       "516": "Ens - Edificação de educação infantil – creche",
+       "517": "Ens - Edificação de educação infantil - pré-escola",
+       "518": "Ens - Edificação de ensino fundamental",
+       "519": "Ens - Edificação de ensino médio",
+       "520": "Ens - Edificação de educação superior – Graduação",
+       "521": "Ens - Edificação de educação superior – graduação e pós-graduação",
+       "522": "Ens - Edificação de educação superior – pós-graduação e extensão",
+       "523": "Ens - Edificação de educação profissional de nível técnico",
+       "524": "Ens - Edificação de educação profissional de nível tecnológico",
+       "525": "Ens - Outras atividades de ensino",
+       "601": "Rel - Igreja cristã",
+       "602": "Rel - Templo",
+       "603": "Rel - Centro religioso",
+       "604": "Rel - Mosteiro",
+       "605": "Rel - Convento",
+       "606": "Rel - Mesquita",
+       "607": "Rel - Sinagoga",
+       "608": "Rel - Capela Mortuária",
+       "609": "Rel - Terreiro",
+       "610": "Rel - Administração",
+       "611": "Rel - Igreja não cristã",
+       "698": "Rel - Outros",
+       "709": "Tur - Cruzeiro",
+       "710": "Tur - Estátua",
+       "711": "Tur - Mirante",
+       "712": "Tur - Monumento",
+       "713": "Tur - Panteão",
+       "798": "Tur - Outros",
+       "801": "Laz - Estádio",
+       "802": "Laz - Ginásio",
+       "803": "Laz - Museu",
+       "804": "Laz - Teatro",
+       "805": "Laz - Anfiteatro",
+       "806": "Laz - Espaço de exibição de filmes",
+       "807": "Laz - Centro cultural",
+       "808": "Laz - Plataforma de pesca",
+       "809": "Laz - Arquivo",
+       "810": "Laz - Biblioteca",
+       "811": "Laz - Centro de documentação",
+       "812": "Laz - Circo",
+       "813": "Laz - Concha acústica",
+       "814": "Laz - Conservatório",
+       "815": "Laz - Coreto ou tribuna",
+       "817": "Laz - Equipamentos culturais diversos",
+       "818": "Laz - Espaço de eventos e/ou cultural",
+       "819": "Laz - Galeria",
+       "898": "Laz - Outros",
+       "903": "Comerc - Centro comercial",
+       "904": "Comerc - Mercado",
+       "905": "Comerc - Centro de convenções",
+       "907": "Comerc - Hotel / motel / pousada",
+       "908": "Comerc - Banco",
+       "909": "Comerc - Centro de exposições",
+       "910": "Comerc - Mercado público",
+       "998": "Comerc - Outros",
+       "1015": "Ind - Fabricação alimentícia e bebidas",
+       "1016": "Ind - Fabricação de produtos do fumo",
+       "1017": "Ind - Fabricação de produtos têxteis",
+       "1018": "Ind - Confecção de artigos de vestuário e acessórios",
+       "1019": "Ind - Preparação de couros, artefatos de couro, artigos de viagem e calçados",
+       "1020": "Ind - Fabricação de produtos de madeira e celulose",
+       "1021": "Ind - Fabricação de celulose, papel e produtos de papel",
+       "1022": "Ind - Indústria de edição, impressão e reprodução de gravações",
+       "1023": "Ind - Fabricação de coque, refino de petróleo, elaboração de combustíveis nucleares e produção de álcool",
+       "1024": "Ind - Fabricação de produtos químicos",
+       "1025": "Ind - Fabricação de artigos de borracha e material plástico",
+       "1026": "Ind - Fabricação de produtos de minerais não-metálicos",
+       "1027": "Ind - Indústria de metalurgia básica",
+       "1028": "Ind - Fabricação de produtos de metal",
+       "1029": "Ind - Fabricação de máquinas e equipamentos",
+       "1030": "Ind - Fabricação de máquinas de escritório e equipamentos de informática",
+       "1031": "Ind - Fabricação de máquinas, aparelhos e materiais elétricos",
+       "1032": "Ind - Fabricação de material eletrônico, de aparelhos e equipamentos de comunicações",
+       "1033": "Ind - Fabricação de equipamentos de instrumentação médico-hospitalares, instrumentos de precisão e ópticos, automação industrial, cronômetros e relógios",
+       "1034": "Ind - Fabricação e montagem de veículos automotores, reboques e carrocerias",
+       "1035": "Ind - Fabricação de outros equipamentos de transporte",
+       "1036": "Ind - Fabricação de móveis e indústrias diversas",
+       "1037": "Ind - Indústria reciclagem",
+       "1045": "Ind - Indústria de construção",
+       "1046": "Ind - Chaminé",
+       "1098": "Ind - Outros",
+       "1110": "Ext Min - Extração de carvão mineral",
+       "1111": "Ext Min - Extração de petróleo e serviços relacionados",
+       "1113": "Ext Min - Extração de minerais metálicos",
+       "1114": "Ext Min - Extração de minerais não-metálicos",
+       "1198": "Ext Min - Outros",
+       "1212": "Agro - Sede operacional de fazenda",
+       "1213": "Agro - Aviário",
+       "1214": "Agro - Apiário",
+       "1215": "Agro - Viveiro de plantas",
+       "1216": "Agro - Viveiro para aquicultura",
+       "1217": "Agro - Pocilga",
+       "1218": "Agro - Curral",
+       "1298": "Agro - Outros",
+       "1303": "Pub Civ - Cartorial",
+       "1304": "Pub Civ - Gestão pública",
+       "1305": "Pub Civ - Eleitoral",
+       "1306": "Pub Civ - Produção ou pesquisa pública",
+       "1307": "Pub Civ - Seguridade social",
+       "1308": "Pub Civ - Câmara municipal",
+       "1309": "Pub Civ - Assembleia legislativa",
+       "1310": "Pub Civ - Autarquia",
+       "1313": "Pub Civ - Fórum",
+       "1314": "Pub Civ - Fundação",
+       "1315": "Pub Civ - Procuradoria",
+       "1316": "Pub Civ - Secretaria",
+       "1322": "Pub Civ - Prefeitura",
+       "1398": "Pub Civ - Outros",
+       "1401": "Habitação indígena isolada",
+       "1402": "Habitação indígena coletiva",
+       "1501": "Edificação de medição de fenômenos",
+       "1712": "Pub Mil - Aquartelamento",
+       "1717": "Pub Mil - Hotel de trânsito",
+       "1718": "Pub Mil - Delegacia de serviço militar",
+       "1724": "Pub Mil - Capitania dos portos",
+       "1798": "Pub Mil - Outros",
+       "1910": "Posto Fisc - Tributação",
+       "1912": "Posto Fisc - Fiscalização sanitária",
+       "1913": "Posto Fisc - Posto de pesagem",
+       "1995": "Posto Fisc - Misto",
+       "1998": "Posto Fisc - Outros",
+       "2025": "Sau - Atendimento hospitalar",
+       "2026": "Sau - Atendimento hospitalar especializado",
+       "2027": "Sau - Atendimento a urgência e emergências (pronto socorro)",
+       "2028": "Sau - Atenção ambulatorial (posto e centro de saúde)",
+       "2029": "Sau - Serviços de complementação diagnóstica ou terapêutica",
+       "2030": "Sau - Outras atividades relacionadas com a atenção à saúde (instituto de pesquisa)",
+       "2031": "Sau - Serviços veterinários",
+       "2101": "Ssoc – Serviço Social",
+       "2102": "Ssoc – Equipamento público de proteção social",
+       "2208": "Rod - Terminal interestadual",
+       "2209": "Rod - Terminal urbano",
+       "2210": "Rod - Parada interestadual",
+       "2213": "Rod - Posto de pedágio",
+       "2214": "Rod - Rodoviária",
+       "2298": "Rod - Outros",
+       "2316": "Ferrov - Estação ferroviária de passageiros",
+       "2317": "Ferrov - Estação metroviária",
+       "2318": "Ferrov - Terminal ferroviário de cargas",
+       "2319": "Ferrov - Terminal ferroviário de passageiros e cargas",
+       "2320": "Ferrov - Oficina de manutenção",
+       "2321": "Ferrov - Administração",
+       "2398": "Ferrov - Outros",
+       "2426": "Aero - Terminal de passageiros",
+       "2427": "Aero - Terminal de cargas",
+       "2428": "Aero - Torre de controle",
+       "2429": "Aero - Hangar",
+       "2430": "Aero - Serviço de Combate a incêndios (SCI)",
+       "2431": "Aero - Administração",
+       "2498": "Aero - Outros",
+       "2501": "Port - Edificação portuária",
+       "2502": "Port - Rampa transportadora",
+       "2503": "Port - Base naval",
+       "2504": "Port - Terminal de contêineres",
+       "2505": "Port - Terminal de granéis",
+       "2601": "Posto de combustível",
+       "2602": "Comb - Estação de compressão de gás",
+       "2603": "Comb - Polo de processamento de gás",
+       "2604": "Comb - Terminal de GNL/regaseificação",
+       "2605": "Comb - Base de distribuição de combustíveis",
+       "2901": "Dip – Consulado",
+       "2902": "Dip – Embaixada",
+       "3001": "Seg – Delegacia de polícia civil",
+       "3002": "Seg – Posto polícia militar",
+       "3003": "Seg – Posto guarda municipal",
+       "3004": "Seg – Posto de polícia rodoviária federal",
+       "3005": "Seg – Polícia militar",
+       "3006": "Seg - Prisional",
+       "3007": "Seg - Bombeiros Militar",
+       "3008": "Seg - Bombeiros Civil",
+       "3009": "Seg - Polícia Federal",
+       "3010": "Seg - Defesa Civil",
+       "3011": "Seg - Perícia forense",
+       "3012": "Seg - Unidade socioeducativa",
+       "3098": "Seg – Outras polícias"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "suprimir_bandeira",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "altura",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "pavimentos",
+      "tipo": "smallint",
+      "obrigatorio": false
+     },
+     {
+      "nome": "endereco",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R32_V)",
+      "regra": "(tipo in (0)) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R33_V)",
+      "regra": "(tipo in (3)) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R34_A)",
+      "regra": "(tipo in (3)) and not (material_construcao in (2))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R35_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (material_construcao in (01,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R36_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R37_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R38_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R39_V)",
+      "regra": "((tipo - tipo %100)/100) in (5) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R40_V)",
+      "regra": "((tipo - tipo %100)/100) in (6) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R41_V)",
+      "regra": "tipo in (709,710,711,712) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R42_V)",
+      "regra": "tipo in (713,798) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R43_V)",
+      "regra": "((tipo - tipo %100)/100) in (8) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R44_V)",
+      "regra": "((tipo - tipo %100)/100) in (9) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R45_V)",
+      "regra": "((tipo - tipo %100)/100) in (10) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R46_V)",
+      "regra": "((tipo - tipo %100)/100) in (11) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R47_V)",
+      "regra": "((tipo - tipo %100)/100) in (12) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R48_V)",
+      "regra": "((tipo - tipo %100)/100) in (13) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R49_V)",
+      "regra": "((tipo - tipo %100)/100) in (14) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R50_V)",
+      "regra": "((tipo - tipo %100)/100) in (15) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R51_V)",
+      "regra": "((tipo - tipo %100)/100) in (17) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R52_V)",
+      "regra": "((tipo - tipo %100)/100) in (19) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R53_V)",
+      "regra": "((tipo - tipo %100)/100) in (20) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R54_V)",
+      "regra": "((tipo - tipo %100)/100) in (21) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R55_V)",
+      "regra": "((tipo - tipo %100)/100) in (22) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R56_V)",
+      "regra": "((tipo - tipo %100)/100) in (23) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R57_V)",
+      "regra": "((tipo - tipo %100)/100) in (24) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R58_V)",
+      "regra": "((tipo - tipo %100)/100) in (25) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R59_V)",
+      "regra": "((tipo - tipo %100)/100) in (26) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R60_V)",
+      "regra": "((tipo - tipo %100)/100) in (29) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R61_V)",
+      "regra": "((tipo - tipo %100)/100) in (30) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome não nulo em edificação genérica (R153_V)",
+      "regra": "tipo = 0 and nome is not null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R62_A)",
+      "regra": "((tipo - tipo %100)/100) in (1, 7, 14, 15, 16) or tipo in (3, 602, 603, 604, 605, 606, 607, 1306, 2030, 2031, 2320) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "constr_edificacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Edificação genérica",
+       "3": "Edif. Flutuante / Palafita",
+       "101": "Com - Centro de operações de comunicação",
+       "102": "Com - Central de comutação e transmissão",
+       "103": "Com - Estação rádio-base",
+       "104": "Com - Estação repetidora",
+       "105": "Com - Administrativo",
+       "106": "Com - Datacenter",
+       "107": "Com - Estação de aterrissagem de cabos",
+       "201": "Edificação de energia",
+       "301": "Abast - Edificação de captação de água",
+       "302": "Abast - Edificação de tratamento de água",
+       "303": "Abast - Edificação de recalque de água",
+       "304": "Abast - Administrativa",
+       "395": "Abast - Mista",
+       "398": "Abast - Outros",
+       "403": "Saneam - Edificação de recalque de resíduos",
+       "405": "Saneam - Edificação de tratamento de esgoto",
+       "406": "Saneam - Usina de reciclagem",
+       "407": "Saneam - Incinerador de resíduos",
+       "408": "Saneam - Administração",
+       "498": "Saneam - Outros",
+       "516": "Ens - Edificação de educação infantil – creche",
+       "517": "Ens - Edificação de educação infantil - pré-escola",
+       "518": "Ens - Edificação de ensino fundamental",
+       "519": "Ens - Edificação de ensino médio",
+       "520": "Ens - Edificação de educação superior – Graduação",
+       "521": "Ens - Edificação de educação superior – graduação e pós-graduação",
+       "522": "Ens - Edificação de educação superior – pós-graduação e extensão",
+       "523": "Ens - Edificação de educação profissional de nível técnico",
+       "524": "Ens - Edificação de educação profissional de nível tecnológico",
+       "525": "Ens - Outras atividades de ensino",
+       "601": "Rel - Igreja cristã",
+       "602": "Rel - Templo",
+       "603": "Rel - Centro religioso",
+       "604": "Rel - Mosteiro",
+       "605": "Rel - Convento",
+       "606": "Rel - Mesquita",
+       "607": "Rel - Sinagoga",
+       "608": "Rel - Capela Mortuária",
+       "609": "Rel - Terreiro",
+       "610": "Rel - Administração",
+       "611": "Rel - Igreja não cristã",
+       "698": "Rel - Outros",
+       "709": "Tur - Cruzeiro",
+       "710": "Tur - Estátua",
+       "711": "Tur - Mirante",
+       "712": "Tur - Monumento",
+       "713": "Tur - Panteão",
+       "798": "Tur - Outros",
+       "801": "Laz - Estádio",
+       "802": "Laz - Ginásio",
+       "803": "Laz - Museu",
+       "804": "Laz - Teatro",
+       "805": "Laz - Anfiteatro",
+       "806": "Laz - Espaço de exibição de filmes",
+       "807": "Laz - Centro cultural",
+       "808": "Laz - Plataforma de pesca",
+       "809": "Laz - Arquivo",
+       "810": "Laz - Biblioteca",
+       "811": "Laz - Centro de documentação",
+       "812": "Laz - Circo",
+       "813": "Laz - Concha acústica",
+       "814": "Laz - Conservatório",
+       "815": "Laz - Coreto ou tribuna",
+       "817": "Laz - Equipamentos culturais diversos",
+       "818": "Laz - Espaço de eventos e/ou cultural",
+       "819": "Laz - Galeria",
+       "898": "Laz - Outros",
+       "903": "Comerc - Centro comercial",
+       "904": "Comerc - Mercado",
+       "905": "Comerc - Centro de convenções",
+       "907": "Comerc - Hotel / motel / pousada",
+       "908": "Comerc - Banco",
+       "909": "Comerc - Centro de exposições",
+       "910": "Comerc - Mercado público",
+       "998": "Comerc - Outros",
+       "1015": "Ind - Fabricação alimentícia e bebidas",
+       "1016": "Ind - Fabricação de produtos do fumo",
+       "1017": "Ind - Fabricação de produtos têxteis",
+       "1018": "Ind - Confecção de artigos de vestuário e acessórios",
+       "1019": "Ind - Preparação de couros, artefatos de couro, artigos de viagem e calçados",
+       "1020": "Ind - Fabricação de produtos de madeira e celulose",
+       "1021": "Ind - Fabricação de celulose, papel e produtos de papel",
+       "1022": "Ind - Indústria de edição, impressão e reprodução de gravações",
+       "1023": "Ind - Fabricação de coque, refino de petróleo, elaboração de combustíveis nucleares e produção de álcool",
+       "1024": "Ind - Fabricação de produtos químicos",
+       "1025": "Ind - Fabricação de artigos de borracha e material plástico",
+       "1026": "Ind - Fabricação de produtos de minerais não-metálicos",
+       "1027": "Ind - Indústria de metalurgia básica",
+       "1028": "Ind - Fabricação de produtos de metal",
+       "1029": "Ind - Fabricação de máquinas e equipamentos",
+       "1030": "Ind - Fabricação de máquinas de escritório e equipamentos de informática",
+       "1031": "Ind - Fabricação de máquinas, aparelhos e materiais elétricos",
+       "1032": "Ind - Fabricação de material eletrônico, de aparelhos e equipamentos de comunicações",
+       "1033": "Ind - Fabricação de equipamentos de instrumentação médico-hospitalares, instrumentos de precisão e ópticos, automação industrial, cronômetros e relógios",
+       "1034": "Ind - Fabricação e montagem de veículos automotores, reboques e carrocerias",
+       "1035": "Ind - Fabricação de outros equipamentos de transporte",
+       "1036": "Ind - Fabricação de móveis e indústrias diversas",
+       "1037": "Ind - Indústria reciclagem",
+       "1045": "Ind - Indústria de construção",
+       "1046": "Ind - Chaminé",
+       "1098": "Ind - Outros",
+       "1110": "Ext Min - Extração de carvão mineral",
+       "1111": "Ext Min - Extração de petróleo e serviços relacionados",
+       "1113": "Ext Min - Extração de minerais metálicos",
+       "1114": "Ext Min - Extração de minerais não-metálicos",
+       "1198": "Ext Min - Outros",
+       "1212": "Agro - Sede operacional de fazenda",
+       "1213": "Agro - Aviário",
+       "1214": "Agro - Apiário",
+       "1215": "Agro - Viveiro de plantas",
+       "1216": "Agro - Viveiro para aquicultura",
+       "1217": "Agro - Pocilga",
+       "1218": "Agro - Curral",
+       "1298": "Agro - Outros",
+       "1303": "Pub Civ - Cartorial",
+       "1304": "Pub Civ - Gestão pública",
+       "1305": "Pub Civ - Eleitoral",
+       "1306": "Pub Civ - Produção ou pesquisa pública",
+       "1307": "Pub Civ - Seguridade social",
+       "1308": "Pub Civ - Câmara municipal",
+       "1309": "Pub Civ - Assembleia legislativa",
+       "1310": "Pub Civ - Autarquia",
+       "1313": "Pub Civ - Fórum",
+       "1314": "Pub Civ - Fundação",
+       "1315": "Pub Civ - Procuradoria",
+       "1316": "Pub Civ - Secretaria",
+       "1322": "Pub Civ - Prefeitura",
+       "1398": "Pub Civ - Outros",
+       "1401": "Habitação indígena isolada",
+       "1402": "Habitação indígena coletiva",
+       "1501": "Edificação de medição de fenômenos",
+       "1712": "Pub Mil - Aquartelamento",
+       "1717": "Pub Mil - Hotel de trânsito",
+       "1718": "Pub Mil - Delegacia de serviço militar",
+       "1724": "Pub Mil - Capitania dos portos",
+       "1798": "Pub Mil - Outros",
+       "1910": "Posto Fisc - Tributação",
+       "1912": "Posto Fisc - Fiscalização sanitária",
+       "1913": "Posto Fisc - Posto de pesagem",
+       "1995": "Posto Fisc - Misto",
+       "1998": "Posto Fisc - Outros",
+       "2025": "Sau - Atendimento hospitalar",
+       "2026": "Sau - Atendimento hospitalar especializado",
+       "2027": "Sau - Atendimento a urgência e emergências (pronto socorro)",
+       "2028": "Sau - Atenção ambulatorial (posto e centro de saúde)",
+       "2029": "Sau - Serviços de complementação diagnóstica ou terapêutica",
+       "2030": "Sau - Outras atividades relacionadas com a atenção à saúde (instituto de pesquisa)",
+       "2031": "Sau - Serviços veterinários",
+       "2101": "Ssoc – Serviço Social",
+       "2102": "Ssoc – Equipamento público de proteção social",
+       "2208": "Rod - Terminal interestadual",
+       "2209": "Rod - Terminal urbano",
+       "2210": "Rod - Parada interestadual",
+       "2213": "Rod - Posto de pedágio",
+       "2214": "Rod - Rodoviária",
+       "2298": "Rod - Outros",
+       "2316": "Ferrov - Estação ferroviária de passageiros",
+       "2317": "Ferrov - Estação metroviária",
+       "2318": "Ferrov - Terminal ferroviário de cargas",
+       "2319": "Ferrov - Terminal ferroviário de passageiros e cargas",
+       "2320": "Ferrov - Oficina de manutenção",
+       "2321": "Ferrov - Administração",
+       "2398": "Ferrov - Outros",
+       "2426": "Aero - Terminal de passageiros",
+       "2427": "Aero - Terminal de cargas",
+       "2428": "Aero - Torre de controle",
+       "2429": "Aero - Hangar",
+       "2430": "Aero - Serviço de Combate a incêndios (SCI)",
+       "2431": "Aero - Administração",
+       "2498": "Aero - Outros",
+       "2501": "Port - Edificação portuária",
+       "2502": "Port - Rampa transportadora",
+       "2503": "Port - Base naval",
+       "2504": "Port - Terminal de contêineres",
+       "2505": "Port - Terminal de granéis",
+       "2601": "Posto de combustível",
+       "2602": "Comb - Estação de compressão de gás",
+       "2603": "Comb - Polo de processamento de gás",
+       "2604": "Comb - Terminal de GNL/regaseificação",
+       "2605": "Comb - Base de distribuição de combustíveis",
+       "2901": "Dip – Consulado",
+       "2902": "Dip – Embaixada",
+       "3001": "Seg – Delegacia de polícia civil",
+       "3002": "Seg – Posto polícia militar",
+       "3003": "Seg – Posto guarda municipal",
+       "3004": "Seg – Posto de polícia rodoviária federal",
+       "3005": "Seg – Polícia militar",
+       "3006": "Seg - Prisional",
+       "3007": "Seg - Bombeiros Militar",
+       "3008": "Seg - Bombeiros Civil",
+       "3009": "Seg - Polícia Federal",
+       "3010": "Seg - Defesa Civil",
+       "3011": "Seg - Perícia forense",
+       "3012": "Seg - Unidade socioeducativa",
+       "3098": "Seg – Outras polícias"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "altura",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "pavimentos",
+      "tipo": "smallint",
+      "obrigatorio": false
+     },
+     {
+      "nome": "endereco",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R32_V)",
+      "regra": "(tipo in (0)) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R33_V)",
+      "regra": "(tipo in (3)) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R34_A)",
+      "regra": "(tipo in (3)) and not (material_construcao in (2))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R35_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (material_construcao in (01,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R36_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R37_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R38_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R39_V)",
+      "regra": "((tipo - tipo %100)/100) in (5) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R40_V)",
+      "regra": "((tipo - tipo %100)/100) in (6) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R41_V)",
+      "regra": "tipo in (709,710,711,712) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R42_V)",
+      "regra": "tipo in (713,798) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R43_V)",
+      "regra": "((tipo - tipo %100)/100) in (8) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R44_V)",
+      "regra": "((tipo - tipo %100)/100) in (9) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R45_V)",
+      "regra": "((tipo - tipo %100)/100) in (10) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R46_V)",
+      "regra": "((tipo - tipo %100)/100) in (11) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R47_V)",
+      "regra": "((tipo - tipo %100)/100) in (12) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R48_V)",
+      "regra": "((tipo - tipo %100)/100) in (13) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R49_V)",
+      "regra": "((tipo - tipo %100)/100) in (14) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R50_V)",
+      "regra": "((tipo - tipo %100)/100) in (15) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R51_V)",
+      "regra": "((tipo - tipo %100)/100) in (17) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R52_V)",
+      "regra": "((tipo - tipo %100)/100) in (19) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R53_V)",
+      "regra": "((tipo - tipo %100)/100) in (20) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R54_V)",
+      "regra": "((tipo - tipo %100)/100) in (21) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R55_V)",
+      "regra": "((tipo - tipo %100)/100) in (22) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R56_V)",
+      "regra": "((tipo - tipo %100)/100) in (23) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R57_V)",
+      "regra": "((tipo - tipo %100)/100) in (24) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R58_V)",
+      "regra": "((tipo - tipo %100)/100) in (25) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R59_V)",
+      "regra": "((tipo - tipo %100)/100) in (26) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R60_V)",
+      "regra": "((tipo - tipo %100)/100) in (29) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R61_V)",
+      "regra": "((tipo - tipo %100)/100) in (30) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome não nulo em edificação genérica (R153_V)",
+      "regra": "tipo = 0 and nome is not null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R62_A)",
+      "regra": "((tipo - tipo %100)/100) in (1, 7, 14, 15, 16) or tipo in (3, 602, 603, 604, 605, 606, 607, 1306, 2030, 2031, 2320) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "constr_deposito_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Geral - Cisterna",
+       "108": "Geral - Galpão",
+       "109": "Geral - Silo",
+       "110": "Geral - Composteira",
+       "111": "Geral - Depósito frigorífico",
+       "112": "Geral - Barracão industrial",
+       "113": "Geral - Reservatório",
+       "132": "Geral - Armazém",
+       "198": "Geral - Outros",
+       "201": "Abast água - Tanque de água",
+       "202": "Abast água - Caixa de água",
+       "203": "Abast água - Cisterna",
+       "204": "Abast água - Reservatório",
+       "298": "Abast água - Outros",
+       "301": "San - Tanque de saneamento",
+       "304": "San - Depósito de lixo",
+       "305": "San - Aterro sanitário",
+       "306": "San - Aterro controlado",
+       "398": "San - Outros"
+      }
+     },
+     {
+      "nome": "tipo_exposicao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "3": "Fechado",
+       "4": "Coberto",
+       "5": "Céu aberto",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "9": "Fibra",
+       "23": "Terra",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "finalidade",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "2": "Tratamento",
+       "3": "Recalque",
+       "4": "Distribuição",
+       "8": "Armazenamento"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "altura",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "pavimentos",
+      "tipo": "smallint",
+      "obrigatorio": false
+     },
+     {
+      "nome": "endereco",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Preencher atributo",
+      "regra": "finalidade in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R23_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (finalidade in (8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R27_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (finalidade in (2,3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R30_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (finalidade in (0,2,8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R15_V)",
+      "regra": "tipo in (108,109,132) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R17_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (3,4) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R20_V)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and not (material_construcao in (0,1,2,3,5,97,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R22_V)",
+      "regra": "tipo in (111) and not (material_construcao in (0,1,2,3,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R25_V)",
+      "regra": "((tipo - tipo %100)/100) in (2,3) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R21_A)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and material_construcao in (1,2,3,5,98)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Atributo incorreto para este tipo (R19_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (5) and not situacao_fisica in (1,3)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R26_A)",
+      "regra": "((tipo - tipo %100)/100) in (2) and (material_construcao in (5))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R28_A)",
+      "regra": "tipo in (111,112,306)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Preencher atributo",
+      "regra": "tipo_exposicao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R14_V)",
+      "regra": "tipo in (108) and not (tipo_exposicao in (3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R16_V)",
+      "regra": "tipo in (109,111,132) and not (tipo_exposicao in (3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R18_V)",
+      "regra": "tipo in (110,112,113,198) and not (tipo_exposicao in (3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R24_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (tipo_exposicao in (3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R29_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (tipo_exposicao in (3,5,97))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "constr_deposito_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Geral - Cisterna",
+       "108": "Geral - Galpão",
+       "109": "Geral - Silo",
+       "110": "Geral - Composteira",
+       "111": "Geral - Depósito frigorífico",
+       "112": "Geral - Barracão industrial",
+       "113": "Geral - Reservatório",
+       "132": "Geral - Armazém",
+       "198": "Geral - Outros",
+       "201": "Abast água - Tanque de água",
+       "202": "Abast água - Caixa de água",
+       "203": "Abast água - Cisterna",
+       "204": "Abast água - Reservatório",
+       "298": "Abast água - Outros",
+       "301": "San - Tanque de saneamento",
+       "304": "San - Depósito de lixo",
+       "305": "San - Aterro sanitário",
+       "306": "San - Aterro controlado",
+       "398": "San - Outros"
+      }
+     },
+     {
+      "nome": "tipo_exposicao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "3": "Fechado",
+       "4": "Coberto",
+       "5": "Céu aberto",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "9": "Fibra",
+       "23": "Terra",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "finalidade",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "2": "Tratamento",
+       "3": "Recalque",
+       "4": "Distribuição",
+       "8": "Armazenamento"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "altura",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "pavimentos",
+      "tipo": "smallint",
+      "obrigatorio": false
+     },
+     {
+      "nome": "endereco",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Preencher atributo",
+      "regra": "finalidade in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R23_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (finalidade in (8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R27_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (finalidade in (2,3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R30_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (finalidade in (0,2,8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R15_V)",
+      "regra": "tipo in (108,109,132) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R17_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (3,4) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R20_V)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and not (material_construcao in (0,1,2,3,5,97,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R22_V)",
+      "regra": "tipo in (111) and not (material_construcao in (0,1,2,3,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R25_V)",
+      "regra": "((tipo - tipo %100)/100) in (2,3) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R21_A)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and material_construcao in (1,2,3,5,98)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Atributo incorreto para este tipo (R19_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (5) and not situacao_fisica in (1,3)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R26_A)",
+      "regra": "((tipo - tipo %100)/100) in (2) and (material_construcao in (5))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R28_A)",
+      "regra": "tipo in (111,112,306)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Preencher atributo",
+      "regra": "tipo_exposicao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R16_V)",
+      "regra": "tipo in (109,111,132) and not (tipo_exposicao in (3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R18_V)",
+      "regra": "tipo in (110,112,113,198) and not (tipo_exposicao in (3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R24_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (tipo_exposicao in (3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R29_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (tipo_exposicao in (3,5,97))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   }
+  }
+ },
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "camadas": {
+   "constr_edificacao_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Edificação genérica",
+       "3": "Edif. Flutuante / Palafita",
+       "101": "Com - Centro de operações de comunicação",
+       "102": "Com - Central de comutação e transmissão",
+       "103": "Com - Estação rádio-base",
+       "104": "Com - Estação repetidora",
+       "105": "Com - Administrativo",
+       "201": "Edificação de energia",
+       "301": "Abast - Edificação de captação de água",
+       "302": "Abast - Edificação de tratamento de água",
+       "303": "Abast - Edificação de recalque de água",
+       "304": "Abast - Administrativa",
+       "395": "Abast - Mista",
+       "398": "Abast - Outros",
+       "403": "Saneam - Edificação de recalque de resíduos",
+       "405": "Saneam - Edificação de tratamento de esgoto",
+       "406": "Saneam - Usina de reciclagem",
+       "407": "Saneam - Incinerador de resíduos",
+       "408": "Saneam - Administração",
+       "498": "Saneam - Outros",
+       "516": "Ens - Edificação de educação infantil – creche",
+       "517": "Ens - Edificação de educação infantil - pré-escola",
+       "518": "Ens - Edificação de ensino fundamental",
+       "519": "Ens - Edificação de ensino médio",
+       "520": "Ens - Edificação de educação superior – Graduação",
+       "521": "Ens - Edificação de educação superior – graduação e pós-graduação",
+       "522": "Ens - Edificação de educação superior – pós-graduação e extensão",
+       "523": "Ens - Edificação de educação profissional de nível técnico",
+       "524": "Ens - Edificação de educação profissional de nível tecnológico",
+       "525": "Ens - Outras atividades de ensino",
+       "601": "Rel - Igreja cristã",
+       "602": "Rel - Templo",
+       "603": "Rel - Centro religioso",
+       "604": "Rel - Mosteiro",
+       "605": "Rel - Convento",
+       "606": "Rel - Mesquita",
+       "607": "Rel - Sinagoga",
+       "608": "Rel - Capela Mortuária",
+       "609": "Rel - Terreiro",
+       "610": "Rel - Administração",
+       "611": "Rel - Igreja não cristã",
+       "698": "Rel - Outros",
+       "709": "Tur - Cruzeiro",
+       "710": "Tur - Estátua",
+       "711": "Tur - Mirante",
+       "712": "Tur - Monumento",
+       "713": "Tur - Panteão",
+       "798": "Tur - Outros",
+       "801": "Laz - Estádio",
+       "802": "Laz - Ginásio",
+       "803": "Laz - Museu",
+       "804": "Laz - Teatro",
+       "805": "Laz - Anfiteatro",
+       "806": "Laz - Espaço de exibição de filmes",
+       "807": "Laz - Centro cultural",
+       "808": "Laz - Plataforma de pesca",
+       "809": "Laz - Arquivo",
+       "810": "Laz - Biblioteca",
+       "811": "Laz - Centro de documentação",
+       "812": "Laz - Circo",
+       "813": "Laz - Concha acústica",
+       "814": "Laz - Conservatório",
+       "815": "Laz - Coreto ou tribuna",
+       "817": "Laz - Equipamentos culturais diversos",
+       "818": "Laz - Espaço de eventos e/ou cultural",
+       "819": "Laz - Galeria",
+       "898": "Laz - Outros",
+       "903": "Comerc - Centro comercial",
+       "904": "Comerc - Mercado",
+       "905": "Comerc - Centro de convenções",
+       "907": "Comerc - Hotel / motel / pousada",
+       "908": "Comerc - Banco",
+       "909": "Comerc - Centro de exposições",
+       "910": "Comerc - Mercado público",
+       "998": "Comerc - Outros",
+       "1015": "Ind - Fabricação alimentícia e bebidas",
+       "1016": "Ind - Fabricação de produtos do fumo",
+       "1017": "Ind - Fabricação de produtos têxteis",
+       "1018": "Ind - Confecção de artigos de vestuário e acessórios",
+       "1019": "Ind - Preparação de couros, artefatos de couro, artigos de viagem e calçados",
+       "1020": "Ind - Fabricação de produtos de madeira e celulose",
+       "1021": "Ind - Fabricação de celulose, papel e produtos de papel",
+       "1022": "Ind - Indústria de edição, impressão e reprodução de gravações",
+       "1023": "Ind - Fabricação de coque, refino de petróleo, elaboração de combustíveis nucleares e produção de álcool",
+       "1024": "Ind - Fabricação de produtos químicos",
+       "1025": "Ind - Fabricação de artigos de borracha e material plástico",
+       "1026": "Ind - Fabricação de produtos de minerais não-metálicos",
+       "1027": "Ind - Indústria de metalurgia básica",
+       "1028": "Ind - Fabricação de produtos de metal",
+       "1029": "Ind - Fabricação de máquinas e equipamentos",
+       "1030": "Ind - Fabricação de máquinas de escritório e equipamentos de informática",
+       "1031": "Ind - Fabricação de máquinas, aparelhos e materiais elétricos",
+       "1032": "Ind - Fabricação de material eletrônico, de aparelhos e equipamentos de comunicações",
+       "1033": "Ind - Fabricação de equipamentos de instrumentação médico-hospitalares, instrumentos de precisão e ópticos, automação industrial, cronômetros e relógios",
+       "1034": "Ind - Fabricação e montagem de veículos automotores, reboques e carrocerias",
+       "1035": "Ind - Fabricação de outros equipamentos de transporte",
+       "1036": "Ind - Fabricação de móveis e indústrias diversas",
+       "1037": "Ind - Indústria reciclagem",
+       "1045": "Ind - Indústria de construção",
+       "1046": "Ind - Chaminé",
+       "1098": "Ind - Outros",
+       "1110": "Ext Min - Extração de carvão mineral",
+       "1111": "Ext Min - Extração de petróleo e serviços relacionados",
+       "1113": "Ext Min - Extração de minerais metálicos",
+       "1114": "Ext Min - Extração de minerais não-metálicos",
+       "1198": "Ext Min - Outros",
+       "1212": "Agro - Sede operacional de fazenda",
+       "1213": "Agro - Aviário",
+       "1214": "Agro - Apiário",
+       "1215": "Agro - Viveiro de plantas",
+       "1216": "Agro - Viveiro para aquicultura",
+       "1217": "Agro - Pocilga",
+       "1218": "Agro - Curral",
+       "1298": "Agro - Outros",
+       "1303": "Pub Civ - Cartorial",
+       "1304": "Pub Civ - Gestão pública",
+       "1305": "Pub Civ - Eleitoral",
+       "1306": "Pub Civ - Produção ou pesquisa pública",
+       "1307": "Pub Civ - Seguridade social",
+       "1308": "Pub Civ - Câmara municipal",
+       "1309": "Pub Civ - Assembleia legislativa",
+       "1310": "Pub Civ - Autarquia",
+       "1313": "Pub Civ - Fórum",
+       "1314": "Pub Civ - Fundação",
+       "1315": "Pub Civ - Procuradoria",
+       "1316": "Pub Civ - Secretaria",
+       "1322": "Pub Civ - Prefeitura",
+       "1398": "Pub Civ - Outros",
+       "1401": "Habitação indígena isolada",
+       "1402": "Habitação indígena coletiva",
+       "1501": "Edificação de medição de fenômenos",
+       "1712": "Pub Mil - Aquartelamento",
+       "1717": "Pub Mil - Hotel de trânsito",
+       "1718": "Pub Mil - Delegacia de serviço militar",
+       "1724": "Pub Mil - Capitania dos portos",
+       "1798": "Pub Mil - Outros",
+       "1910": "Posto Fisc - Tributação",
+       "1912": "Posto Fisc - Fiscalização sanitária",
+       "1913": "Posto Fisc - Posto de pesagem",
+       "1995": "Posto Fisc - Misto",
+       "1998": "Posto Fisc - Outros",
+       "2025": "Sau - Atendimento hospitalar",
+       "2026": "Sau - Atendimento hospitalar especializado",
+       "2027": "Sau - Atendimento a urgência e emergências (pronto socorro)",
+       "2028": "Sau - Atenção ambulatorial (posto e centro de saúde)",
+       "2029": "Sau - Serviços de complementação diagnóstica ou terapêutica",
+       "2030": "Sau - Outras atividades relacionadas com a atenção à saúde (instituto de pesquisa)",
+       "2031": "Sau - Serviços veterinários",
+       "2101": "Ssoc – Serviço Social",
+       "2208": "Rod - Terminal interestadual",
+       "2209": "Rod - Terminal urbano",
+       "2210": "Rod - Parada interestadual",
+       "2213": "Rod - Posto de pedágio",
+       "2298": "Rod - Outros",
+       "2316": "Ferrov - Estação ferroviária de passageiros",
+       "2317": "Ferrov - Estação metroviária",
+       "2318": "Ferrov - Terminal ferroviário de cargas",
+       "2319": "Ferrov - Terminal ferroviário de passageiros e cargas",
+       "2320": "Ferrov - Oficina de manutenção",
+       "2321": "Ferrov - Administração",
+       "2398": "Ferrov - Outros",
+       "2426": "Aero - Terminal de passageiros",
+       "2427": "Aero - Terminal de cargas",
+       "2428": "Aero - Torre de controle",
+       "2429": "Aero - Hangar",
+       "2430": "Aero - Serviço de Combate a incêndios (SCI)",
+       "2431": "Aero - Administração",
+       "2498": "Aero - Outros",
+       "2501": "Port - Edificação portuária",
+       "2502": "Port - Rampa transportadora",
+       "2601": "Posto de combustível",
+       "2901": "Dip – Consulado",
+       "2902": "Dip – Embaixada",
+       "3001": "Seg – Delegacia de polícia civil",
+       "3002": "Seg – Posto polícia militar",
+       "3003": "Seg – Posto guarda municipal",
+       "3004": "Seg – Posto de polícia rodoviária federal",
+       "3005": "Seg – Polícia militar",
+       "3006": "Seg - Prisional",
+       "3007": "Seg - Bombeiros Militar",
+       "3008": "Seg - Bombeiros Civil",
+       "3098": "Seg – Outras polícias"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "suprimir_bandeira",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R32_V)",
+      "regra": "(tipo in (0)) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R33_V)",
+      "regra": "(tipo in (3)) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R34_A)",
+      "regra": "(tipo in (3)) and not (material_construcao in (2))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R35_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (material_construcao in (01,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R36_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R37_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R38_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R39_V)",
+      "regra": "((tipo - tipo %100)/100) in (5) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R40_V)",
+      "regra": "((tipo - tipo %100)/100) in (6) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R41_V)",
+      "regra": "tipo in (709,710,711,712) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R42_V)",
+      "regra": "tipo in (713,798) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R43_V)",
+      "regra": "((tipo - tipo %100)/100) in (8) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R44_V)",
+      "regra": "((tipo - tipo %100)/100) in (9) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R45_V)",
+      "regra": "((tipo - tipo %100)/100) in (10) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R46_V)",
+      "regra": "((tipo - tipo %100)/100) in (11) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R47_V)",
+      "regra": "((tipo - tipo %100)/100) in (12) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R48_V)",
+      "regra": "((tipo - tipo %100)/100) in (13) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R49_V)",
+      "regra": "((tipo - tipo %100)/100) in (14) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R50_V)",
+      "regra": "((tipo - tipo %100)/100) in (15) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R51_V)",
+      "regra": "((tipo - tipo %100)/100) in (17) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R52_V)",
+      "regra": "((tipo - tipo %100)/100) in (19) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R53_V)",
+      "regra": "((tipo - tipo %100)/100) in (20) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R54_V)",
+      "regra": "((tipo - tipo %100)/100) in (21) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R55_V)",
+      "regra": "((tipo - tipo %100)/100) in (22) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R56_V)",
+      "regra": "((tipo - tipo %100)/100) in (23) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R57_V)",
+      "regra": "((tipo - tipo %100)/100) in (24) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R58_V)",
+      "regra": "((tipo - tipo %100)/100) in (25) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R59_V)",
+      "regra": "((tipo - tipo %100)/100) in (26) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R60_V)",
+      "regra": "((tipo - tipo %100)/100) in (29) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R61_V)",
+      "regra": "((tipo - tipo %100)/100) in (30) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome não nulo em edificação genérica (R153_V)",
+      "regra": "tipo = 0 and nome is not null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R62_A)",
+      "regra": "((tipo - tipo %100)/100) in (1, 7, 14, 15, 16) or tipo in (3, 602, 603, 604, 605, 606, 607, 1306, 2030, 2031, 2320) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "constr_edificacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Edificação genérica",
+       "3": "Edif. Flutuante / Palafita",
+       "101": "Com - Centro de operações de comunicação",
+       "102": "Com - Central de comutação e transmissão",
+       "103": "Com - Estação rádio-base",
+       "104": "Com - Estação repetidora",
+       "105": "Com - Administrativo",
+       "201": "Edificação de energia",
+       "301": "Abast - Edificação de captação de água",
+       "302": "Abast - Edificação de tratamento de água",
+       "303": "Abast - Edificação de recalque de água",
+       "304": "Abast - Administrativa",
+       "395": "Abast - Mista",
+       "398": "Abast - Outros",
+       "403": "Saneam - Edificação de recalque de resíduos",
+       "405": "Saneam - Edificação de tratamento de esgoto",
+       "406": "Saneam - Usina de reciclagem",
+       "407": "Saneam - Incinerador de resíduos",
+       "408": "Saneam - Administração",
+       "498": "Saneam - Outros",
+       "516": "Ens - Edificação de educação infantil – creche",
+       "517": "Ens - Edificação de educação infantil - pré-escola",
+       "518": "Ens - Edificação de ensino fundamental",
+       "519": "Ens - Edificação de ensino médio",
+       "520": "Ens - Edificação de educação superior – Graduação",
+       "521": "Ens - Edificação de educação superior – graduação e pós-graduação",
+       "522": "Ens - Edificação de educação superior – pós-graduação e extensão",
+       "523": "Ens - Edificação de educação profissional de nível técnico",
+       "524": "Ens - Edificação de educação profissional de nível tecnológico",
+       "525": "Ens - Outras atividades de ensino",
+       "601": "Rel - Igreja cristã",
+       "602": "Rel - Templo",
+       "603": "Rel - Centro religioso",
+       "604": "Rel - Mosteiro",
+       "605": "Rel - Convento",
+       "606": "Rel - Mesquita",
+       "607": "Rel - Sinagoga",
+       "608": "Rel - Capela Mortuária",
+       "609": "Rel - Terreiro",
+       "610": "Rel - Administração",
+       "611": "Rel - Igreja não cristã",
+       "698": "Rel - Outros",
+       "709": "Tur - Cruzeiro",
+       "710": "Tur - Estátua",
+       "711": "Tur - Mirante",
+       "712": "Tur - Monumento",
+       "713": "Tur - Panteão",
+       "798": "Tur - Outros",
+       "801": "Laz - Estádio",
+       "802": "Laz - Ginásio",
+       "803": "Laz - Museu",
+       "804": "Laz - Teatro",
+       "805": "Laz - Anfiteatro",
+       "806": "Laz - Espaço de exibição de filmes",
+       "807": "Laz - Centro cultural",
+       "808": "Laz - Plataforma de pesca",
+       "809": "Laz - Arquivo",
+       "810": "Laz - Biblioteca",
+       "811": "Laz - Centro de documentação",
+       "812": "Laz - Circo",
+       "813": "Laz - Concha acústica",
+       "814": "Laz - Conservatório",
+       "815": "Laz - Coreto ou tribuna",
+       "817": "Laz - Equipamentos culturais diversos",
+       "818": "Laz - Espaço de eventos e/ou cultural",
+       "819": "Laz - Galeria",
+       "898": "Laz - Outros",
+       "903": "Comerc - Centro comercial",
+       "904": "Comerc - Mercado",
+       "905": "Comerc - Centro de convenções",
+       "907": "Comerc - Hotel / motel / pousada",
+       "908": "Comerc - Banco",
+       "909": "Comerc - Centro de exposições",
+       "910": "Comerc - Mercado público",
+       "998": "Comerc - Outros",
+       "1015": "Ind - Fabricação alimentícia e bebidas",
+       "1016": "Ind - Fabricação de produtos do fumo",
+       "1017": "Ind - Fabricação de produtos têxteis",
+       "1018": "Ind - Confecção de artigos de vestuário e acessórios",
+       "1019": "Ind - Preparação de couros, artefatos de couro, artigos de viagem e calçados",
+       "1020": "Ind - Fabricação de produtos de madeira e celulose",
+       "1021": "Ind - Fabricação de celulose, papel e produtos de papel",
+       "1022": "Ind - Indústria de edição, impressão e reprodução de gravações",
+       "1023": "Ind - Fabricação de coque, refino de petróleo, elaboração de combustíveis nucleares e produção de álcool",
+       "1024": "Ind - Fabricação de produtos químicos",
+       "1025": "Ind - Fabricação de artigos de borracha e material plástico",
+       "1026": "Ind - Fabricação de produtos de minerais não-metálicos",
+       "1027": "Ind - Indústria de metalurgia básica",
+       "1028": "Ind - Fabricação de produtos de metal",
+       "1029": "Ind - Fabricação de máquinas e equipamentos",
+       "1030": "Ind - Fabricação de máquinas de escritório e equipamentos de informática",
+       "1031": "Ind - Fabricação de máquinas, aparelhos e materiais elétricos",
+       "1032": "Ind - Fabricação de material eletrônico, de aparelhos e equipamentos de comunicações",
+       "1033": "Ind - Fabricação de equipamentos de instrumentação médico-hospitalares, instrumentos de precisão e ópticos, automação industrial, cronômetros e relógios",
+       "1034": "Ind - Fabricação e montagem de veículos automotores, reboques e carrocerias",
+       "1035": "Ind - Fabricação de outros equipamentos de transporte",
+       "1036": "Ind - Fabricação de móveis e indústrias diversas",
+       "1037": "Ind - Indústria reciclagem",
+       "1045": "Ind - Indústria de construção",
+       "1046": "Ind - Chaminé",
+       "1098": "Ind - Outros",
+       "1110": "Ext Min - Extração de carvão mineral",
+       "1111": "Ext Min - Extração de petróleo e serviços relacionados",
+       "1113": "Ext Min - Extração de minerais metálicos",
+       "1114": "Ext Min - Extração de minerais não-metálicos",
+       "1198": "Ext Min - Outros",
+       "1212": "Agro - Sede operacional de fazenda",
+       "1213": "Agro - Aviário",
+       "1214": "Agro - Apiário",
+       "1215": "Agro - Viveiro de plantas",
+       "1216": "Agro - Viveiro para aquicultura",
+       "1217": "Agro - Pocilga",
+       "1218": "Agro - Curral",
+       "1298": "Agro - Outros",
+       "1303": "Pub Civ - Cartorial",
+       "1304": "Pub Civ - Gestão pública",
+       "1305": "Pub Civ - Eleitoral",
+       "1306": "Pub Civ - Produção ou pesquisa pública",
+       "1307": "Pub Civ - Seguridade social",
+       "1308": "Pub Civ - Câmara municipal",
+       "1309": "Pub Civ - Assembleia legislativa",
+       "1310": "Pub Civ - Autarquia",
+       "1313": "Pub Civ - Fórum",
+       "1314": "Pub Civ - Fundação",
+       "1315": "Pub Civ - Procuradoria",
+       "1316": "Pub Civ - Secretaria",
+       "1322": "Pub Civ - Prefeitura",
+       "1398": "Pub Civ - Outros",
+       "1401": "Habitação indígena isolada",
+       "1402": "Habitação indígena coletiva",
+       "1501": "Edificação de medição de fenômenos",
+       "1712": "Pub Mil - Aquartelamento",
+       "1717": "Pub Mil - Hotel de trânsito",
+       "1718": "Pub Mil - Delegacia de serviço militar",
+       "1724": "Pub Mil - Capitania dos portos",
+       "1798": "Pub Mil - Outros",
+       "1910": "Posto Fisc - Tributação",
+       "1912": "Posto Fisc - Fiscalização sanitária",
+       "1913": "Posto Fisc - Posto de pesagem",
+       "1995": "Posto Fisc - Misto",
+       "1998": "Posto Fisc - Outros",
+       "2025": "Sau - Atendimento hospitalar",
+       "2026": "Sau - Atendimento hospitalar especializado",
+       "2027": "Sau - Atendimento a urgência e emergências (pronto socorro)",
+       "2028": "Sau - Atenção ambulatorial (posto e centro de saúde)",
+       "2029": "Sau - Serviços de complementação diagnóstica ou terapêutica",
+       "2030": "Sau - Outras atividades relacionadas com a atenção à saúde (instituto de pesquisa)",
+       "2031": "Sau - Serviços veterinários",
+       "2101": "Ssoc – Serviço Social",
+       "2208": "Rod - Terminal interestadual",
+       "2209": "Rod - Terminal urbano",
+       "2210": "Rod - Parada interestadual",
+       "2213": "Rod - Posto de pedágio",
+       "2298": "Rod - Outros",
+       "2316": "Ferrov - Estação ferroviária de passageiros",
+       "2317": "Ferrov - Estação metroviária",
+       "2318": "Ferrov - Terminal ferroviário de cargas",
+       "2319": "Ferrov - Terminal ferroviário de passageiros e cargas",
+       "2320": "Ferrov - Oficina de manutenção",
+       "2321": "Ferrov - Administração",
+       "2398": "Ferrov - Outros",
+       "2426": "Aero - Terminal de passageiros",
+       "2427": "Aero - Terminal de cargas",
+       "2428": "Aero - Torre de controle",
+       "2429": "Aero - Hangar",
+       "2430": "Aero - Serviço de Combate a incêndios (SCI)",
+       "2431": "Aero - Administração",
+       "2498": "Aero - Outros",
+       "2501": "Port - Edificação portuária",
+       "2502": "Port - Rampa transportadora",
+       "2601": "Posto de combustível",
+       "2901": "Dip – Consulado",
+       "2902": "Dip – Embaixada",
+       "3001": "Seg – Delegacia de polícia civil",
+       "3002": "Seg – Posto polícia militar",
+       "3003": "Seg – Posto guarda municipal",
+       "3004": "Seg – Posto de polícia rodoviária federal",
+       "3005": "Seg – Polícia militar",
+       "3006": "Seg - Prisional",
+       "3007": "Seg - Bombeiros Militar",
+       "3008": "Seg - Bombeiros Civil",
+       "3098": "Seg – Outras polícias"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R32_V)",
+      "regra": "(tipo in (0)) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R33_V)",
+      "regra": "(tipo in (3)) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R34_A)",
+      "regra": "(tipo in (3)) and not (material_construcao in (2))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R35_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (material_construcao in (01,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R36_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R37_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R38_V)",
+      "regra": "((tipo - tipo %100)/100) in (4) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R39_V)",
+      "regra": "((tipo - tipo %100)/100) in (5) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R40_V)",
+      "regra": "((tipo - tipo %100)/100) in (6) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R41_V)",
+      "regra": "tipo in (709,710,711,712) and not (material_construcao in (0))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R42_V)",
+      "regra": "tipo in (713,798) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R43_V)",
+      "regra": "((tipo - tipo %100)/100) in (8) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R44_V)",
+      "regra": "((tipo - tipo %100)/100) in (9) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R45_V)",
+      "regra": "((tipo - tipo %100)/100) in (10) and not (material_construcao in (0,1,2,3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R46_V)",
+      "regra": "((tipo - tipo %100)/100) in (11) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R47_V)",
+      "regra": "((tipo - tipo %100)/100) in (12) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R48_V)",
+      "regra": "((tipo - tipo %100)/100) in (13) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R49_V)",
+      "regra": "((tipo - tipo %100)/100) in (14) and not (material_construcao in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R50_V)",
+      "regra": "((tipo - tipo %100)/100) in (15) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R51_V)",
+      "regra": "((tipo - tipo %100)/100) in (17) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R52_V)",
+      "regra": "((tipo - tipo %100)/100) in (19) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R53_V)",
+      "regra": "((tipo - tipo %100)/100) in (20) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R54_V)",
+      "regra": "((tipo - tipo %100)/100) in (21) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R55_V)",
+      "regra": "((tipo - tipo %100)/100) in (22) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R56_V)",
+      "regra": "((tipo - tipo %100)/100) in (23) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R57_V)",
+      "regra": "((tipo - tipo %100)/100) in (24) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R58_V)",
+      "regra": "((tipo - tipo %100)/100) in (25) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R59_V)",
+      "regra": "((tipo - tipo %100)/100) in (26) and not (material_construcao in (0,1,2,3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R60_V)",
+      "regra": "((tipo - tipo %100)/100) in (29) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R61_V)",
+      "regra": "((tipo - tipo %100)/100) in (30) and not (material_construcao in (0,1,2,3,4,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome não nulo em edificação genérica (R153_V)",
+      "regra": "tipo = 0 and nome is not null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R62_A)",
+      "regra": "((tipo - tipo %100)/100) in (1, 7, 14, 15, 16) or tipo in (3, 602, 603, 604, 605, 606, 607, 1306, 2030, 2031, 2320) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "constr_deposito_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Geral - Cisterna",
+       "108": "Geral - Galpão",
+       "109": "Geral - Silo",
+       "110": "Geral - Composteira",
+       "111": "Geral - Depósito frigorífico",
+       "112": "Geral - Barracão industrial",
+       "113": "Geral - Reservatório",
+       "132": "Geral - Armazém",
+       "198": "Geral - Outros",
+       "201": "Abast água - Tanque de água",
+       "202": "Abast água - Caixa de água",
+       "203": "Abast água - Cisterna",
+       "204": "Abast água - Reservatório",
+       "298": "Abast água - Outros",
+       "301": "San - Tanque de saneamento",
+       "304": "San - Depósito de lixo",
+       "305": "San - Aterro sanitário",
+       "306": "San - Aterro controlado",
+       "398": "San - Outros"
+      }
+     },
+     {
+      "nome": "tipo_exposicao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "3": "Fechado",
+       "4": "Coberto",
+       "5": "Céu aberto",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "finalidade",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "2": "Tratamento",
+       "3": "Recalque",
+       "4": "Distribuição",
+       "8": "Armazenamento"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Preencher atributo",
+      "regra": "finalidade in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R23_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (finalidade in (8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R27_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (finalidade in (2,3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R30_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (finalidade in (0,2,8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R15_V)",
+      "regra": "tipo in (108,109,132) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R17_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (3,4) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R20_V)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and not (material_construcao in (0,1,2,3,5,97,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R22_V)",
+      "regra": "tipo in (111) and not (material_construcao in (0,1,2,3,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R25_V)",
+      "regra": "((tipo - tipo %100)/100) in (2,3) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R21_A)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and material_construcao in (1,2,3,5,98)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Atributo incorreto para este tipo (R19_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (5) and not situacao_fisica in (1,3)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R26_A)",
+      "regra": "((tipo - tipo %100)/100) in (2) and (material_construcao in (5))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R28_A)",
+      "regra": "tipo in (111,112,306)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Preencher atributo",
+      "regra": "tipo_exposicao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R14_V)",
+      "regra": "tipo in (108) and not (tipo_exposicao in (3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R16_V)",
+      "regra": "tipo in (109,111,132) and not (tipo_exposicao in (3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R18_V)",
+      "regra": "tipo in (110,112,113,198) and not (tipo_exposicao in (3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R24_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (tipo_exposicao in (3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R29_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (tipo_exposicao in (3,5,97))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "constr_deposito_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Geral - Cisterna",
+       "108": "Geral - Galpão",
+       "109": "Geral - Silo",
+       "110": "Geral - Composteira",
+       "111": "Geral - Depósito frigorífico",
+       "112": "Geral - Barracão industrial",
+       "113": "Geral - Reservatório",
+       "132": "Geral - Armazém",
+       "198": "Geral - Outros",
+       "201": "Abast água - Tanque de água",
+       "202": "Abast água - Caixa de água",
+       "203": "Abast água - Cisterna",
+       "204": "Abast água - Reservatório",
+       "298": "Abast água - Outros",
+       "301": "San - Tanque de saneamento",
+       "304": "San - Depósito de lixo",
+       "305": "San - Aterro sanitário",
+       "306": "San - Aterro controlado",
+       "398": "San - Outros"
+      }
+     },
+     {
+      "nome": "tipo_exposicao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "3": "Fechado",
+       "4": "Coberto",
+       "5": "Céu aberto",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "finalidade",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "2": "Tratamento",
+       "3": "Recalque",
+       "4": "Distribuição",
+       "8": "Armazenamento"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_linha_rotulo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Preencher atributo",
+      "regra": "finalidade in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R23_V)",
+      "regra": "((tipo - tipo %100)/100) in (1) and not (finalidade in (8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R27_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (finalidade in (2,3,4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "finalidade",
+      "descricao": "finalidade - Atributo incorreto para este tipo (R30_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (finalidade in (0,2,8))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Preencher atributo",
+      "regra": "material_construcao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo Misto e Outros devem ser indicados no atributo observacao (R152_V)",
+      "regra": "material_construcao in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R15_V)",
+      "regra": "tipo in (108,109,132) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R17_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (3,4) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R20_V)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and not (material_construcao in (0,1,2,3,5,97,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R22_V)",
+      "regra": "tipo in (111) and not (material_construcao in (0,1,2,3,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Atributo incorreto para este tipo (R25_V)",
+      "regra": "((tipo - tipo %100)/100) in (2,3) and not (material_construcao in (0,1,2,3,5,98))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R21_A)",
+      "regra": "(tipo in (110,112,113,198) and tipo_exposicao in (5)) and material_construcao in (1,2,3,5,98)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Preencher atributo",
+      "regra": "situacao_fisica in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+      "regra": "situacao_fisica in (1, 2, 4)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "situacao_fisica",
+      "descricao": "situacao_fisica - Atributo incorreto para este tipo (R19_V)",
+      "regra": "tipo in (110,112,113,198) and tipo_exposicao in (5) and not situacao_fisica in (1,3)",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+      "regra": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "material_construcao",
+      "descricao": "material_construcao - Incomum, confirmar atributação (R26_A)",
+      "regra": "((tipo - tipo %100)/100) in (2) and (material_construcao in (5))",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R28_A)",
+      "regra": "tipo in (111,112,306)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Preencher atributo",
+      "regra": "tipo_exposicao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R16_V)",
+      "regra": "tipo in (109,111,132) and not (tipo_exposicao in (3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R18_V)",
+      "regra": "tipo in (110,112,113,198) and not (tipo_exposicao in (3,4,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R24_V)",
+      "regra": "((tipo - tipo %100)/100) in (2) and not (tipo_exposicao in (3,5))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_exposicao",
+      "descricao": "tipo_exposicao - Atributo incorreto para este tipo (R29_V)",
+      "regra": "((tipo - tipo %100)/100) in (3) and not (tipo_exposicao in (3,5,97))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   }
+  }
+ },
+ "descricao_tipos": {
+  "0": "Edificação de uso não especificado.",
+  "3": "Edificação sobre a água (palafita ou flutuante), em área alagada ou curso d'água.",
+  "101": "Comunicações: centro que opera e supervisiona a rede.",
+  "102": "Comunicações: central de comutação e transmissão de tráfego.",
+  "103": "Comunicações: estação rádio-base (ERB) de telefonia celular.",
+  "104": "Comunicações: repetidora que recebe e retransmite o sinal.",
+  "105": "Comunicações: prédio administrativo, sem função técnica de rede.",
+  "106": "Comunicações: datacenter (central de processamento e guarda de dados).",
+  "107": "Comunicações: estação de amarração de cabos submarinos em terra.",
+  "201": "Energia elétrica: edificação de geração, transformação ou operação do setor.",
+  "301": "Água: casa de captação, onde a água é retirada do manancial.",
+  "302": "Água: estação de tratamento (ETA), que a potabiliza.",
+  "303": "Água: estação elevatória de recalque (bombeamento).",
+  "304": "Água: prédio administrativo do sistema de abastecimento.",
+  "395": "Água: edificação de uso misto no abastecimento.",
+  "398": "Água: outra edificação do abastecimento não listada.",
+  "403": "Esgoto: estação elevatória de recalque de resíduos.",
+  "405": "Esgoto: estação de tratamento de esgoto (ETE).",
+  "406": "Saneamento: usina de reciclagem de resíduos.",
+  "407": "Saneamento: incinerador de resíduos.",
+  "408": "Saneamento: prédio administrativo do setor.",
+  "498": "Saneamento: outra edificação não listada.",
+  "516": "Ensino: creche, educação infantil de zero a três anos.",
+  "517": "Ensino: pré-escola, educação infantil de quatro a cinco anos.",
+  "518": "Ensino: escola de ensino fundamental.",
+  "519": "Ensino: escola de ensino médio.",
+  "520": "Ensino superior: somente graduação.",
+  "521": "Ensino superior: graduação e pós-graduação.",
+  "522": "Ensino superior: pós-graduação e extensão, sem graduação.",
+  "523": "Ensino profissional de nível técnico (médio).",
+  "524": "Ensino profissional de nível tecnológico (superior).",
+  "525": "Ensino: outra atividade educacional não listada.",
+  "601": "Religioso: igreja cristã.",
+  "602": "Religioso: templo (local de culto, denominação genérica).",
+  "603": "Religioso: centro religioso (sede ou complexo de congregação).",
+  "604": "Religioso: mosteiro, comunidade monástica em clausura.",
+  "605": "Religioso: convento, comunidade religiosa (em regra feminina).",
+  "606": "Religioso: mesquita, culto islâmico.",
+  "607": "Religioso: sinagoga, culto judaico.",
+  "608": "Religioso: capela mortuária, para velório e ritos fúnebres.",
+  "609": "Religioso: terreiro de culto afro-brasileiro.",
+  "610": "Religioso: prédio administrativo da instituição religiosa.",
+  "611": "Religioso: templo não cristão, não islâmico nem judaico.",
+  "698": "Religioso: outra edificação não listada.",
+  "709": "Turístico: cruzeiro, marco em forma de cruz.",
+  "710": "Turístico: estátua, figura esculpida.",
+  "711": "Turístico: mirante, ponto construído de contemplação.",
+  "712": "Turístico: monumento comemorativo.",
+  "713": "Turístico: panteão, mausoléu de personalidades.",
+  "798": "Turístico: outra edificação não listada.",
+  "801": "Lazer: estádio, arena esportiva a céu aberto com arquibancadas.",
+  "802": "Lazer: ginásio, arena esportiva coberta.",
+  "803": "Lazer: museu.",
+  "804": "Lazer: teatro (artes cênicas ao vivo).",
+  "805": "Lazer: anfiteatro, assentos em arco, menor que o teatro.",
+  "806": "Lazer: cinema, exibição de filmes.",
+  "807": "Lazer: centro cultural.",
+  "808": "Lazer: plataforma de pesca (pier de pesca amadora).",
+  "809": "Lazer: arquivo (guarda de documentos).",
+  "810": "Lazer: biblioteca.",
+  "811": "Lazer: centro de documentação.",
+  "812": "Lazer: circo (edificação ou lona fixa).",
+  "813": "Lazer: concha acústica, palco a céu aberto.",
+  "814": "Lazer: conservatório (ensino de música).",
+  "815": "Lazer: coreto ou tribuna.",
+  "817": "Lazer: equipamentos culturais diversos.",
+  "818": "Lazer: espaço de eventos ou cultural.",
+  "819": "Lazer: galeria de arte.",
+  "898": "Lazer: outra edificação não listada.",
+  "903": "Comércio: shopping center (centro comercial fechado).",
+  "904": "Comércio: mercado (varejo de gêneros).",
+  "905": "Comércio: centro de convenções.",
+  "907": "Comércio: meio de hospedagem (hotel, motel, pousada).",
+  "908": "Comércio: agência bancária.",
+  "909": "Comércio: centro de exposições.",
+  "910": "Comércio: mercado público (equipamento municipal permanente).",
+  "998": "Comércio: outra edificação não listada.",
+  "1015": "Indústria: alimentos e bebidas.",
+  "1016": "Indústria: produtos do fumo.",
+  "1017": "Indústria: produtos têxteis (fiação, tecelagem).",
+  "1018": "Indústria: confecção de vestuário e acessórios.",
+  "1019": "Indústria: couro, calçados e artigos de viagem.",
+  "1020": "Indústria: produtos de madeira.",
+  "1021": "Indústria: celulose, papel e produtos de papel.",
+  "1022": "Indústria: edição, impressão e reprodução de gravações.",
+  "1023": "Indústria: coque, refino de petróleo, combustíveis nucleares e álcool.",
+  "1024": "Indústria: produtos químicos.",
+  "1025": "Indústria: borracha e material plástico.",
+  "1026": "Indústria: minerais não metálicos (cimento, vidro, cerâmica).",
+  "1027": "Indústria: metalurgia básica (produção do metal).",
+  "1028": "Indústria: produtos de metal (fabricação a partir do metal).",
+  "1029": "Indústria: máquinas e equipamentos.",
+  "1030": "Indústria: máquinas de escritório e equipamentos de informática.",
+  "1031": "Indústria: máquinas, aparelhos e materiais elétricos.",
+  "1032": "Indústria: material eletrônico e equipamentos de comunicações.",
+  "1033": "Indústria: instrumentos de precisão, ópticos e médico-hospitalares.",
+  "1034": "Indústria: veículos automotores, reboques e carrocerias.",
+  "1035": "Indústria: outros equipamentos de transporte (naval, aeronáutico, ferroviário).",
+  "1036": "Indústria: móveis e indústrias diversas.",
+  "1037": "Indústria: reciclagem (recuperação de materiais).",
+  "1045": "Indústria: construção (canteiro ou instalação da construção civil).",
+  "1046": "Indústria: chaminé industrial.",
+  "1098": "Indústria: outra edificação não listada.",
+  "1110": "Extração mineral: apoio à lavra de carvão mineral.",
+  "1111": "Extração mineral: apoio à extração de petróleo e serviços.",
+  "1113": "Extração mineral: apoio à lavra de minerais metálicos.",
+  "1114": "Extração mineral: apoio à lavra de minerais não metálicos.",
+  "1198": "Extração mineral: outra edificação não listada.",
+  "1212": "Agropecuária: sede operacional da fazenda.",
+  "1213": "Agropecuária: aviário (criação de aves).",
+  "1214": "Agropecuária: apiário (criação de abelhas).",
+  "1215": "Agropecuária: viveiro de plantas (mudas).",
+  "1216": "Agropecuária: viveiro de aquicultura (criação em água).",
+  "1217": "Agropecuária: pocilga (criação de suínos).",
+  "1218": "Agropecuária: curral (manejo de bovinos).",
+  "1298": "Agropecuária: outra edificação não listada.",
+  "1303": "Público civil: cartório (serviço notarial e de registro).",
+  "1304": "Público civil: órgão de gestão pública (administração do Executivo).",
+  "1305": "Público civil: órgão eleitoral (Justiça Eleitoral).",
+  "1306": "Público civil: órgão de produção ou pesquisa pública.",
+  "1307": "Público civil: seguridade social (previdência, assistência).",
+  "1308": "Público civil: câmara municipal (legislativo municipal).",
+  "1309": "Público civil: assembleia legislativa (legislativo estadual).",
+  "1310": "Público civil: autarquia.",
+  "1313": "Público civil: fórum (sede do judiciário).",
+  "1314": "Público civil: fundação pública.",
+  "1315": "Público civil: procuradoria.",
+  "1316": "Público civil: secretaria de governo.",
+  "1322": "Público civil: prefeitura (sede do executivo municipal).",
+  "1398": "Público civil: outra edificação não listada.",
+  "1401": "Habitação indígena isolada (unifamiliar).",
+  "1402": "Habitação indígena coletiva (maloca, oca comunitária).",
+  "1501": "Edificação que abriga instrumentos de medição de fenômenos.",
+  "1712": "Público militar: aquartelamento (sede de organização militar).",
+  "1717": "Público militar: hotel de trânsito.",
+  "1718": "Público militar: delegacia de serviço militar (alistamento).",
+  "1724": "Público militar: capitania dos portos (Marinha).",
+  "1798": "Público militar: outra edificação não listada.",
+  "1910": "Posto fiscal: fiscalização tributária (arrecadação).",
+  "1912": "Posto fiscal: fiscalização sanitária (barreira de saúde animal ou vegetal).",
+  "1913": "Posto fiscal: posto de pesagem de veículos (balança rodoviária).",
+  "1995": "Posto fiscal: uso misto.",
+  "1998": "Posto fiscal: outra edificação não listada.",
+  "2025": "Saúde: hospital geral, com internação.",
+  "2026": "Saúde: hospital especializado em uma área clínica.",
+  "2027": "Saúde: pronto-socorro, urgência e emergência sem internação prolongada.",
+  "2028": "Saúde: posto ou centro de saúde, atendimento ambulatorial sem internação.",
+  "2029": "Saúde: apoio diagnóstico ou terapêutico (laboratório, imagem).",
+  "2030": "Saúde: outras atividades de saúde (instituto de pesquisa).",
+  "2031": "Saúde: serviços veterinários (atendimento animal).",
+  "2101": "Serviço social (assistência ao cidadão).",
+  "2102": "Equipamento público de proteção social (CRAS, CREAS).",
+  "2208": "Rodoviário: terminal de passageiros interestadual.",
+  "2209": "Rodoviário: terminal de passageiros urbano.",
+  "2210": "Rodoviário: parada interestadual (ponto de embarque na estrada).",
+  "2213": "Rodoviário: posto de pedágio.",
+  "2214": "Rodoviário: rodoviária, terminal de passageiros de porte não distinguido.",
+  "2298": "Rodoviário: outra edificação não listada.",
+  "2316": "Ferroviário: estação de passageiros de trem.",
+  "2317": "Ferroviário: estação de metrô.",
+  "2318": "Ferroviário: terminal de cargas.",
+  "2319": "Ferroviário: terminal misto de passageiros e cargas.",
+  "2320": "Ferroviário: oficina de manutenção de material rodante.",
+  "2321": "Ferroviário: prédio administrativo do setor.",
+  "2398": "Ferroviário: outra edificação não listada.",
+  "2426": "Aeroportuário: terminal de passageiros.",
+  "2427": "Aeroportuário: terminal de cargas.",
+  "2428": "Aeroportuário: torre de controle de tráfego aéreo.",
+  "2429": "Aeroportuário: hangar (abrigo e manutenção de aeronaves).",
+  "2430": "Aeroportuário: seção de combate a incêndio (SCI).",
+  "2431": "Aeroportuário: prédio administrativo.",
+  "2498": "Aeroportuário: outra edificação não listada.",
+  "2501": "Portuário: edificação de apoio ao porto (armazém, terminal).",
+  "2502": "Portuário: rampa transportadora de carga.",
+  "2503": "Portuário: base naval (militar).",
+  "2504": "Portuário: terminal de contêineres.",
+  "2505": "Portuário: terminal de granéis (sólidos ou líquidos).",
+  "2601": "Posto de combustível (revenda ao consumidor).",
+  "2602": "Combustível: estação de compressão de gás (dutovia).",
+  "2603": "Combustível: unidade de processamento de gás natural (UPGN).",
+  "2604": "Combustível: terminal de GNL ou regaseificação.",
+  "2605": "Combustível: base de distribuição (atacado, abastece os postos).",
+  "2901": "Diplomático: consulado.",
+  "2902": "Diplomático: embaixada (sede da missão, na capital).",
+  "3001": "Segurança: delegacia da Polícia Civil.",
+  "3002": "Segurança: posto da Polícia Militar.",
+  "3003": "Segurança: posto da Guarda Municipal.",
+  "3004": "Segurança: posto da Polícia Rodoviária Federal.",
+  "3005": "Segurança: unidade (quartel ou batalhão) da Polícia Militar.",
+  "3006": "Segurança: estabelecimento prisional (presídio, penitenciária).",
+  "3007": "Segurança: quartel do Corpo de Bombeiros Militar.",
+  "3008": "Segurança: brigada de bombeiros civil.",
+  "3009": "Segurança: unidade da Polícia Federal.",
+  "3010": "Segurança: Defesa Civil.",
+  "3011": "Segurança: perícia forense (criminalística, IML).",
+  "3012": "Segurança: unidade socioeducativa (internação de menores).",
+  "3098": "Segurança: outras forças policiais."
+ }
+}

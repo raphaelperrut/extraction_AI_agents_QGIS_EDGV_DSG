@@ -1,0 +1,118 @@
+{
+  "_leia": "Valores em milímetros na carta são multiplicados pelo módulo da escala. 'escolha' = valor nosso, pode ser mudado aqui.",
+  "escala_padrao": 25000,
+  "area_min_mm2": {
+    "valor": 1,
+    "fonte": "ET-ADGV 3.0, Tabela 1, Edificacao e especializações e Deposito_Geral: 1 mm² (625 m² em 1:25.000). A partir disso é polígono; abaixo é ponto"
+  },
+  "telhado_min_m2": {
+    "valor": 25,
+    "fonte": "escolha: a norma não dá mínimo para o ponto. Cobertura menor que isto (caixa, guarita, barraca) não é proposta pelo programa; o agente pode incluir se for edificação de verdade"
+  },
+  "nota_min": {
+    "valor": 0.45,
+    "fonte": "escolha: nota de 0 a cerca de 1,2 pela forma, borda e sombra. Abaixo disto a mancha não é proposta"
+  },
+  "nota_defesa": {
+    "valor": 0.3,
+    "fonte": "escolha, só do revisor: telhado fraco assim já basta para não estranhar uma edificação que está no banco"
+  },
+  "nota_acusa": {
+    "valor": 0.6,
+    "fonte": "escolha, só do revisor: nota a partir da qual um telhado sem edificação vai para a triagem"
+  },
+  "deslocada_m": {
+    "valor": 20,
+    "fonte": "escolha, só do revisor: até esta distância o telhado sem edificação é o lugar provável da feição sem telhado"
+  },
+  "contorno_igual": {
+    "valor": 0.55,
+    "fonte": "escolha, só do revisor: parte em comum entre o contorno do banco e o telhado da imagem abaixo da qual se estranha"
+  },
+  "mesmo_predio_m": {
+    "valor": 1.5,
+    "fonte": "escolha: duas águas do mesmo telhado, a menos disto e que juntas formam um retângulo, são um prédio só"
+  },
+  "repetida_m": {
+    "valor": 4,
+    "fonte": "escolha: dois pontos a menos disto são a mesma edificação"
+  },
+  "lado_min_m": {
+    "valor": 3,
+    "fonte": "escolha: reentrância menor que isto não aparece na carta e é tirada do contorno"
+  },
+  "angulo_tolerancia_graus": {
+    "valor": 0.1,
+    "fonte": "DSGTools, modelo Angulos_de_construcao_incorretos: 90 graus com tolerância de 0,1, medidos no sistema da camada"
+  },
+  "fonte_perto_m": {
+    "valor": 60,
+    "fonte": "escolha: distância em que uma edificação já extraída responde por um ponto de fonte externa"
+  },
+  "dentro_da_area_edificada": {
+    "valor": "identificadas",
+    "fonte": "ET-ADGV 3.0, Figura 1 (Area_Construida) e 1.4.5; ET-RDG 2025, 2.2.18: dentro da área densamente edificada só entra a edificação identificada (escola, saúde, igreja, órgão público...); a genérica já é representada pela mancha. Use 'todas' para também aceitar genérica dentro"
+  },
+  "linhas": {
+    "R": ["infra_via_deslocamento_l"],
+    "F": ["infra_ferrovia_l"],
+    "H": ["elemnat_trecho_drenagem_l"],
+    "fonte": "fluxo de produção da DSG: ferrovia, via de deslocamento e hidrografia vêm antes da área edificada, e a área edificada, antes da edificação"
+  },
+  "area_edificada": ["cobter_area_edificada_a"],
+  "agua": ["cobter_massa_dagua_a"],
+  "area_construida": {
+    "_fonte": "ET-ADGV 3.0, Figura 1 e Tabela 1; quem extrai cada classe, pelo fluxo de produção da DSG",
+    "Edificacao": "esta subfase",
+    "Deposito_Geral": "esta subfase (o fluxo não diz; escolha nossa)",
+    "Via_Deslocamento": "subfase via de deslocamento",
+    "Obra_De_Arte_Viaria": "subfases ferrovia, via de deslocamento e interseção hidro x transporte",
+    "Area_Densamente_Edificada": "subfase área edificada",
+    "Barragem": "subfase hidrografia",
+    "Barragem_Calcadao": "subfase hidrografia",
+    "Dique": "subfase planimetria (elemento fisiográfico) ou hidrografia",
+    "Quebramar_Molhe": "subfase planimetria (elemento de infraestrutura) ou hidrografia",
+    "Campo_Quadra": "subfase planimetria",
+    "Pista_Competicao": "subfase planimetria",
+    "Arquibancada": "subfase planimetria",
+    "Ruina": "subfase planimetria",
+    "Patio": "subfase planimetria",
+    "Pista_Ponto_Pouso": "subfase planimetria",
+    "Grupo_Transformadores": "subfase planimetria (elemento de infraestrutura)",
+    "Est_Gerad_Energia_Eletrica": "subfase planimetria (elemento de infraestrutura)",
+    "Equip_Agropec": "subfase planimetria",
+    "Canteiro_Central": "subfase via de deslocamento",
+    "Acesso": "subfase planimetria",
+    "Piscina": "só de 1:1.000 a 1:10.000: não entra em 1:25.000",
+    "Passeio": "só de 1:1.000 a 1:10.000: não entra em 1:25.000",
+    "Espelho_Dagua": "só de 1:1.000 a 1:5.000: não entra em 1:25.000"
+  },
+  "osm": [
+    ["amenity", "kindergarten", "E", 516], ["amenity", "school", "E", 518], ["amenity", "college", "E", 523], ["amenity", "university", "E", 521],
+    ["amenity", "language_school", "E", 525], ["amenity", "music_school", "E", 814], ["amenity", "hospital", "E", 2025], ["amenity", "clinic", "E", 2028],
+    ["amenity", "doctors", "E", 2030], ["amenity", "veterinary", "E", 2031], ["healthcare", "hospital", "E", 2025], ["healthcare", "clinic", "E", 2028],
+    ["healthcare", "centre", "E", 2028], ["healthcare", "laboratory", "E", 2029], ["amenity", "place_of_worship", "E", 602], ["amenity", "monastery", "E", 604],
+    ["amenity", "police", "E", 3098], ["amenity", "fire_station", "E", 3007], ["amenity", "prison", "E", 3006], ["amenity", "townhall", "E", 1322],
+    ["amenity", "courthouse", "E", 1313], ["office", "government", "E", 1304], ["amenity", "social_facility", "E", 2102], ["amenity", "community_centre", "E", 807],
+    ["amenity", "library", "E", 810], ["amenity", "theatre", "E", 804], ["amenity", "cinema", "E", 806], ["amenity", "arts_centre", "E", 807],
+    ["amenity", "events_venue", "E", 818], ["amenity", "conference_centre", "E", 905], ["amenity", "exhibition_centre", "E", 909], ["amenity", "marketplace", "E", 910],
+    ["amenity", "bank", "E", 908], ["amenity", "fuel", "E", 2601], ["amenity", "bus_station", "E", 2214], ["amenity", "embassy", "E", 2902], ["office", "diplomatic", "E", 2901],
+    ["tourism", "museum", "E", 803], ["tourism", "hotel", "E", 907], ["tourism", "motel", "E", 907], ["tourism", "guest_house", "E", 907], ["tourism", "gallery", "E", 819],
+    ["tourism", "viewpoint", "E", 711], ["historic", "monument", "E", 712], ["historic", "wayside_cross", "E", 709], ["historic", "wayside_shrine", "E", 698],
+    ["leisure", "stadium", "E", 801], ["leisure", "sports_hall", "E", 802], ["leisure", "sports_centre", "E", 802], ["leisure", "fitness_centre", "E", 998],
+    ["shop", "mall", "E", 903], ["shop", "supermarket", "E", 904], ["shop", "wholesale", "E", 904], ["railway", "station", "E", 2316], ["public_transport", "station", "E", 2209],
+    ["aeroway", "terminal", "E", 2426], ["aeroway", "hangar", "E", 2429], ["military", "barracks", "E", 1712], ["military", "base", "E", 1712], ["landuse", "military", "E", 1712],
+    ["barrier", "toll_booth", "E", 2213], ["man_made", "works", "E", 1098], ["landuse", "industrial", "E", 1098], ["building", "industrial", "E", 1098], ["man_made", "wastewater_plant", "E", 405],
+    ["man_made", "water_works", "E", 302], ["man_made", "pumping_station", "E", 303], ["man_made", "monitoring_station", "E", 1501], ["building", "church", "E", 601],
+    ["building", "chapel", "E", 601], ["building", "school", "E", 518], ["building", "hospital", "E", 2025], ["building", "train_station", "E", 2316],
+    ["man_made", "silo", "D", 109], ["man_made", "storage_tank", "D", 113], ["man_made", "water_tower", "D", 202], ["man_made", "reservoir_covered", "D", 204],
+    ["building", "warehouse", "D", 132], ["building", "farm_auxiliary", "E", 1298], ["building", "greenhouse", "E", 1215]
+  ],
+  "cnefe": {
+    "_fonte": "IBGE, CNEFE 2022, campo COD_ESPECIE. Domicílio e 'outras finalidades' não dizem o tipo e não entram",
+    "3": 1212,
+    "4": 518,
+    "5": 2028,
+    "8": 602
+  }
+}

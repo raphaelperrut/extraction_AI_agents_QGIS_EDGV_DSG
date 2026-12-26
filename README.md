@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada e de vegetação estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação e de edificação estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -15,6 +15,7 @@ Cada agente cuida de uma subfase da extração.
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.1.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
+| Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -209,10 +210,41 @@ O agente separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo d
 
 ![Tabela com as 78 flags das duas áreas de Palmas](docs/figuras/vegetacao_revisor_tabela_flags_palmas.png)
 
+### Edificação
+
+Teste no oeste de Campo Grande/MS, 4,16 km², com as vias, a ferrovia, a hidrografia e a área edificada extraídas pelos agentes deste repositório.
+
+#### Executor
+
+O agente consulta a área edificada do banco. Fora dela, extrai todas as edificações. Dentro dela, só as identificadas, como escolas, unidades de saúde e indústrias, e os depósitos. A partir de 625 m² a feição é polígono, com cantos de 90 graus; menor que isso, é ponto.
+
+São 69 edificações e 18 depósitos. O programa propõe telhados pela cor, forma e sombra, e a IA olha a imagem, aceita, descarta e desenha o que faltou: neste teste, cerca de metade.
+
+![Imagem e edificações extraídas no oeste de Campo Grande](docs/figuras/edificacao_executor_antes_depois.jpg)
+
+![Detalhe com a indústria e os tanques de tratamento em polígono e as edificações menores em ponto](docs/figuras/edificacao_executor_detalhe.jpg)
+
+O tipo, o nome e o endereço das edificações vieram do OpenStreetMap. O tipo da maior indústria foi interpretado também pela imagem e precisa de confirmação em campo.
+
+![Tabela com os atributos das 87 feições](docs/figuras/edificacao_executor_atributos.png)
+
+#### Revisor
+
+O revisor achou os 38 erros inseridos de propósito numa cópia do banco: 21 que as regras alcançam e 17 que só a imagem ou a fonte mostram. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+
+![Flags do revisor de edificação, numeradas](docs/figuras/edificacao_revisor_flags.jpg)
+
+![Tabela com as 40 flags, com a mesma numeração](docs/figuras/edificacao_revisor_tabela_flags.png)
+
+Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com os vetores.
+
+![Painel de recortes que a IA usa para conferir as suspeitas](docs/figuras/edificacao_revisor_triagem.jpg)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
 - Vias e ferrovias: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+- Tipos, nomes e endereços das edificações: contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 
@@ -222,7 +254,7 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 
 ## Do que você vai precisar
 
-- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
+- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude; os de edificação, no 4.4.1. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem de fundo com licença para esse uso: arquivo local ou serviço, como WMS.
