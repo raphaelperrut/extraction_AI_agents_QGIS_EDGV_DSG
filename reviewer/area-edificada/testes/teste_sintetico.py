@@ -1,0 +1,67 @@
+# -*- coding: utf-8 -*-
+"""Teste sem internet: usa a pasta criada pelo teste do executor, confere que o banco bom não tem erro e que os erros plantados aparecem.
+
+    python extractor/area-edificada/testes/teste_sintetico.py <pasta>
+    python reviewer/area-edificada/testes/teste_sintetico.py <pasta>
+"""
+import json
+import os
+import shutil
+import sys
+
+A = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [os.path.join(A, ".."), A]
+from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsVectorLayer
+app = QgsApplication([], False)
+app.initQgis()
+from edif_rev import Revisor  # noqa: E402
+from erros_de_teste import TIPOS, conferir, plantar  # noqa: E402
+if len(sys.argv) < 2 or not os.path.exists(os.path.join(sys.argv[1], "banco.gpkg")):
+    sys.exit("Rode antes o teste do executor com uma pasta e passe a mesma pasta aqui.")
+D, P = sys.argv[1], QgsProject.instance()
+with open(os.path.join(D, "area.json")) as f:
+    area = json.load(f)
+P.addMapLayer(QgsRasterLayer(os.path.join(D, "imagem.tif"), "imagem"))
+for n in ("infra_via_deslocamento_l", "infra_ferrovia_l", "elemnat_trecho_drenagem_l"):
+    P.addMapLayer(QgsVectorLayer(os.path.join(D, n + ".gpkg"), n, "ogr"))
+
+
+def revisa(banco, pasta, imagem=True):
+    shutil.rmtree(pasta, ignore_errors=True)
+    c = QgsVectorLayer(f"{banco}|layername=delimitador_area_edificada_l", "delimitador_area_edificada_l", "ogr")
+    P.addMapLayer(c)
+    r = Revisor(pasta)
+    s = r.definir(c.id(), imagem="imagem", area=area)
+    assert "erro" not in s, s
+    v = r.verificar()
+    if imagem:
+        r.medir()
+    return r, v
+
+
+r, v = revisa(os.path.join(D, "banco.gpkg"), os.path.join(D, "revisao_bom"))
+print("banco bom:", v["erros"], "erros;", v["poligono"])
+assert v["erros"] == 0 and v["poligono"].startswith("igual"), v
+assert "erro" in r.gravar_flags(), "tinha de recusar com triagem e janelas pendentes"
+ruim, gab, perdidos, n = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0
+for cod, t in TIPOS.items():                            # um tipo por vez: a área é pequena para todos juntos
+    if t[1] or cod == "E18":                            # só pela imagem, ou precisa de lagoa
+        continue
+    if os.path.exists(ruim):
+        os.remove(ruim)
+    if not plantar(os.path.join(D, "banco.gpkg"), ruim, gab, area, semente=3, so=[cod])["erros"]:
+        print("  não coube:", cod, t[0])
+        continue
+    r, v = revisa(ruim, os.path.join(D, "revisao_ruim"), False)
+    g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
+    assert g["area_edificada_intacta"], g
+    c = conferir(gab, ruim)
+    n += c["erros"]
+    perdidos += c["perdidos"]
+print("erros de regra plantados:", n, "| achados:", n - len(perdidos))
+for x in perdidos:
+    print("  perdido:", x["cod"], x["erro"])
+assert n > 12 and not perdidos
+print("Teste concluído sem erro.")
+sys.stdout.flush()
+os._exit(0)

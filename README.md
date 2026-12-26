@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia e de hidrografia estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia e de área edificada estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -13,6 +13,7 @@ Cada agente cuida de uma subfase da extração.
 | Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
+| Área edificada | [0.1.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.1.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -143,6 +144,28 @@ Os erros foram inseridos de propósito. As flags estão em laranja.
 ![Flags do revisor de hidrografia em Lajeado](docs/figuras/hidrografia_revisor_flags_lajeado.jpg)
 
 ![Tabela com as 46 flags de Lajeado](docs/figuras/hidrografia_revisor_tabela_flags_lajeado.png)
+
+### Área edificada
+
+Teste em 4,16 km² no oeste de Campo Grande/MS.
+
+#### Executor
+
+O agente fecha os polígonos com as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam (em rosa) e põe um centroide em cada polígono edificado. Os terrenos vazios maiores que o mínimo da norma ficam abertos, com hachura.
+
+![Imagem e resultado da extração de área edificada em Campo Grande](docs/figuras/area-edificada_executor_mapa.jpg)
+
+![Detalhes: terreno vazio cercado por delimitadores e limite entre casas, indústria, ferrovia e córrego](docs/figuras/area-edificada_executor_detalhes.jpg)
+
+![Tabela de atributos dos 12 primeiros dos 147 centroides](docs/figuras/area-edificada_executor_tabela.png)
+
+#### Revisor
+
+O revisor achou 31 dos 33 erros inseridos de propósito. À esquerda, os erros e as flags, em círculos; à direita, o resultado depois que o executor corrigiu as flags.
+
+![Flags do revisor de área edificada e resultado depois da correção](docs/figuras/area-edificada_revisor_flags_e_correcao.jpg)
+
+![Tabela com as 40 flags do revisor de área edificada](docs/figuras/area-edificada_revisor_tabela_flags.png)
 
 ### Créditos das figuras
 
