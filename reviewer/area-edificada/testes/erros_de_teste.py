@@ -42,13 +42,14 @@ TIPOS = {
     "E12": ("Delimitador ao lado de uma via que já fecha o polígono", False, {"D04", "D03", "D05"}, 1),
     "E13": ("Vértice duplicado no delimitador", False, {"G02"}, 1),
     "E14": ("Quadra do meio da mancha sem centroide (furo)", False, {"C01", "C07"}, 4),
-    "E15": ("Quadra da beira da mancha sem centroide", True, {"I01", "I03", "V01"}, 2),
+    "E15": ("Quadra da beira da mancha sem centroide", True, {"I01", "I03", "C07", "V01"}, 2),
     "E16": ("Dois centroides na mesma quadra", False, {"C02"}, 3),
     "E17": ("Centroide em cima da linha", False, {"C03"}, 1),
     "E18": ("Centroide dentro de massa d'água", False, {"C04"}, 1),
     "E19": ("Mancha isolada menor que o mínimo", False, {"M01"}, 1),
     "E20": ("Centroide em campo ou mata", True, {"I02", "V01"}, 1),
     "E21": ("Vazio grande do bairro marcado como edificado", True, {"I02", "I04", "V01"}, 1),
+    "E22": ("Passagem fina, sem construção, ligando duas áreas edificadas", True, {"C08", "I02", "I04", "V01"}, 1),
     "A01": ("assentamento_precario a preencher (9999)", False, {"A01"}, 1),
     "A02": ("assentamento_precario vazio", False, {"A01"}, 2),
     "A03": ("assentamento_precario fora do domínio", False, {"A01"}, 1),
@@ -154,6 +155,25 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             if i is not None and fs[i]["e"]:
                 return dentro(fs[i]["g"])
 
+    def passagem():
+        """Pista ou canteiro de fora que, marcado como edificado, liga duas áreas por um trecho fino: [(faces, trecho)]."""
+        largura, out = r.minimo("passagem_mm"), []
+        antes = G.passagens(mancha, largura, r._borda_g)
+        fora = [x for x in fs if not x["e"] and not x["agua"] and x["g"].area() < 2 * m0]
+        for x in fora:
+            grupo = [x]
+            for _ in range(5):
+                novas = [h for h in G.passagens(G.une_faces([mancha] + [y["g"] for y in grupo]), largura, r._borda_g) if all(h.distance(a) > 5 for a in antes)
+                         and any(y["g"].intersection(h).area() > .5 * h.area() for y in grupo)]
+                if novas:
+                    out.append((grupo, novas[0]))
+                    break
+                viz = [y for y in fora if y not in grupo and any(contorno(y["g"]).intersection(contorno(z["g"])).length() > 5 for z in grupo)]
+                if not viz:
+                    break
+                grupo = grupo + [R.choice(viz)]
+        return out
+
     def um_unida(cod):
         """Os erros que mudam de forma quando há um centroide por área. Devolve False se o erro é igual nos dois casos."""
         nonlocal repete
@@ -180,6 +200,13 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
                 x = R.choice(l)
                 val[num(x)] = "e"
                 nota(cod, [dentro(x["g"])], [], "fora da área edificada", "dentro do polígono")
+        elif cod == "E22":
+            l = passagem()
+            if l:
+                grupo, h = R.choice(l)
+                for x in grupo:
+                    val[num(x)] = "e"
+                nota(cod, [dentro(h)], [], "duas áreas separadas", "pista ou canteiro dentro do polígono, ligando as duas")
         elif cod in ("E16", "E17", "A01", "A02", "A03", "U02"):
             k = sorteia_area()
             if not k:
@@ -391,6 +418,11 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             if l:
                 q = dentro(R.choice(l)["g"])
                 nota(cod, [q], [novo(C, q)], "sem centroide", "com centroide")
+        elif cod == "E22":
+            l = passagem()
+            if l:
+                grupo, h = R.choice(l)
+                nota(cod, [dentro(h)], [novo(C, dentro(x["g"])) for x in grupo], "duas áreas separadas", "pista ou canteiro com centroide, ligando as duas")
         elif cod == "A05":
             a, b = sorteia_face(lambda x: True), sorteia_face(lambda x: True)
             if a and b:

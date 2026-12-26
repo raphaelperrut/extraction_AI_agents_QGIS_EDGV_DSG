@@ -9,6 +9,10 @@
     "valor": 25,
     "fonte": "escolha: vazio dentro da mancha só fica aberto se tiver o mesmo mínimo da classe e um motivo"
   },
+  "passagem_mm": {
+    "valor": 2,
+    "fonte": "escolha: trecho com menos de 50 m de largura ligando duas áreas edificadas é passagem fina; se não tem construção, fica fora e cada lado fecha o seu polígono"
+  },
   "raio_topologia_mm": {
     "valor": 0.04,
     "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"

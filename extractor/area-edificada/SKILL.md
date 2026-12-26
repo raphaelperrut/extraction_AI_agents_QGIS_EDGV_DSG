@@ -35,7 +35,8 @@ Imprima os retornos com `print`. As funções de ver devolvem o caminho de uma f
 |---|---|
 | quadra com casas próximas umas das outras | edificada |
 | escola, praça, campo de futebol ou lote vazio **cercado** de quadras edificadas | edificada: vazio menor que 25 mm² (15.625 m²) não fica aberto |
-| canteiro, alça e pistas entre quadras edificadas | edificada, senão vira furo |
+| canteiro, alça e pistas com quadras edificadas coladas dos dois lados | edificada, senão vira furo |
+| avenida, alça ou canteiro sem construção que só liga duas áreas, ou passa entre dois vazios | **fica fora**: não force a ligação; feche o polígono de cada lado |
 | indústria ou conjunto de galpões juntos, encostado na mancha | edificada |
 | vazio de 15.625 m² ou mais dentro do bairro (parque, lagoa, campo) | separe com delimitador e aceite o furo com motivo |
 | mancha isolada menor que 15.625 m² | fica fora; vai como edificação, uma a uma |
@@ -67,6 +68,12 @@ As pontas prendem sozinhas na linha, na moldura ou no delimitador vizinho, a at�
 
 **6. Furos.** `e.furos()` lista os vazios dentro da mancha. `e.preencher_furos()` fecha os menores que o mínimo. Para os outros, olhe: ou são edificados, ou `e.aceitar_furo(centro, "parque municipal")`.
 
+**6b. Passagens finas.** `e.passagens()` lista os trechos com menos de 50 m de largura que ligam duas partes da área edificada. Olhe cada um:
+- sem construção (pista, canteiro, faixa de mato): tire. Siga a pista também onde ela alarga (`ligadas` ajuda), até a área de fora de um lado e as quadras coladas do outro. Se só parte da face sai, use `delimitar()` rente às casas antes. Depois `nao_edificada(faces, "passagem sem construção")`. Dois vazios que se ligam assim deixam de ser furos.
+- com construção (casas ao longo de uma rua): `e.justificar(centro, "casas dos dois lados da rua")`.
+
+Confira `faces` e `ligadas` uma a uma antes de tirar: pode haver quadra com casas no meio.
+
 **7. Limpar.** `e.limpar()` tira o delimitador, ou o pedaço dele, que tem a mesma decisão dos dois lados. O DSGTools acusa esses.
 
 **8. Conferir janela por janela.** `e.janelas()` e `e.ver(janela="B2")`. Procure casas fora da mancha, vazio dentro dela, linha que corta telhado. Depois `e.marcar_vista(["B2"])`, só para o que olhou.
@@ -93,4 +100,4 @@ e.definir(imagem=..., area=..., banco=...)
 e.carregar_do_destino()   # reconhece banco com áreas unidas ou com um centroide por quadra
 e.flags()        # aux_revisao_p, _l e _a ainda abertas
 ```
-Cada flag traz a posição, as faces e os delimitadores próximos. Veja o local, corrija, veja de novo e `e.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador. Ao mudar um delimitador, as faces ao lado podem voltar a ficar por decidir: decida-as antes de `limpar()`. No fim, passos 6 a 11. A validação também acha o que o revisor não viu.
+Cada flag traz a posição, as faces e os delimitadores próximos. Veja o local, corrija, veja de novo e `e.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador. Ao mudar um delimitador, as faces ao lado podem voltar a ficar por decidir: decida-as antes de `limpar()`. Se só parte da face é edificada, falta um delimitador: desenhe-o, não marque a face inteira. Antes de gravar, compare o contorno com o que havia no banco: o que mudou fora das flags precisa de motivo. No fim, passos 6 a 11. A validação também acha o que o revisor não viu.
