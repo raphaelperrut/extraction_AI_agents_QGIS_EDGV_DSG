@@ -11,7 +11,7 @@ import sys
 
 A = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(A, ".."), A]
-from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsApplication, QgsFeature, QgsProject, QgsRasterLayer, QgsVectorLayer
 app = QgsApplication([], False)
 app.initQgis()
 from edif_rev import Revisor  # noqa: E402
@@ -42,6 +42,15 @@ def revisa(banco, pasta, imagem=True):
 r, v = revisa(os.path.join(D, "banco.gpkg"), os.path.join(D, "revisao_bom"))
 print("banco bom:", v["erros"], "erros;", v["poligono"])
 assert v["erros"] == 0 and v["poligono"].startswith("igual"), v
+dup = os.path.join(D, "poligono_repetido.gpkg")         # o mesmo polígono gravado duas vezes
+shutil.copy(os.path.join(D, "banco.gpkg"), dup)
+a = QgsVectorLayer(f"{dup}|layername=cobter_area_edificada_a", "a", "ogr")
+q = QgsFeature(a.fields())
+q.setGeometry(next(a.getFeatures()).geometry())
+assert a.dataProvider().addFeatures([q])[0]
+_, v = revisa(dup, os.path.join(D, "revisao_dup"), False)
+print("polígono repetido:", v["por_codigo"], v["poligono"])
+assert v["erros"] == 1 and "P01" in str(v["por_codigo"]), v
 assert "erro" in r.gravar_flags(), "tinha de recusar com triagem e janelas pendentes"
 ruim, gab, perdidos, n = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0
 for cod, t in TIPOS.items():                            # um tipo por vez: a área é pequena para todos juntos

@@ -70,6 +70,7 @@ Vão no campo `observacao`, com a feição.
 | C01 | furo menor que o mínimo: polígono sem centroide dentro da mancha |
 | C02, C03, C04 | dois centroides no mesmo polígono; centroide em cima da linha; em água ou área sem dados |
 | C06, C07 | vazio grande a conferir; pedaço pequeno sem centroide na beira de um vazio grande, a conferir |
+| P01 | polígonos de `cobter_area_edificada_a` um sobre o outro |
 | M01 | mancha isolada menor que 15.625 m² |
 | A01, A02, A03 | vazio, 9999 ou fora do domínio; contra a regra oficial; precário Sim isolado, a conferir |
 | I01, I02 | construções em polígono sem centroide; centroide em polígono sem construção |

@@ -125,6 +125,33 @@ c = Edificada(os.path.join(D, "corretor"))
 c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
 s = c.carregar_do_destino()
 assert s["edificadas"] == 17 and s["delimitadores"] == 1 and s["por_decidir"] == 0, s
+
+
+def conta():
+    return {n: P.mapLayersByName(n)[0].featureCount() for n in ("delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a")}
+
+
+# regravar no modo corretor troca as feições, não duplica, com id vazio inclusive; o que é de fora da área fica
+cc = P.mapLayersByName("centroide_area_edificada_p")[0]
+f = next(cc.getFeatures())
+longe = QgsFeature(cc.fields())
+longe.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(area[2] + .05, area[3] + .05)))
+longe["assentamento_precario"] = 2
+assert cc.startEditing() and cc.changeAttributeValue(f.id(), cc.fields().indexOf("id"), None) and cc.addFeature(longe) and cc.commitChanges()
+c = Edificada(os.path.join(D, "corretor2"))
+c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
+c.carregar_do_destino()
+antes = conta()
+for vez, pol in ((1, None), (2, True), (3, False), (4, None)):
+    if vez == 4:                                        # outra tarefa sobre o mesmo banco
+        c = Edificada(os.path.join(D, "corretor3"))
+        c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
+        c.carregar_do_destino()
+    r = c.gravar(mesmo_com_pendencias=True, salvar=True, poligonos=pol)
+    assert "erro" not in r and conta() == antes, (vez, antes, conta(), r)
+    assert r["conferencia"]["ok"] and r["conferencia"]["poligonos"]["sobrepostos_m2"] == 0, (vez, r)
+print("regravar 4 vezes no modo corretor:", conta())
+assert cc.startEditing() and cc.deleteFeatures([q.id() for q in cc.getFeatures() if q.geometry().asPoint().x() > area[2]]) and cc.commitChanges()
 print("Teste concluído sem erro. Arquivos em", D)
 sys.stdout.flush()
 os._exit(0)

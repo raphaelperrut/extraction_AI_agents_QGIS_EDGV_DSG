@@ -359,6 +359,25 @@ class Checagens:
         return self._vaz
 
     # ======================================================== polígono
+    def _ch_poligonos(self):
+        """cobter_area_edificada_a, se houver: dois polígonos um sobre o outro."""
+        i = self.est["camadas"].get("cobter_area_edificada_a")
+        if not i:
+            return
+        c, gs = self._camada(i), []
+        t = self._tr(c.crs(), self.est["crs"])
+        for f in c.getFeatures():
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            gs.append((f.id(), g))
+        for n, (a, g) in enumerate(gs):
+            for b, h in gs[n + 1:]:
+                if not g.boundingBox().intersects(h.boundingBox()):
+                    continue
+                x = g.intersection(h).intersection(self._area())
+                if x.area() > 10:
+                    self._ap("P01", "erro", self._anel(x), [], f"Polígonos de área edificada sobrepostos em {dec(x.area() / 1e4, 2)} ha (cobter_area_edificada_a {a} e {b}): deixe um só", tipo="a")
+
     def _poligono_do_banco(self):
         """Compara cobter_area_edificada_a, se houver, com o que as linhas e centroides formam hoje. É aviso: quem refaz esse polígono é o DSGTools."""
         i = self.est["camadas"].get("cobter_area_edificada_a")
@@ -373,6 +392,8 @@ class Checagens:
         if not gs:
             return "camada vazia"
         u = G.une(gs).intersection(self._area())
+        if sum(g.intersection(self._area()).area() for g in gs) - u.area() > 10:
+            return "polígonos sobrepostos: veja as flags P01"
         d = u.symDifference(self._mancha()).area()
         return f"difere em {dec(d / 1e4, 2)} ha do que as linhas e os centroides formam: refaça-o no DSGTools depois da correção" if d > 10 else "igual ao que as linhas e os centroides formam"
 

@@ -80,7 +80,7 @@ As pontas prendem sozinhas na linha, na moldura ou no delimitador vizinho, a at�
 print(e.gravar())
 print(e.conferir(dsgtools=True))
 ```
-`gravar()` recusa se houver pendência. Ela põe na via, ferrovia ou rio o vértice em que o delimitador encosta, sem mudar a forma; o DSGTools precisa dele. `vertices=False` não põe. `poligonos=True` grava também `cobter_area_edificada_a`; no fluxo da DSG quem a gera é o DSGTools. `conferir(dsgtools=True)` roda os algoritmos oficiais de montar polígonos e achar buracos, se o complemento estiver instalado: tudo tem de voltar zero, fora os furos aceitos.
+`gravar()` recusa se houver pendência. Ela põe na via, ferrovia ou rio o vértice em que o delimitador encosta, sem mudar a forma; o DSGTools precisa dele. `vertices=False` não põe. `poligonos=True` grava também `cobter_area_edificada_a`; no fluxo da DSG quem a gera é o DSGTools. Se o banco já tiver esses polígonos na área, eles são refeitos no lugar dos antigos; `poligonos=False` não toca neles. Polígono que passa da moldura fica como está e volta em `aviso`. `conferir(dsgtools=True)` roda os algoritmos oficiais de montar polígonos e achar buracos, se o complemento estiver instalado: tudo tem de voltar zero, fora os furos aceitos. `poligonos` compara os do banco com as linhas e centroides; `sobrepostos_m2` também tem de ser zero.
 
 **12. Relatar.** `e.relatorio()`. Diga a área em km², as faces, os centroides, os delimitadores, os furos aceitos, `e.tabela_atributos()`, o que ficou fora e por quê, e as dúvidas.
 

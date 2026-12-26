@@ -1,6 +1,6 @@
 # Agente executor de Área Edificada
 
-Versão 0.1.0, 25/12/2026. Em teste.
+Versão 0.1.1, 25/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos e põe um centroide em cada polígono. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
@@ -73,6 +73,12 @@ Oeste de Campo Grande/MS, 4,16 km², QGIS 4.2.3 em Linux, imagem Google Satellit
 O algoritmo oficial do DSGTools, rodado sobre o resultado, montou a mesma área, sem delimitador sobrando, polígono inválido, centroide em conflito, ponta solta ou buraco menor que o mínimo.
 
 **Tempo.** 25 s de máquina para os 4,16 km², com a imagem já baixada, dos quais 17 s são a leitura da imagem. O tempo da IA olhando e corrigindo não foi medido.
+
+## Novidades da 0.1.1
+
+- Correção: no modo corretor, gravar com `poligonos=True` deixava os polígonos antigos de `cobter_area_edificada_a` debaixo dos novos. Agora eles são substituídos. Quem usou a 0.1.0 assim deve conferir essa camada. Delimitadores e centroides não eram duplicados.
+- Correção: no modo corretor, feição com o campo `id` vazio ou repetido podia levar junto outra de mesmo `id`, até fora da área. Agora a troca é pelo identificador interno da feição.
+- `conferir()` também compara os polígonos do banco e acusa sobreposição.
 
 ## Limites
 

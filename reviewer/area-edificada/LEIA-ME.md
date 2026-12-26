@@ -1,6 +1,6 @@
 # Agente revisor de Área Edificada
 
-Versão 0.1.0, 25/12/2026. Em teste.
+Versão 0.1.1, 25/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -66,6 +66,10 @@ Banco de Campo Grande/MS (4,16 km², 147 centroides, 11 delimitadores), extraíd
 - O executor, no modo corretor, tratou e fechou as 40 flags, e a validação dele apontou as duas omissões.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu a área; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
+
+## Novidades da 0.1.1
+
+- Regra nova, P01: polígonos de `cobter_area_edificada_a` sobrepostos. A 0.1.0 comparava só o contorno e dizia "igual" mesmo com o polígono repetido.
 
 ## Limites
 

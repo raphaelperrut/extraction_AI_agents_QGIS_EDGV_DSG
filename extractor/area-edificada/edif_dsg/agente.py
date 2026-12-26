@@ -900,11 +900,12 @@ class Edificada(Comum):
                 out.append(("centroide_area_edificada_p", ponto(dentro(x["g"])), dict(nome=x.get("nome"), assentamento_precario=x.get("precario")), f"c{k}"))
         return out
 
-    def gravar(self, mesmo_com_pendencias=False, salvar=False, vertices=True, poligonos=False):
+    def gravar(self, mesmo_com_pendencias=False, salvar=False, vertices=True, poligonos=None):
         """Põe delimitadores e centroides no banco. Por padrão deixa em edição, para o operador conferir e salvar. Regravar troca só o que o agente gravou.
 
         vertices: põe na via, ferrovia ou rio o vértice em que o delimitador encosta (a forma não muda).
-        poligonos: grava também cobter_area_edificada_a, com as faces unidas; no fluxo da DSG quem monta esse polígono é o DSGTools.
+        poligonos: True grava também cobter_area_edificada_a, com as faces unidas; None refaz os polígonos só se o banco já os tiver na área; False não toca neles.
+        No fluxo da DSG quem monta esse polígono é o DSGTools.
         """
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
@@ -915,7 +916,17 @@ class Edificada(Comum):
         por, cont, novos = collections.defaultdict(list), {}, {}
         for x in self._saidas():
             por[x[0]].append(x)
-        if poligonos and "cobter_area_edificada_a" in self.est["destino"]:
+        pol, aviso = "cobter_area_edificada_a", None
+        if pol in self.est["destino"] and poligonos is not False:
+            meus = set(self.est["gravadas"].get(pol, []))
+            dentro_, fora_ = self._poligonos_do_banco()
+            # os que já estavam na área são refeitos junto; os que passam da moldura são do vizinho e ficam
+            self.est["exclui_ids"][pol] = [[f, i] for f, i in dentro_ if i not in meus]
+            if fora_:
+                aviso = f"{len(fora_)} polígono(s) de {pol} passam da moldura e não foram tocados (fid {', '.join(map(str, fora_))}): confira a sobreposição ou refaça no DSGTools."
+            if poligonos is None:
+                poligonos = bool(dentro_)
+        if poligonos and pol in self.est["destino"]:
             for pre in (SIM, NAO):
                 u = G.une_faces([x["g"] for x in self._faces().values() if x["v"] is True and x.get("precario") == pre])
                 for i, p in enumerate(partes_area(u)):
@@ -924,6 +935,9 @@ class Edificada(Comum):
         for n in set(por) | set(self.est["gravadas"]) | set(self.est["exclui_ids"]):
             if n not in self.est["destino"]:
                 continue
+            if n == pol and poligonos is False:
+                novos[n] = self.est["gravadas"].get(n, [])
+                continue
             c = self._camada(self.est["destino"][n])
             exato = {}
             if n.startswith("delimitador"):
@@ -931,9 +945,12 @@ class Edificada(Comum):
             if not c.isEditable() and not c.startEditing():
                 return dict(erro=f"A camada {n} não aceita edição.")
             c.beginEditCommand("Agente de área edificada")
-            velhos = set(self.est["gravadas"].get(n, [])) | set(self.est["exclui_ids"].get(n, []))
-            if velhos:
-                c.deleteFeatures([q.id() for q in c.getFeatures(QgsFeatureRequest().setFlags(QgsFeatureRequest.Flag.NoGeometry)) if str(q["id"]) in velhos])
+            # as do banco saem pelo fid, porque o campo id pode estar vazio ou repetido; o fid negativo, de feição não salva, muda ao salvar
+            sai = self.est["exclui_ids"].get(n, [])
+            ids = set(self.est["gravadas"].get(n, [])) | {i for f, i in sai if f < 0 and i not in ("", "NULL", "None")}
+            fids = {f for f, _ in sai}
+            if ids or fids:
+                c.deleteFeatures([q.id() for q in c.getFeatures(QgsFeatureRequest().setFlags(QgsFeatureRequest.Flag.NoGeometry)) if q.id() in fids or str(q["id"]) in ids])
             t, nomes, fs = self._tr(self.est["crs"], c.crs()), c.fields().names(), []
             for _, g, at, k in por.get(n, []):
                 if n.startswith("delimitador"):
@@ -966,7 +983,22 @@ class Edificada(Comum):
         self._lim = None  # as vias podem ter ganhado vértices
         self._guardar("gravar", feicoes=cont, salvo=salvar, pendencias=pend)
         conf = self.conferir()
-        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, conferencia=conf, relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+
+    def _poligonos_do_banco(self):
+        """cobter_area_edificada_a no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
+        c, area, a, b = self._camada(self.est["destino"]["cobter_area_edificada_a"]), self._area(), [], []
+        t = self._tr(c.crs(), self.est["crs"])
+        for f in c.getFeatures():
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if g.isEmpty() or g.intersection(area).area() < 1:
+                continue
+            if g.difference(area).area() > max(5, 1e-6 * area.area()):
+                b.append(f.id())
+            else:
+                a.append((f.id(), str(f["id"])))
+        return a, b
 
     def conferir(self, dsgtools=False):
         """Remonta os polígonos do que está no banco, sem tolerância nenhuma, como faz o DSGTools: linhas no sistema da camada, faces, centroides.
@@ -1011,6 +1043,19 @@ class Edificada(Comum):
         r = dict(faces=len(fs), com_centroide=len(n), centroides_repetidos=sum(v - 1 for v in n.values() if v > 1), centroides_sem_face=fora, area_ha=round(m.area() / 1e4, 1) if not m.isEmpty() else 0,
                  diferenca_m2=round(dif), furos_m2=fur)
         r["ok"] = not (r["centroides_repetidos"] or fora or dif > max(5, 1e-6 * area.area()))
+        if "cobter_area_edificada_a" in self.est["destino"]:
+            c, gs = self._camada(self.est["destino"]["cobter_area_edificada_a"]), []
+            t = self._tr(c.crs(), self.est["crs"])
+            for f in c.getFeatures():
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                g = g.intersection(area)
+                if g.area() > 1:
+                    gs.append(g)
+            if gs:
+                tudo = G.une(gs)
+                r["poligonos"] = dict(feicoes=len(gs), sobrepostos_m2=round(sum(g.area() for g in gs) - tudo.area()), diferenca_m2=round(tudo.symDifference(nossa).area()))
+                r["ok"] = r["ok"] and max(r["poligonos"]["sobrepostos_m2"], r["poligonos"]["diferenca_m2"]) <= max(5, 1e-6 * area.area())
         if dsgtools:
             try:
                 r["dsgtools"] = self._dsgtools(cd, cc)
@@ -1071,7 +1116,7 @@ class Edificada(Comum):
                 g.transform(t)
                 if g.isEmpty() or not g.intersects(perto):
                     continue
-                exc.setdefault(n, []).append(str(f["id"]))
+                exc.setdefault(n, []).append([f.id(), str(f["id"])])
                 if n.startswith("d"):
                     for p in partes_linha(g):
                         self.est["delim"][str(self.est["prox"])] = dict(pts=[list(q) for q in p], origem="banco", motivo="do banco", fid=f.id())

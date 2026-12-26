@@ -13,7 +13,7 @@ Cada agente cuida de uma subfase da extração.
 | Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
-| Área edificada | [0.1.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.1.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Área edificada | [0.1.1, em teste](extractor/area-edificada/LEIA-ME.md) | [0.1.1, em teste](reviewer/area-edificada/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
