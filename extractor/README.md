@@ -9,3 +9,4 @@ Agentes que extraem feições, uma pasta por subfase da EDGV 3.0 Topo. O mesmo a
 | [`hidrografia`](hidrografia/LEIA-ME.md) | Hidrografia e curvas de nível, 1:25.000 | 0.1.2, em teste |
 | [`area-edificada`](area-edificada/LEIA-ME.md) | Área edificada, 1:25.000 | 0.3.0, em teste |
 | [`vegetacao`](vegetacao/LEIA-ME.md) | Vegetação, 1:25.000 | 0.1.0, em teste |
+| [`edificacao`](edificacao/LEIA-ME.md) | Edificação, 1:25.000 | 0.1.0, em teste |
