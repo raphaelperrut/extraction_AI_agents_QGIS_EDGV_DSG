@@ -36,7 +36,7 @@ class Edificada(Comum):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_edificada.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, destino={}, modelo="2.0", vistas={}, registro=[], delim={}, prox=1, decisoes=[], faces={}, prox_face=1,
-                        excluidos=[], furos_aceitos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None)
+                        excluidos=[], furos_aceitos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None, por_quadra=False)
         if os.path.exists(self._arq("estado.json")):
             with open(self._arq("estado.json"), encoding="utf-8") as f:
                 self.est.update(json.load(f))
@@ -142,6 +142,11 @@ class Edificada(Comum):
         if banco:
             ref = self._camada(banco)
             dest = {n: next((c.id() for c in QgsProject.instance().mapLayersByName(n) if self._fonte(c) == self._fonte(ref)), None) for n in self.modelos["2.0"]["camadas"]}
+            for n in [n for n, i in dest.items() if not i and ref.providerType() == "ogr"]:  # as outras do mesmo arquivo entram sozinhas
+                c = QgsVectorLayer(f"{self._fonte(ref)}|layername={n}", n, "ogr")
+                if c.isValid():
+                    QgsProject.instance().addMapLayer(c)
+                    dest[n] = c.id()
             dest = {n: i for n, i in dest.items() if i}
             falta = {"delimitador_area_edificada_l", "centroide_area_edificada_p"} - set(dest)
             if falta:
@@ -523,14 +528,14 @@ class Edificada(Comum):
         def lado(p):
             q = ponto(p)
             x = next((l[i] for i in ind.intersects(q.boundingBox()) if l[i]["g"].contains(q)), None)
-            return None if x is None else (x["v"] is True, x.get("precario") if x["v"] is True else None)
+            return None if x is None else "por decidir" if x["v"] is None else (x["v"] is True, x.get("precario") if x["v"] is True else None)
         for k in self.est["delim"]:
             pts, trechos = self._nos_do_delim(k)
             ruim = []
             for a, b in trechos:
                 p, an = ponto_em(pts, (a + b) / 2)
                 d = [lado((p[0] + s * .4 * math.sin(an), p[1] - s * .4 * math.cos(an))) for s in (1, -1)]
-                if d[0] == d[1]:
+                if d[0] == d[1] and d[0] != "por decidir":  # sem decisão ainda não se sabe se separa
                     ruim.append((a, b) if medidas else recorta(pts, a, b))
             if ruim:
                 out.append((k, ruim))
@@ -892,29 +897,54 @@ class Edificada(Comum):
                 exato[q] = self._tr(v.crs(), c.crs()).transform(na) if v.crs() != c.crs() else na
         return exato, postos, sem
 
-    def _saidas(self):
-        """[(camada, geometria em metros, atributos, chave)]"""
-        out = [("delimitador_area_edificada_l", linha(x["pts"]), {}, f"L{k}") for k, x in self.est["delim"].items()]
+    def _unidas(self):
+        """Áreas edificadas prontas: faces vizinhas com os mesmos atributos numa só. [dict(g, at, faces, c)], c = lugar do centroide."""
+        out, por = [], collections.defaultdict(list)
         for k, x in self._faces().items():
             if x["v"] is True:
-                out.append(("centroide_area_edificada_p", ponto(dentro(x["g"])), dict(nome=x.get("nome"), assentamento_precario=x.get("precario")), f"c{k}"))
+                por[(x.get("nome"), x.get("precario"))].append(k)
+        for (nome, pre), ks in por.items():
+            f = {k: self._faces()[k]["g"] for k in ks}
+            for q in partes_area(G.une_faces(list(f.values()))):
+                g = poligono(q)
+                den = [k for k in ks if g.contains(f[k].pointOnSurface())]
+                # no meio da maior quadra, para não cair em cima de rua
+                out.append(dict(g=g, at=dict(nome=nome, assentamento_precario=pre), faces=den, c=dentro(max((f[k] for k in den), key=lambda x: x.area()))))
         return out
 
-    def gravar(self, mesmo_com_pendencias=False, salvar=False, vertices=True, poligonos=None):
-        """Põe delimitadores e centroides no banco. Por padrão deixa em edição, para o operador conferir e salvar. Regravar troca só o que o agente gravou.
+    def _saidas(self, por_quadra=False):
+        """[(camada, geometria em metros, atributos, chave)]"""
+        for x in self.est["delim"].values():  # vértice duplicado, do banco ou de um corte, sai aqui; as pontas ficam exatas
+            p = x["pts"]
+            q = [p[0]] + [b for a, b in zip(p, p[1:-1]) if math.dist(a, b) >= .02 and math.dist(b, p[-1]) >= .02] + [p[-1]]
+            x["pts"] = [list(z) for z in q]
+        out = [("delimitador_area_edificada_l", linha(x["pts"]), {}, f"L{k}") for k, x in self.est["delim"].items()]
+        if por_quadra:
+            return out + [("centroide_area_edificada_p", ponto(dentro(x["g"])), dict(nome=x.get("nome"), assentamento_precario=x.get("precario")), f"c{k}") for k, x in self._faces().items() if x["v"] is True]
+        return out + [("centroide_area_edificada_p", ponto(x["c"]), x["at"], f"c{i}") for i, x in enumerate(self._unidas())]
 
+    def gravar(self, mesmo_com_pendencias=False, salvar=False, vertices=True, por_quadra=False, poligonos=None):
+        """Põe delimitadores, centroides e polígonos no banco. Por padrão deixa em edição, para o operador conferir e salvar. Regravar troca só o que o agente gravou.
+
+        Quadras vizinhas com os mesmos atributos saem unidas num polígono só de cobter_area_edificada_a, com um centroide.
+        por_quadra: True grava um centroide em cada quadra, para montar os polígonos com o workflow do DSGTools, em que toda rua é limite.
         vertices: põe na via, ferrovia ou rio o vértice em que o delimitador encosta (a forma não muda).
-        poligonos: True grava também cobter_area_edificada_a, com as faces unidas; None refaz os polígonos só se o banco já os tiver na área; False não toca neles.
-        No fluxo da DSG quem monta esse polígono é o DSGTools.
+        poligonos: só com por_quadra=True. True grava também os polígonos; None refaz só se o banco já os tiver na área; False não toca neles.
         """
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
+        if not por_quadra:
+            if "cobter_area_edificada_a" not in self.est["destino"]:
+                return dict(erro="Sem cobter_area_edificada_a no banco não dá para unir: um centroide só não diz quais quadras fazem parte. Abra a camada ou use por_quadra=True.")
+            if poligonos is False:
+                return dict(erro="As áreas unidas precisam do polígono; poligonos=False só vale com por_quadra=True.")
+            poligonos = True
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"]).items() if x}
         if pend and not mesmo_com_pendencias:
             return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
         por, cont, novos = collections.defaultdict(list), {}, {}
-        for x in self._saidas():
+        for x in self._saidas(por_quadra):
             por[x[0]].append(x)
         pol, aviso = "cobter_area_edificada_a", None
         if pol in self.est["destino"] and poligonos is not False:
@@ -927,10 +957,7 @@ class Edificada(Comum):
             if poligonos is None:
                 poligonos = bool(dentro_)
         if poligonos and pol in self.est["destino"]:
-            for pre in (SIM, NAO):
-                u = G.une_faces([x["g"] for x in self._faces().values() if x["v"] is True and x.get("precario") == pre])
-                for i, p in enumerate(partes_area(u)):
-                    por["cobter_area_edificada_a"].append(("cobter_area_edificada_a", poligono(p), dict(assentamento_precario=pre), f"a{pre}.{i}"))
+            por[pol] = [(pol, x["g"], x["at"], f"a{i}") for i, x in enumerate(self._unidas())]
         postos, sem = collections.Counter(), []
         for n in set(por) | set(self.est["gravadas"]) | set(self.est["exclui_ids"]):
             if n not in self.est["destino"]:
@@ -979,7 +1006,7 @@ class Edificada(Comum):
                 c = self._camada(i)
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {c.name()}.", detalhe=c.commitErrors())
-        self.est.update(gravadas=novos, exclui_ids={})
+        self.est.update(gravadas=novos, exclui_ids={}, por_quadra=por_quadra)
         self._lim = None  # as vias podem ter ganhado vértices
         self._guardar("gravar", feicoes=cont, salvo=salvar, pendencias=pend)
         conf = self.conferir()
@@ -1023,6 +1050,8 @@ class Edificada(Comum):
             g.transform(volta)
             if area.contains(g.pointOnSurface()):
                 fs.append(g)
+        if not self.est["por_quadra"]:
+            return self._confere_unidas(fs, cd, cc, dsgtools)
         ind, n = G.indice(fs), collections.Counter()
         t = self._tr(cc.crs(), self.est["crs"])
         fora = 0
@@ -1057,13 +1086,84 @@ class Edificada(Comum):
                 r["poligonos"] = dict(feicoes=len(gs), sobrepostos_m2=round(sum(g.area() for g in gs) - tudo.area()), diferenca_m2=round(tudo.symDifference(nossa).area()))
                 r["ok"] = r["ok"] and max(r["poligonos"]["sobrepostos_m2"], r["poligonos"]["diferenca_m2"]) <= max(5, 1e-6 * area.area())
         if dsgtools:
-            try:
-                r["dsgtools"] = self._dsgtools(cd, cc)
-            except Exception as x:  # o algoritmo oficial para na primeira geometria inválida
-                r["dsgtools"] = f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300]}"
+            r["dsgtools"] = self._tenta_dsgtools(cd, cc)
         return r
 
-    def _dsgtools(self, cd, cc):
+    def _tenta_dsgtools(self, cd, cc, limites=None):
+        try:
+            return self._dsgtools(cd, cc, limites)
+        except Exception as x:  # o algoritmo oficial para na primeira geometria inválida
+            return f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300]}"
+
+    def _confere_unidas(self, fs, cd, cc, dsgtools):
+        """fs: faces que as linhas do banco formam. Cada polígono do banco tem de ser a soma exata de algumas delas, com um centroide."""
+        area, cp = self._area(), self._camada(self.est["destino"]["cobter_area_edificada_a"])
+        pol = [(g.intersection(area), at) for _, g, at in self._le_poligonos(cp) if g.intersection(area).area() > 1]
+        den = [[f for f in fs if g.contains(f.pointOnSurface())] for g, _ in pol]
+        fora_linha = sum(g.symDifference(G.une_faces(d)).area() if d else g.area() for (g, _), d in zip(pol, den))
+        t, n, fora, difere = self._tr(cc.crs(), self.est["crs"]), collections.Counter(), 0, 0
+        for f in cc.getFeatures():
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if not g.intersects(area):
+                continue
+            i = next((i for i, (p, _) in enumerate(pol) if p.contains(g)), None)
+            if i is None:
+                fora += 1
+            else:
+                n[i] += 1
+                difere += str(limpo(f["assentamento_precario"])) != str(pol[i][1].get("assentamento_precario"))
+        m, nossa = G.une([g for g, _ in pol]), self._mancha()
+        viz = sum(1 for i, (g, a) in enumerate(pol) for h, b in pol[i + 1:] if a == b and g.boundingBox().buffered(1).intersects(h.boundingBox()) and contorno(g).intersection(contorno(h)).length() > 1)
+        folga = max(5, 1e-6 * area.area())
+        r = dict(poligonos=len(pol), faces_unidas=sum(map(len, den)), centroides=sum(n.values()) + fora, sem_centroide=len(pol) - len(n), centroides_repetidos=sum(v - 1 for v in n.values()), centroides_fora=fora,
+                 atributos_diferentes=difere, vizinhos_por_unir=viz, sobrepostos_m2=round(sum(g.area() for g, _ in pol) - m.area()) if pol else 0, fora_das_linhas_m2=round(fora_linha),
+                 area_ha=round(m.area() / 1e4, 1) if pol else 0, diferenca_m2=round(m.symDifference(nossa).area() if pol and not nossa.isEmpty() else max(0, m.area(), nossa.area())),
+                 furos_m2=[round(h.area()) for g, _ in pol for h in G.furos(g)])
+        r["ok"] = not (r["sem_centroide"] or r["centroides_repetidos"] or fora or difere or viz) and max(r["sobrepostos_m2"], r["fora_das_linhas_m2"], r["diferenca_m2"]) <= folga
+        if dsgtools:
+            r["dsgtools"] = self._tenta_dsgtools(cd, cc, self._so_contorno(cd))
+        return r
+
+    def _so_contorno(self, cd):
+        """Camada temporária com os pedaços de via, ferrovia e hidrografia que são contorno das áreas unidas. Com as ruas de dentro, o DSGTools fecharia só a quadra do centroide."""
+        crs, ls = cd.crs(), []
+        b = self._area().boundingBox().buffered(5)
+        for c in [c for x in "RFHO" for c in self._camadas_de(x)]:
+            t = self._tr(c.crs(), crs)
+            for f in c.getFeatures(QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(b))):
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                ls.append(g)
+        so_delim = [QgsGeometry(f.geometry()) for f in cd.getFeatures()]
+        u = QgsGeometry.unaryUnion(ls + so_delim + [self._moldura_exata(crs)])
+        volta, borda = self._tr(crs, self.est["crs"]), contorno(self._mancha()).buffer(.05, 2)
+        delim = [linha(x["pts"]).buffer(.05, 2) for x in self.est["delim"].values()]
+        out = QgsVectorLayer(f"LineString?crs={crs.authid()}", "contorno", "memory")
+        fs = []
+        for p in partes_linha(u):
+            g = linha(p)
+            m = QgsGeometry(g)
+            m.transform(volta)
+            if borda.contains(m) and not any(d.contains(m) for d in delim):
+                f = QgsFeature()
+                f.setGeometry(g)
+                fs.append(f)
+        out.dataProvider().addFeatures(fs)
+        return [out]
+
+    def _le_poligonos(self, c):
+        """[(fid, geometria em metros, atributos)]"""
+        t, out = self._tr(c.crs(), self.est["crs"]), []
+        nomes = [n for n in ("nome", "assentamento_precario") if n in c.fields().names()]
+        for f in c.getFeatures():
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if not g.isEmpty() and g.intersects(self._area()):
+                out.append((f.id(), g, {n: limpo(f[n]) for n in nomes}))
+        return out
+
+    def _dsgtools(self, cd, cc, limites=None):
         from qgis.core import QgsApplication
         alg = "dsgtools:buildpolygonsfromcenterpointsandboundariesalgorithm"
         if not QgsApplication.processingRegistry().algorithmById(alg):
@@ -1073,13 +1173,12 @@ class Edificada(Comum):
         f = QgsFeature()
         f.setGeometry(QgsGeometry.fromWkt(self.est["area"]))
         mold.dataProvider().addFeatures([f])
-        p = QgsProject.instance()
+        p, limites = QgsProject.instance(), limites or [c for x in "RFHO" for c in self._camadas_de(x)]
         negra = [n for n in cc.fields().names() if n != "assentamento_precario"]
-        r = processing.run(alg, dict(INPUT_CENTER_POINTS=cc, ATTRIBUTE_BLACK_LIST=negra, BOUNDARY_LINE_LAYER=cd, CONSTRAINT_LINE_LAYERS=[c for x in "RFHO" for c in self._camadas_de(x)],
+        r = processing.run(alg, dict(INPUT_CENTER_POINTS=cc, ATTRIBUTE_BLACK_LIST=negra, BOUNDARY_LINE_LAYER=cd, CONSTRAINT_LINE_LAYERS=limites,
                                      CONSTRAINT_POLYGON_LAYERS=[c for n in self.par["mascaras"]["camadas"] for c in p.mapLayersByName(n)], GEOGRAPHIC_BOUNDARY=mold, MERGE_OUTPUT_POLYGONS=True,
                                      CHECK_INVALID_GEOMETRIES_ON_OUTPUT_POLYGONS=True, CHECK_UNUSED_BOUNDARY_LINES=True, SUPPRESS_AREA_WITHOUT_CENTROID_FLAG=True, GROUP_BY_SPATIAL_PARTITION=False,
                                      OUTPUT_POLYGONS="memory:", INVALID_POLYGON_LOCATION="memory:", UNUSED_BOUNDARY_LINES="memory:", FLAGS="memory:"))
-        limites = [c for x in "RFHO" for c in self._camadas_de(x)]
         soltas = processing.run("dsgtools:identifydangles", dict(INPUT=cd, SELECTED=False, INPUT_IS_BOUDARY_LAYER=True, TOLERANCE=1e-5, LINEFILTERLAYERS=limites, POLYGONFILTERLAYERS=[],
                                                                  IGNORE_DANGLES_ON_UNSEGMENTED_LINES=False, GEOGRAPHIC_BOUNDARY=mold, FLAGS="memory:"))["FLAGS"]
         t, ha = self._tr(cc.crs(), self.est["crs"]), 0
@@ -1103,9 +1202,12 @@ class Edificada(Comum):
 
     # ============================================================= corretor
     def carregar_do_destino(self):
-        """Modo corretor: traz do banco delimitadores e centroides da área, para corrigir com as mesmas ferramentas."""
+        """Modo corretor: traz do banco delimitadores, centroides e polígonos da área, para corrigir com as mesmas ferramentas.
+
+        Reconhece sozinho se o banco tem um centroide por área unida ou um por quadra; est["por_quadra"] guarda, e gravar(por_quadra=...) decide como sai.
+        """
         self._antes()
-        area, exc = self._area(), {}
+        area, exc, cent = self._area(), {}, []
         perto = area.buffer(.5, 4)
         self.est.update(delim={}, prox=1, decisoes=[], faces={}, prox_face=1, gravadas={}, furos_aceitos=[], justificados=[])
         for n in ("delimitador_area_edificada_l", "centroide_area_edificada_p"):
@@ -1123,9 +1225,31 @@ class Edificada(Comum):
                         self.est["prox"] += 1
                 else:
                     for q in g.asMultiPoint() if g.isMultipart() else [g.asPoint()]:
-                        self.est["decisoes"].append(dict(p=[q.x(), q.y()], v=True, precario=limpo(f["assentamento_precario"]), motivo="centroide do banco", fonte="banco",
-                                                         nome=limpo(f["nome"]) if "nome" in c.fields().names() else None))
+                        cent.append(dict(p=[q.x(), q.y()], v=True, precario=limpo(f["assentamento_precario"]), motivo="centroide do banco", fonte="banco",
+                                         nome=limpo(f["nome"]) if "nome" in c.fields().names() else None))
         self.est["exclui_ids"] = exc
+        self._fa = None
+        pol = [g for _, g, _ in self._le_poligonos(self._camada(self.est["destino"]["cobter_area_edificada_a"]))] if "cobter_area_edificada_a" in self.est["destino"] else []
+        fs = list(self._faces().values())
+        den = [[x for x in fs if x["v"] != "mascara" and g.contains(x["g"].pointOnSurface())] for g in pol]
+        self.est["por_quadra"] = not G.unidas(len({id(x) for d in den for x in d}), len(cent))
+        if self.est["por_quadra"]:
+            self.est["decisoes"] = cent
+        else:  # o centroide vale para todas as quadras do polígono dele
+            livres = list(cent)
+            for g, d in zip(pol, den):
+                meus = [c for c in cent if g.contains(ponto(c["p"]))]
+                livres = [c for c in livres if c not in meus]
+                ats = {(c["precario"], c["nome"]) for c in meus}
+                a = dict(meus[0]) if meus else dict(v=True, precario=NAO, nome=None, motivo="polígono do banco, sem centroide", fonte="banco")
+                if len(ats) > 1:
+                    a.update(precario=None, motivo="polígono do banco, com centroides de atributos diferentes")
+                self.est["decisoes"] += [dict(a, p=list(dentro(x["g"]))) for x in d]
+            ja = [ponto(d["p"]) for d in self.est["decisoes"]]
+            for c in livres:  # centroide fora de polígono: vale para a face em que está
+                x = next((x for x in fs if x["g"].contains(ponto(c["p"]))), None)
+                if x and not any(x["g"].contains(q) for q in ja):
+                    self.est["decisoes"].append(c)
         self._fa = None
         for k, x in self._faces().items():
             if x["v"] is None and not x.get("conflito"):
@@ -1163,7 +1287,8 @@ class Edificada(Comum):
     # ============================================================ relatório
     def tabela_atributos(self):
         """Por camada e atributo: quantas preenchidas, valores e de onde vieram."""
-        l, out = [x for x in self._faces().values() if x["v"] is True], []
+        fs, out = self._faces(), []
+        l = [x for x in fs.values() if x["v"] is True] if self.est["por_quadra"] else [fs[max(u["faces"], key=lambda k: fs[k]["m2"])] for u in self._unidas()]
         for a in self.modelo["camadas"]["centroide_area_edificada_p"]["atributos"]:
             k = "precario" if a["nome"] == "assentamento_precario" else a["nome"]
             v = [x for x in l if x.get(k) is not None]
@@ -1188,7 +1313,7 @@ class Edificada(Comum):
                     lim[nome] += resto.length() - r.length()
                     resto = r
         ps = partes_area(m)
-        return dict(area_km2=round(a / 1e6, 2), edificada_km2=round(m.area() / 1e6, 2) if ps else 0, manchas=len(ps), faces=len(f), centroides=sum(x["v"] is True for x in f.values()),
+        return dict(area_km2=round(a / 1e6, 2), edificada_km2=round(m.area() / 1e6, 2) if ps else 0, manchas=len(ps), faces=len(f), quadras=sum(x["v"] is True for x in f.values()), centroides=sum(x["v"] is True for x in f.values()) if self.est["por_quadra"] else len(self._unidas()),
                     delimitadores=len(self.est["delim"]), km_delimitador=round(sum(comprimento(x["pts"]) for x in self.est["delim"].values()) / 1000, 2), contorno_km=round(total / 1000, 2),
                     contorno_pct={k: round(100 * v / total) for k, v in lim.items() if v > 1} if total else {}, furos_aceitos=[(x["m2"], x["motivo"]) for x in self._furos() if x["situacao"] == "aceito"],
                     decididas_por=dict(collections.Counter(x.get("fonte") for x in f.values() if x["v"] in (True, False))))
@@ -1198,7 +1323,8 @@ class Edificada(Comum):
         v, r, s = self.validar(False), self.resumo(), self.situacao()
         t = ["# Relatório da extração de área edificada", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².',
              f'Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', "", "## Resultado", "",
-             f'- Área edificada: {dec(r["edificada_km2"], 2)} km², em {r["manchas"]} manchas.', f'- Faces fechadas: {r["faces"]}; com centroide: {r["centroides"]}.',
+             f'- Área edificada: {dec(r["edificada_km2"], 2)} km², em {r["manchas"]} manchas.',
+             f'- Quadras e outros pedaços fechados pelas linhas: {r["faces"]}; edificados: {r["quadras"]}. Centroides: {r["centroides"]}, ' + ("um por quadra." if self.est["por_quadra"] else "um por área; as quadras vizinhas de mesmos atributos estão unidas."),
              f'- Delimitadores: {r["delimitadores"]}, {dec(r["km_delimitador"], 2)} km.',
              "- Contorno da mancha: " + ", ".join(f"{k} {x}%" for k, x in r["contorno_pct"].items()) + ".", "- Faces decididas por: " + ", ".join(f"{k}: {n}" for k, n in r["decididas_por"].items()) + ".",
              "", "## Furos aceitos", ""] + ([f"- {m} m²: {q}" for m, q in r["furos_aceitos"]] or ["Nenhum."])

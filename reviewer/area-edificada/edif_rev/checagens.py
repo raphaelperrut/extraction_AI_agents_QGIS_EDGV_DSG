@@ -8,8 +8,9 @@ from qgis.core import QgsExpression, QgsExpressionContext, QgsExpressionContextU
 
 from . import faces as G
 from . import imagem as V
+from .base import limpo
 from .comum import NOMES, TIPO, dec
-from .faces import comprimento, contorno, linha, partes_area, poligono, ponto, ponto_em, recorta, vertices
+from .faces import comprimento, contorno, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
 
 PERTO = 30.0     # metros: ponta a até esta distância da linha vizinha é ligação esquecida; a face é remontada como se ligasse
 ENCOSTA = .02    # metros: abaixo disto a ponta está na linha
@@ -78,7 +79,10 @@ class Checagens:
         return out
 
     def _faces(self):
-        """[dict(g, c=[centroides], agua)], já com as pontas curtas ligadas, para um erro não esconder os outros."""
+        """[dict(g, c=[centroides], e=edificada, agua)], já com as pontas curtas ligadas, para um erro não esconder os outros.
+
+        Banco com um centroide por quadra: é edificada a face que tem centroide. Banco com áreas unidas: a que está no polígono, e c traz os centroides dele.
+        """
         if self._fs is None:
             ls = [p for _, p in self._limites()] + [self.f[k]["pts"] for k in self._de("L")]
             self._pt = self._pontas()
@@ -99,14 +103,40 @@ class Checagens:
                     self._soltos.append(k)
                 else:
                     self._fs[i]["c"].append(k)
+            self._pol = self._le_poligonos()
+            for x in self._fs:
+                x["pol"] = [y for y in self._pol if y["g"].contains(x["g"].pointOnSurface())]
+            self.unidas = G.unidas(sum(bool(x["pol"]) for x in self._fs), len(self._de("C")))
+            if self.unidas:
+                for y in self._pol:
+                    y["c"] = [k for k in self._de("C") if y["g"].contains(ponto(self.f[k]["p"]))]
+                self._soltos = [k for k in self._de("C") if self._dentro(self.f[k]["p"]) and not any(k in y["c"] for y in self._pol)]
+                for x in self._fs:
+                    x["c"] = list(dict.fromkeys(k for y in x["pol"] for k in y["c"]))
+            for x in self._fs:
+                x["e"] = bool(x["pol"]) if self.unidas else bool(x["c"])
         return self._fs
+
+    def _le_poligonos(self):
+        """[dict(fid, g, at)] de cobter_area_edificada_a na área."""
+        i = self.est["camadas"].get("cobter_area_edificada_a")
+        if not i:
+            return []
+        c, out = self._camada(i), []
+        t, nomes = self._tr(c.crs(), self.est["crs"]), c.fields().names()
+        for f in c.getFeatures():
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if not g.isEmpty() and g.intersection(self._area()).area() > 1:
+                out.append(dict(fid=f.id(), g=g, at={a["nome"]: limpo(f[a["nome"]]) for a in self.modelo["camadas"]["centroide_area_edificada_p"]["atributos"] if a["nome"] in nomes}))
+        return out
 
     def _face_em(self, p):
         g = ponto(p)
         return next((i for i in self._ind.intersects(g.boundingBox()) if self._fs[i]["g"].contains(g)), None)
 
     def _mancha(self):
-        return G.une_faces([x["g"] for x in self._faces() if x["c"] and not x["agua"]])
+        return G.une_faces([x["g"] for x in self._faces() if x["e"] and not x["agua"]])
 
     # ======================================================= geometria
     def _ch_geometria(self):
@@ -212,15 +242,79 @@ class Checagens:
                 if None in ij:
                     continue
                 faz += 1
-                sit = [(bool(self._fs[i]["c"]), {str(self.f[c]["at"].get("assentamento_precario")) for c in self._fs[i]["c"]} if len(self._fs[i]["c"]) == 1 else None) for i in ij]
+                sit = [(self._fs[i]["e"], {str(self.f[c]["at"].get("assentamento_precario")) for c in self._fs[i]["c"]} if len(self._fs[i]["c"]) == 1 else None) for i in ij]
                 if sit[0][0] == sit[1][0] and (sit[0][1] == sit[1][1] or None in (sit[0][1], sit[1][1])):
                     ruim, onde = ruim + 1, onde or (a, sit[0][0])
             if ruim and ruim >= .3 * faz and not (k in com_ponta and all(t == "longe" for j, _, _, _, _, t in self._pt if j == k)):
-                self._ap("D03", "erro", onde[0], [k], f"Delimitador que não separa nada em uns {ruim * 10} m: " + ("há centroide dos dois lados" if onde[1] else "não há centroide em nenhum dos lados") + ". Sobra o delimitador, ou o centroide de um lado está errado")
+                self._ap("D03", "erro", onde[0], [k], f"Delimitador que não separa nada em uns {ruim * 10} m: " + ("há área edificada dos dois lados" if onde[1] else "não há área edificada em nenhum dos lados") + ". Sobra o delimitador, ou um dos lados está errado")
 
     # ====================================================== centroides
     def _ch_centroides(self):
-        fs = self._faces()
+        self._faces()
+        if self.unidas:
+            self._centroides_das_unidas()
+        else:
+            self._centroides_das_quadras()
+        self._ch_mancha()
+
+    def _centroides_das_unidas(self):
+        agua = [x["g"] for x in self._fs if x["agua"]]
+        for k in self._soltos:
+            g = ponto(self.f[k]["p"])
+            if any(a.contains(g) for a in agua):
+                self._ap("C04", "erro", self.f[k]["p"], [k], "Centroide dentro de massa d'água ou de área sem dados")
+            elif min((y["g"].distance(g) for y in self._pol), default=9) < .1:
+                self._ap("C03", "erro", self.f[k]["p"], [k], "Centroide em cima do contorno da área edificada: não se sabe se está dentro")
+            else:
+                self._ap("C03", "erro", self.f[k]["p"], [k], "Centroide fora de qualquer polígono de área edificada: falta o polígono, ou sobra o centroide")
+        for y in self._pol:
+            for k in y["c"]:
+                d = contorno(y["g"]).distance(ponto(self.f[k]["p"]))
+                if d < 1:
+                    self._ap("C03", "erro" if d < .1 else "conferir", self.f[k]["p"], [k], "Centroide em cima do contorno da área edificada" if d < .1 else f"Centroide a {dec(d, 2)} m do contorno: ajuste pequeno o deixa de fora")
+            if not y["c"]:
+                self._ap("C05", "erro", self._anel(y["g"].intersection(self._area())), [], f"Área edificada sem centroide (cobter_area_edificada_a {y['fid']})", tipo="a")
+            elif len(y["c"]) > 1:
+                v = {str(self.f[k]["at"]) for k in y["c"]}
+                self._ap("C02", "erro", self.f[y["c"][-1]]["p"], y["c"], f"{len(y['c'])} centroides na mesma área edificada" + (", com atributos diferentes: falta dividir o polígono, ou um está errado" if len(v) > 1 else ": deixe um"))
+            else:
+                a = self.f[y["c"][0]]["at"]
+                for n, v in y["at"].items():
+                    if n in a and str(v) != str(a[n]):
+                        self._ap("P04", "erro", self.f[y["c"][0]]["p"], y["c"], f"{n}: o polígono tem {'vazio' if v is None else v} e o centroide dele, {'vazio' if a[n] is None else a[n]}", campo=n)
+        for n, y in enumerate(self._pol):
+            for z in self._pol[n + 1:]:
+                if not y["g"].boundingBox().buffered(1).intersects(z["g"].boundingBox()) or not self._iguais(y, z):
+                    continue
+                junto = contorno(y["g"]).intersection(contorno(z["g"]))
+                if (y["c"] + z["c"])[:2] and any(x["cod"] == "P02" and x["fs"] == (y["c"] + z["c"])[:2] for x in self._novos):
+                    continue  # polígono repetido: a mesma vizinhança já foi apontada
+                if junto.length() > 1 and y["g"].intersection(z["g"]).area() < 10:
+                    p = max(partes_linha(junto.mergeLines() if junto.isMultipart() else junto) or partes_linha(junto), key=comprimento)
+                    self._ap("P02", "erro", p, (y["c"] + z["c"])[:2], "Áreas edificadas vizinhas com os mesmos atributos: una num polígono só, com um centroide", tipo="l")
+        # o polígono tem de ser a soma de quadras inteiras
+        solto = [ponto(x["geom"]) for x in self._novos if x["cod"] in ("D01", "D02", "G03", "G04")]  # ali o contorno muda quando o delimitador for corrigido
+        for y in self._pol:
+            meu = y["g"].intersection(self._area())
+            den = [x["g"] for x in self._fs if y in x["pol"]]
+            d = meu.symDifference(G.une_faces(den)) if den else meu
+            for a in partes_area(d):
+                g = poligono(a)
+                if g.area() > 50 and not g.buffer(-.5, 2).isEmpty() and not (g.area() < 1000 and any(q.distance(g) < 40 for q in solto)):
+                    self._ap("P03", "erro", self._anel(g), y["c"][:1], f"O contorno da área edificada não segue as linhas: {g.area():.0f} m² " + ("a mais" if meu.contains(g.pointOnSurface()) else "a menos") + ". Falta delimitador, ou o polígono está desatualizado", tipo="a")
+
+    def _iguais(self, y, z):
+        """Mesmos atributos. Precário vazio ou fora do domínio conta como Não: esse erro tem flag própria e não pode esconder o outro."""
+        def at(w):
+            a = dict(self.f[w["c"][0]]["at"] if w["c"] else w["at"])
+            if str(a.get("assentamento_precario")) not in ("1", "2"):
+                a["assentamento_precario"] = 2
+            return a
+        a, b = at(y), at(z)
+        return all(str(a[n]) == str(b[n]) for n in a if n in b)
+
+    def _centroides_das_quadras(self):
+        fs = self._fs
         for k in self._soltos:
             if self._dentro(self.f[k]["p"]):
                 self._ap("C03", "erro", self.f[k]["p"], [k], "Centroide em cima de uma linha: não cai dentro de polígono nenhum")
@@ -238,6 +332,9 @@ class Checagens:
             if len(x["c"]) > 1:
                 v = {str(self.f[k]["at"].get("assentamento_precario")) for k in x["c"]}
                 self._ap("C02", "erro", self.f[x["c"][-1]]["p"], x["c"], f"{len(x['c'])} centroides no mesmo polígono" + (", com atributos diferentes" if len(v) > 1 else "") + ": deixe um, ou falta delimitador entre eles")
+
+    def _ch_mancha(self):
+        fs, falta = self._fs, "esta quadra não está no polígono" if self.unidas else "falta centroide neste polígono"
         minimo, mask = self.minimo("furo_min_mm2"), G.une(self._masc) if self._masc else QgsGeometry()
         m = self._mancha()
         self._vaz = []
@@ -248,11 +345,11 @@ class Checagens:
             self._vaz.append(h)
             pequeno = h.area() < minimo
             self._ap("C01" if pequeno else "C06", "erro" if pequeno else "conferir", self._anel(h), [], f"Furo de {h.area():.0f} m² na área edificada: " + (
-                "falta centroide neste polígono" if pequeno else "falta centroide, ou é vazio de verdade (parque, campo, terreno)?"), tipo="a")
+                falta if pequeno else "faltam estas quadras, ou é vazio de verdade (parque, campo, terreno)?"), tipo="a")
             if not pequeno:  # pedaço pequeno na beira do vazio grande: costuma ser quadra ou canteiro esquecido
                 for x in fs:
-                    if not x["c"] and not x["agua"] and 5 < x["g"].area() < minimo and h.buffer(.1, 2).contains(x["g"].pointOnSurface()):
-                        self._ap("C07", "conferir", self._anel(x["g"]), [], f"Polígono de {x['g'].area():.0f} m² sem centroide, encostado num vazio grande: faz parte do vazio, ou foi esquecido?", tipo="a")
+                    if not x["e"] and not x["agua"] and 5 < x["g"].area() < minimo and h.buffer(.1, 2).contains(x["g"].pointOnSurface()):
+                        self._ap("C07", "conferir", self._anel(x["g"]), [], f"Polígono de {x['g'].area():.0f} m² fora da área edificada, encostado num vazio grande: faz parte do vazio, ou foi esquecido?", tipo="a")
         minimo = self.minimo("area_min_mm2")
         for p in partes_area(m):
             g = poligono(p)
@@ -286,6 +383,13 @@ class Checagens:
                 if r["atributo"] not in ruim and QgsExpression(r["regra"]).evaluate(ctx):
                     self._ap("A02", "erro", self.f[k]["p"], [k], r["descricao"], campo=r["atributo"])
         # assentamento precário isolado entre quadras que não são
+        if self.unidas:
+            for y in self._pol:
+                k = next((k for k in y["c"] if str(self.f[k]["at"].get("assentamento_precario")) == "1"), None)
+                viz = [z for z in self._pol if z is not y and z["g"].distance(y["g"]) < .1]
+                if k and any(str((self.f[z["c"][0]]["at"] if z["c"] else z["at"]).get("assentamento_precario")) != "1" for z in viz):
+                    self._ap("A03", "conferir", self.f[k]["p"], [k], "assentamento_precario: Sim (1), mas a área vizinha não é. Qual é a fonte?", campo="assentamento_precario")
+            return
         sim = [x for x in fs if any(str(self.f[k]["at"].get("assentamento_precario")) == "1" for k in x["c"])]
         for x in sim:
             viz = [y for y in fs if y is not x and y["c"] and y["g"].distance(x["g"]) < .1]
@@ -305,15 +409,15 @@ class Checagens:
         # o que as regras já acusaram não é perguntado de novo
         ditas = {f for y in self.est["ap"] if y["cod"] in ("D03", "D04", "M01") and y["sit"] == "flag" for f in y["fs"]}
         for i, x in enumerate(fs, 1):
-            com[i] = bool(x["c"]) or x["agua"]
+            com[i] = x["e"] or x["agua"]
             if x["agua"] or parte[i] is None or any(h.buffer(.1, 2).contains(x["g"].pointOnSurface()) for h in self._vaz_atual()):
-                ja[i] = not x["c"]
+                ja[i] = not x["e"]
                 continue
             a = x["g"].area()
-            if not x["c"] and parte[i] >= .5 and a > 1500:
+            if not x["e"] and parte[i] >= .5 and a > 1500:
                 ja[i] = True
                 self._ap("I01", "conferir", self._anel(x["g"]), [], f"Polígono de {dec(a / 1e4)} ha com construção em {parte[i]:.0%} e sem centroide: falta marcar como área edificada?", tipo="a")
-            elif x["c"] and not set(x["c"]) & ditas and parte[i] <= .25 and a > minimo / 2:
+            elif x["e"] and (self.unidas or not set(x["c"]) & ditas) and parte[i] <= .25 and a > minimo / 2:
                 ja[i] = True
                 self._ap("I02", "conferir", self._anel(x["g"]), x["c"][:1], f"Polígono de {dec(a / 1e4)} ha marcado como área edificada, com construção em só {parte[i]:.0%}: é edificado?", tipo="a")
         area = num > 0
@@ -335,9 +439,9 @@ class Checagens:
                 a, an = ponto_em(p, s)
                 n_ = (math.sin(an), -math.cos(an))
                 ij = [self._face_em((a[0] + z * .4 * n_[0], a[1] + z * .4 * n_[1])) for z in (1, -1)]
-                if None in ij or bool(fs[ij[0]]["c"]) == bool(fs[ij[1]]["c"]):
+                if None in ij or fs[ij[0]]["e"] == fs[ij[1]]["e"]:
                     continue
-                z = 1 if fs[ij[0]]["c"] else -1  # lado edificado
+                z = 1 if fs[ij[0]]["e"] else -1  # lado edificado
 
                 def tem(d):
                     j, i = int((y1 - a[1] - z * d * n_[1]) / V.CELULA), int((a[0] + z * d * n_[0] - x0) / V.CELULA)
@@ -361,15 +465,8 @@ class Checagens:
     # ======================================================== polígono
     def _ch_poligonos(self):
         """cobter_area_edificada_a, se houver: dois polígonos um sobre o outro."""
-        i = self.est["camadas"].get("cobter_area_edificada_a")
-        if not i:
-            return
-        c, gs = self._camada(i), []
-        t = self._tr(c.crs(), self.est["crs"])
-        for f in c.getFeatures():
-            g = QgsGeometry(f.geometry())
-            g.transform(t)
-            gs.append((f.id(), g))
+        self._faces()
+        gs = [(y["fid"], y["g"]) for y in self._pol]
         for n, (a, g) in enumerate(gs):
             for b, h in gs[n + 1:]:
                 if not g.boundingBox().intersects(h.boundingBox()):
@@ -380,15 +477,10 @@ class Checagens:
 
     def _poligono_do_banco(self):
         """Compara cobter_area_edificada_a, se houver, com o que as linhas e centroides formam hoje. É aviso: quem refaz esse polígono é o DSGTools."""
-        i = self.est["camadas"].get("cobter_area_edificada_a")
-        if not i:
+        if not self.est["camadas"].get("cobter_area_edificada_a"):
             return "sem camada"
-        c = self._camada(i)
-        t, gs = self._tr(c.crs(), self.est["crs"]), []
-        for f in c.getFeatures():
-            g = QgsGeometry(f.geometry())
-            g.transform(t)
-            gs.append(g)
+        self._faces()
+        gs = [y["g"] for y in self._pol]
         if not gs:
             return "camada vazia"
         u = G.une(gs).intersection(self._area())

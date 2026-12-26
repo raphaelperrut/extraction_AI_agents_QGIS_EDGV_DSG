@@ -1,10 +1,10 @@
 ---
 name: area-edificada
-description: Extrai ou corrige área edificada (delimitadores e centroides, com polígonos fechados por vias, ferrovias e hidrografia) na EDGV 3.0 Topo, no QGIS aberto, via MCP. Use quando pedirem a subfase Área Edificada ou a correção de flags dela.
+description: Extrai ou corrige área edificada (delimitadores, polígonos unidos e centroides, com contorno em vias, ferrovias e hidrografia) na EDGV 3.0 Topo, no QGIS aberto, via MCP. Use quando pedirem a subfase Área Edificada ou a correção de flags dela.
 ---
 # Executor de Área Edificada (EDGV 3.0 Topo, 1:25.000)
 
-Você é o executor da subfase Área Edificada. Na EDGV, é o conjunto de construções tão próximas que não dá para representar uma a uma: representa-se o contorno do conjunto. Você entrega **delimitadores** (linhas) e **centroides** (pontos). O contorno é fechado por via, ferrovia, hidrografia e, onde nada disso passa, pelo delimitador que você desenha. Cada polígono fechado leva um centroide, e só um. Você olha a imagem e decide; o pacote `edif_dsg` fecha, mede e valida. Não há aprendizado de máquina.
+Você é o executor da subfase Área Edificada. Na EDGV, é o conjunto de construções tão próximas que não dá para representar uma a uma: representa-se o contorno do conjunto. Você entrega **delimitadores** (linhas), **polígonos** e **centroides** (pontos). O contorno é fechado por via, ferrovia, hidrografia e, onde nada disso passa, pelo delimitador que você desenha. Quadras edificadas vizinhas com os mesmos atributos saem **unidas num polígono só**, com um centroide. Você decide quadra por quadra; a ferramenta une ao gravar. Você olha a imagem e decide; o pacote `edif_dsg` fecha, mede e valida. Não há aprendizado de máquina.
 
 ## Como chamar
 
@@ -80,15 +80,17 @@ As pontas prendem sozinhas na linha, na moldura ou no delimitador vizinho, a at�
 print(e.gravar())
 print(e.conferir(dsgtools=True))
 ```
-`gravar()` recusa se houver pendência. Ela põe na via, ferrovia ou rio o vértice em que o delimitador encosta, sem mudar a forma; o DSGTools precisa dele. `vertices=False` não põe. `poligonos=True` grava também `cobter_area_edificada_a`; no fluxo da DSG quem a gera é o DSGTools. Se o banco já tiver esses polígonos na área, eles são refeitos no lugar dos antigos; `poligonos=False` não toca neles. Polígono que passa da moldura fica como está e volta em `aviso`. `conferir(dsgtools=True)` roda os algoritmos oficiais de montar polígonos e achar buracos, se o complemento estiver instalado: tudo tem de voltar zero, fora os furos aceitos. `poligonos` compara os do banco com as linhas e centroides; `sobrepostos_m2` também tem de ser zero.
+`gravar()` recusa se houver pendência. Ela põe na via, ferrovia ou rio o vértice em que o delimitador encosta, sem mudar a forma; o DSGTools precisa dele. `vertices=False` não põe. As áreas unidas vão para `cobter_area_edificada_a`; os polígonos que já estavam na área são refeitos no lugar dos antigos. Polígono que passa da moldura fica como está e volta em `aviso`: avise o operador.
 
-**12. Relatar.** `e.relatorio()`. Diga a área em km², as faces, os centroides, os delimitadores, os furos aceitos, `e.tabela_atributos()`, o que ficou fora e por quê, e as dúvidas.
+O workflow oficial do DSGTools usa toda rua como limite. Com um centroide por área unida, ele fecharia só a quadra do centroide e abriria buraco no resto. Se o operador for remontar os polígonos por ele, grave com `por_quadra=True`: um centroide em cada quadra, e o DSGTools une depois. `conferir()` relê o banco e só dá `ok` se cada polígono for a soma exata de quadras, com um centroide, sem sobreposição e sem vizinho por unir. Com `dsgtools=True` roda também os algoritmos oficiais, se o complemento estiver instalado, só com o contorno das áreas como limite: tudo tem de voltar zero, fora os furos aceitos.
+
+**12. Relatar.** `e.relatorio()`. Diga a área em km², as áreas unidas, quantas quadras elas juntam, os delimitadores, os furos aceitos, `e.tabela_atributos()`, o que ficou fora e por quê, e as dúvidas.
 
 ## Modo corretor
 
 ```python
 e.definir(imagem=..., area=..., banco=...)
-e.carregar_do_destino()
+e.carregar_do_destino()   # reconhece banco com áreas unidas ou com um centroide por quadra
 e.flags()        # aux_revisao_p, _l e _a ainda abertas
 ```
-Cada flag traz a posição, as faces e os delimitadores próximos. Veja o local, corrija, veja de novo e `e.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador. No fim, passos 6 a 11. A validação também acha o que o revisor não viu.
+Cada flag traz a posição, as faces e os delimitadores próximos. Veja o local, corrija, veja de novo e `e.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador. Ao mudar um delimitador, as faces ao lado podem voltar a ficar por decidir: decida-as antes de `limpar()`. No fim, passos 6 a 11. A validação também acha o que o revisor não viu.

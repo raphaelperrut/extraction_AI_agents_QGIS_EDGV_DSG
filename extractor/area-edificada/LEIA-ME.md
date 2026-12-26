@@ -1,18 +1,18 @@
 # Agente executor de Área Edificada
 
-Versão 0.1.1, 25/12/2026. Em teste.
+Versão 0.2.0, 25/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos e põe um centroide em cada polígono. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
+Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos, une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
 ## O que ele extrai
 
 | Camada | Feições |
 |---|---|
 | `delimitador_area_edificada_l` | o limite entre o conjunto edificado e o resto, só onde não há via, ferrovia nem rio |
-| `centroide_area_edificada_p` | um ponto em cada polígono fechado, com `assentamento_precario` |
-| `cobter_area_edificada_a` | opcional: os polígonos unidos. No fluxo da DSG, o DSGTools os gera |
+| `cobter_area_edificada_a` | as áreas edificadas: quadras vizinhas com os mesmos atributos, unidas |
+| `centroide_area_edificada_p` | um ponto em cada área unida, com `assentamento_precario` |
 
-Cada quadra cercada de ruas é um polígono e leva o seu centroide. É assim que a ferramenta oficial de montar polígonos funciona: quadra sem centroide vira buraco.
+**Atenção a quem usa o workflow de área edificada do DSGTools.** Ele monta os polígonos com toda rua como limite: com um centroide por área unida, fecha só a quadra do centroide e perde o resto (no teste, 12,6 ha em vez de 158). Use os polígonos que o agente grava, ou peça a gravação com `por_quadra=True`, que põe um centroide em cada quadra.
 
 ## Conteúdo
 
@@ -54,7 +54,7 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, 
 - Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino.
 - ET-ADGV 3.0: mancha de no mínimo 25 mm², ou 15.625 m² em 1:25.000.
 - Fluxo `area_edificada` de `dsgoficial/configuracoes_producao`: as mesmas camadas de limite e os mesmos passos.
-- Escolhas nossas, em `edif_dsg/dados/parametros.json`: furo só fica aberto se também tiver 25 mm² e um motivo; construções a menos de 20 m formam o mesmo conjunto; canteiro e pistas entre quadras edificadas entram na mancha; `assentamento_precario` é Não enquanto nenhuma fonte disser o contrário.
+- Escolhas nossas, em `edif_dsg/dados/parametros.json`: furo só fica aberto se também tiver 25 mm² e um motivo; construções a menos de 20 m formam o mesmo conjunto; canteiro e pistas entre quadras edificadas entram na mancha; quadras com atributos diferentes não se unem; `assentamento_precario` é Não enquanto nenhuma fonte disser o contrário.
 
 ## Resultado do teste
 
@@ -63,22 +63,28 @@ Oeste de Campo Grande/MS, 4,16 km², QGIS 4.2.3 em Linux, imagem Google Satellit
 | | |
 |---|---|
 | Polígonos fechados pelas linhas | 171 |
-| Centroides de área edificada | 147 |
+| Deles, área edificada | 147, unidos em 2 áreas |
+| Centroides | 2, um por área |
 | Delimitadores | 11 (3,47 km) |
-| Área edificada | 1,58 km², em 2 manchas |
+| Área edificada | 1,58 km² |
 | Contorno: vias, delimitador, moldura, ferrovia | 50%, 29%, 16%, 5% |
 | Furos abertos, com motivo | 2 terrenos vazios, de 3,4 e 5,3 ha |
 | Erros nas regras | 0 |
 
-O algoritmo oficial do DSGTools, rodado sobre o resultado, montou a mesma área, sem delimitador sobrando, polígono inválido, centroide em conflito, ponta solta ou buraco menor que o mínimo.
+O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, montou os mesmos 2 polígonos, sem delimitador sobrando, polígono inválido, centroide em conflito, ponta solta ou buraco menor que o mínimo.
 
 **Tempo.** 25 s de máquina para os 4,16 km², com a imagem já baixada, dos quais 17 s são a leitura da imagem. O tempo da IA olhando e corrigindo não foi medido.
 
-## Novidades da 0.1.1
+## Novidades
 
-- Correção: no modo corretor, gravar com `poligonos=True` deixava os polígonos antigos de `cobter_area_edificada_a` debaixo dos novos. Agora eles são substituídos. Quem usou a 0.1.0 assim deve conferir essa camada. Delimitadores e centroides não eram duplicados.
-- Correção: no modo corretor, feição com o campo `id` vazio ou repetido podia levar junto outra de mesmo `id`, até fora da área. Agora a troca é pelo identificador interno da feição.
-- `conferir()` também compara os polígonos do banco e acusa sobreposição.
+**0.2.0**
+- Quadras vizinhas com os mesmos atributos saem unidas num polígono só, com um centroide. `por_quadra=True` mantém um centroide por quadra, para quem monta os polígonos com o workflow do DSGTools.
+- `limpar()` não apaga mais delimitador ao lado de face por decidir.
+- Vértice duplicado em delimitador sai ao gravar.
+
+**0.1.1**
+- No modo corretor, os polígonos antigos de `cobter_area_edificada_a` ficavam debaixo dos novos. Agora são substituídos.
+- Feição com `id` vazio ou repetido podia levar junto outra de mesmo `id`. Agora a troca é pelo identificador interno.
 
 ## Limites
 

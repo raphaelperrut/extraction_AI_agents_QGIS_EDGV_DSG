@@ -1,6 +1,6 @@
 # Agente revisor de Área Edificada
 
-Versão 0.1.1, 25/12/2026. Em teste.
+Versão 0.2.0, 25/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -13,7 +13,7 @@ Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:2
 | `edif_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `edif_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
 | `testes/teste_sintetico.py` | teste sem internet; usa a pasta criada pelo teste do executor |
-| `testes/erros_de_teste.py` | insere 26 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
+| `testes/erros_de_teste.py` | insere 30 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
 
 ## Instalar
 
@@ -48,28 +48,33 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Banco de Campo Grande/MS (4,16 km², 147 centroides, 11 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
+Banco de Campo Grande/MS (4,16 km², 147 quadras unidas em 2 áreas, 11 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
 
 | | |
 |---|---|
-| Erros inseridos | 33, de 25 tipos |
-| Achados | 31 |
-| Pegos por regra | 23 de 24 |
-| Pegos pela imagem | 8 de 9 |
+| Erros inseridos | 30, de 23 tipos |
+| Achados | 30 |
+| Pegos por regra | 21 |
+| Pegos pela imagem | 9 |
 | Flags criadas | 40 |
-| Flags fora do gabarito | 5, consequência dos erros inseridos ou defeito real |
+| Flags fora do gabarito | 5, consequência dos erros inseridos |
 | Área edificada alterada | não |
 
-- Não achou: um delimitador apagado ao norte de uma fábrica; uma quadra de 2.087 m² sem centroide na beira de um vazio grande. Por causa da segunda foi criada depois a regra C07.
-- Outro sorteio, só com a parte automática e sem ninguém olhar a imagem: 30 de 33 na primeira vez; 31 de 33 na versão final, corrigida com esse resultado (regra, 24 de 24; imagem, 7 de 9), com 51 flags. Sem a triagem sobram mais suspeitas falsas.
+- Outro sorteio, só com a parte automática e sem ninguém olhar a imagem: 26 de 30 na primeira vez; 28 na versão final, corrigida com esse resultado (regra, 21 de 21; imagem, 7 de 9), com 51 flags.
+- Na 0.1.0, com um centroide por quadra, a revisão completa às cegas achou 31 de 33.
 - No banco sem erros inseridos, as regras não acusam erro nenhum.
-- O executor, no modo corretor, tratou e fechou as 40 flags, e a validação dele apontou as duas omissões.
+- O executor, no modo corretor, tratou as 40 flags. A nova revisão ainda achou um vértice duplicado, que passou a ser limpo ao gravar.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu a área; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
 
-## Novidades da 0.1.1
+## Novidades
 
-- Regra nova, P01: polígonos de `cobter_area_edificada_a` sobrepostos. A 0.1.0 comparava só o contorno e dizia "igual" mesmo com o polígono repetido.
+**0.2.0**
+- Reconhece banco com quadras unidas e um centroide por área, além do banco com um centroide por quadra.
+- Regras novas: C05, área sem centroide; P02, vizinhas de mesmos atributos por unir; P03, contorno fora das linhas; P04, atributo do polígono diferente do centroide.
+
+**0.1.1**
+- Regra P01, polígonos sobrepostos.
 
 ## Limites
 

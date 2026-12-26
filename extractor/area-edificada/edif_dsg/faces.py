@@ -167,3 +167,8 @@ def une_faces(gs):
     for q in partes_area(u):
         p.append(poligono([a for i, a in enumerate(q) if i == 0 or poligono([a]).area() > 1]))
     return QgsGeometry.collectGeometry(p)
+
+
+def unidas(n_faces, n_centroides):
+    """O banco tem um centroide por área unida (True) ou um por quadra (False)? n_faces: quadras cobertas pelos polígonos do banco."""
+    return n_faces > 0 and n_centroides <= max(1, .5 * n_faces)

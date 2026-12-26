@@ -23,9 +23,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayer, NULL  # noqa: E402
 from edif_rev import Revisor  # noqa: E402
 from edif_rev import faces as G  # noqa: E402
-from edif_rev.faces import comprimento, dentro, linha, ponto, ponto_em, recorta, vertices  # noqa: E402
+from edif_rev.faces import comprimento, contorno, dentro, linha, poligono, ponto, ponto_em, recorta, vertices  # noqa: E402
 
-D, C = "delimitador_area_edificada_l", "centroide_area_edificada_p"
+D, C, A = "delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a"
 # código: (o que é, só a imagem mostra?, códigos de flag que contam como acerto, quantos)
 TIPOS = {
     "E01": ("Delimitador não chega à linha vizinha, vão de 3 a 15 m", False, {"D01"}, 2),
@@ -54,6 +54,11 @@ TIPOS = {
     "A03": ("assentamento_precario fora do domínio", False, {"A01"}, 1),
     "A04": ("assentamento_precario Sim em quadra comum", True, {"A03", "V01"}, 2),
     "A05": ("Campo id repetido", False, {"G05"}, 1),
+    # só em banco de áreas unidas (um centroide por área)
+    "U01": ("Quadra separada da área vizinha, com os mesmos atributos", False, {"P02"}, 2),
+    "U02": ("Área edificada sem centroide", False, {"C05"}, 1),
+    "U03": ("Contorno do polígono fora das linhas, 25 m", False, {"P03"}, 1),
+    "U04": ("Polígono repetido", False, {"P01"}, 1),
 }
 
 
@@ -89,6 +94,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
         V[k]["at"] = dict(AT[k])
     mancha, usados, gab, faces_usadas = r._mancha(), [], [], []
     vazios = G.furos(mancha)
+    U, val, mais, sem_c, morde, repete = r.unidas, {i: "e" if x["e"] else None for i, x in enumerate(fs)}, [], [], [], False   # U: áreas unidas; val: o que cada face vira
     n0 = 0
 
     def novo(cam, g, at=None):
@@ -110,6 +116,8 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
 
     def livre(x):
         """Face com um centroide, longe das que já levaram erro."""
+        if U:
+            return x["e"] and not x["agua"] and all(x["g"].distance(y) > 40 for y in faces_usadas)
         return len(x["c"]) == 1 and x["c"][0] in V and x["c"][0] not in usados and all(x["g"].distance(y) > 40 for y in faces_usadas)
 
     def sorteia_face(cond):
@@ -125,12 +133,98 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
         return R.choice(sorted(l)) if l else None
     m0 = r.minimo("area_min_mm2")
 
+    def num(x):
+        return next(i for i, y in enumerate(fs) if y is x)
+
+    def sorteia_area():
+        """Centroide ainda não mexido de uma área unida."""
+        l = sorted(y["c"][0] for y in r._pol if len(y["c"]) == 1 and y["c"][0] in V and y["c"][0] not in usados)
+        return R.choice(l) if l else None
+
     def interna(x):
         """Tirando o centroide, vira furo (e não reentrância da borda)."""
-        u = G.une_faces([y["g"] for y in fs if y["c"] and not y["agua"] and y is not x])
+        u = G.une_faces([y["g"] for i, y in enumerate(fs) if y["e"] and val[i] and not y["agua"] and y is not x])
         return any(h.contains(x["g"].pointOnSurface()) for h in G.furos(u))
 
+    def do_lado(p):
+        """Ponto interior da face edificada ao lado do delimitador."""
+        q, an = ponto_em(p, comprimento(p) / 2)
+        for z in (1, -1):
+            i = r._face_em((q[0] + z * .4 * math.sin(an), q[1] - z * .4 * math.cos(an)))
+            if i is not None and fs[i]["e"]:
+                return dentro(fs[i]["g"])
+
+    def um_unida(cod):
+        """Os erros que mudam de forma quando há um centroide por área. Devolve False se o erro é igual nos dois casos."""
+        nonlocal repete
+        if cod in ("E14", "E15"):
+            x = sorteia_face((lambda x: 1500 < x["g"].area() < m0 and interna(x)) if cod == "E14" else (lambda x: 6000 < x["g"].area() < 60000 and not interna(x)))
+            if x:
+                val[num(x)] = None
+                nota(cod, [dentro(x["g"])], [], "quadra dentro da área edificada", "quadra fora do polígono")
+        elif cod in ("A04", "U01"):
+            x = sorteia_face(lambda x: 6000 < x["g"].area() < 60000)
+            if x:
+                i, k = num(x), novo(C, dentro(x["g"]))
+                val[i] = f"{cod}{i}"
+                if cod == "A04":
+                    V[k]["at"]["assentamento_precario"] = 1
+                    nota(cod, [V[k]["g"]], [k], "2", "1, com a quadra separada", campo="assentamento_precario")
+                else:
+                    a = G.partes_area(x["g"])[0][0]
+                    nota(cod, a, [k], "quadra unida às vizinhas", "quadra num polígono à parte, com centroide próprio")
+        elif cod in ("E20", "E21"):
+            l = [x for i, x in enumerate(fs) if not val[i] and not x["e"] and not x["agua"] and x["g"].area() > m0 and any(h.contains(x["g"].pointOnSurface()) for h in vazios) == (cod == "E21")
+                 and all(ponto(dentro(x["g"])).distance(ponto(e["geom"][0])) > 80 for e in gab)]
+            if l:
+                x = R.choice(l)
+                val[num(x)] = "e"
+                nota(cod, [dentro(x["g"])], [], "fora da área edificada", "dentro do polígono")
+        elif cod in ("E16", "E17", "A01", "A02", "A03", "U02"):
+            k = sorteia_area()
+            if not k:
+                return True
+            y = next(y for y in r._pol if k in y["c"])
+            usados.append(k)
+            if cod == "E16":
+                l = [x["g"] for x in fs if y in x["pol"] and x["g"].area() > 3000 and not x["g"].contains(ponto(V[k]["g"]))]
+                n = novo(C, dentro(R.choice(l)), V[k]["at"])
+                nota(cod, [V[n]["g"]], [k, n], "um centroide", "dois centroides")
+            elif cod == "E17":
+                q = R.choice([q for q in G.partes_area(y["g"])[0][0] if r._borda(q) > 30])
+                V[k]["g"] = q
+                sem_c.append(k)
+                nota(cod, [q], [k], "centroide no meio da quadra", "centroide no contorno")
+            elif cod == "U02":
+                sem_c.append(k)
+                nota(cod, [V.pop(k)["g"]], [k], "um centroide", "nenhum")
+            else:
+                v = {"A01": 9999, "A02": None, "A03": R.choice([0, 3, 7])}[cod]
+                nota(cod, [V[k]["g"]], [k], str(V[k]["at"]["assentamento_precario"]), str(v), campo="assentamento_precario")
+                V[k]["at"]["assentamento_precario"] = v
+        elif cod == "U03":
+            morde.append(R.choice([True, False]))
+            nota(cod, [(0, 0)], [], "contorno na linha", "25 m a mais" if morde[-1] else "25 m a menos")  # o lugar sai no fim, com os polígonos prontos
+        elif cod == "U04":
+            y = min(r._pol, key=lambda y: y["g"].area())
+            repete = True
+            nota(cod, [dentro(y["g"])], [], "um polígono", "o mesmo polígono duas vezes")
+        elif cod == "A05":
+            ks = [sorteia_area()]
+            usados.extend(ks)
+            ks.append(sorteia_area())
+            if None in ks:
+                usados.remove(ks[0])
+                return True
+            V[ks[1]]["at"]["id"] = V[ks[0]]["at"]["id"]
+            nota(cod, [V[ks[1]]["g"]], ks[::-1], "ids diferentes", "mesmo id")
+        else:
+            return False
+        return True
+
     def um(cod):
+        if cod[0] == "U" and not U or U and um_unida(cod):
+            return
         if cod in ("E01", "E02", "E03"):
             k = sorteia_delim(lambda k: r._borda(V[k]["g"][0]) > 1 or r._borda(V[k]["g"][-1]) > 1)
             if not k:
@@ -182,6 +276,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
                 nota(cod, [q], [k, n], "um delimitador", "dois iguais")
             else:
                 p = V.pop(k)["g"]
+                mais.append(do_lado(p))
                 nota(cod, p, [k], "delimitador entre a área edificada e o vazio", "nada")
         elif cod in ("E09", "E10"):
             k = sorteia_delim(lambda k: comprimento(V[k]["g"]) > 150)
@@ -192,7 +287,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             q, an = ponto_em(p, L / 2)
             for z in (1, -1):
                 i = r._face_em((q[0] + z * .4 * math.sin(an), q[1] - z * .4 * math.cos(an)))
-                if i is not None and bool(fs[i]["c"]) == (cod == "E09"):
+                if i is not None and fs[i]["e"] == (cod == "E09"):
                     break
             else:
                 return
@@ -204,6 +299,8 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             if not linha(novo_p).isSimple() or not all(r._dentro(q) for q in m) or any(linha(m).distance(linha(v["g"])) < 5 for j, v in V.items() if v["cam"] == D and j != k) or \
                     any(linha(m).intersects(linha(l)) for _, l in r._limites()):
                 return
+            if cod == "E10":
+                mais.append(do_lado(p))
             V[k]["g"] = novo_p
             nota(cod, m, [k], "delimitador rente às casas", f"{n:.0f} m para {'dentro' if cod == 'E09' else 'fora'} em uns {L * .6:.0f} m")
         elif cod == "E11":
@@ -226,6 +323,9 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
                 V.pop(k)
                 faces_usadas.pop()
                 return
+            if U:
+                nota(cod, [ponto_em(ps[0], comprimento(ps[0]) / 2)[0]], [k], "quadra inteira", "quadra dividida, com área edificada dos dois lados")
+                return
             V[x["c"][0]]["g"] = dentro(lados[0])
             n = novo(C, dentro(lados[1]), V[x["c"][0]]["at"])
             nota(cod, [ponto_em(ps[0], comprimento(ps[0]) / 2)[0]], [k, n, x["c"][0]], "quadra inteira", "quadra dividida, com um centroide de cada lado")
@@ -240,7 +340,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             pts = [linha(q[0]).nearestPoint(ponto(e)).asPoint() for e in (p[0], p[-1]) for q in [max(G.partes_area(x["g"]), key=lambda z: comprimento(z[0]))]]
             p = [(pts[0].x(), pts[0].y())] + p + [(pts[1].x(), pts[1].y())]
             k = novo(D, p)
-            nota(cod, [ponto_em(p, comprimento(p) / 2)[0]], [k, x["c"][0]], "a via fecha a quadra", "delimitador a 6 m da via")
+            nota(cod, [ponto_em(p, comprimento(p) / 2)[0]], [k] if U else [k, x["c"][0]], "a via fecha a quadra", "delimitador a 6 m da via")
         elif cod in ("E14", "E15"):
             x = sorteia_face((lambda x: 1500 < x["g"].area() < m0 and interna(x)) if cod == "E14" else (lambda x: 6000 < x["g"].area() < 60000 and not interna(x)))
             if not x:
@@ -275,12 +375,13 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
                 nota(cod, [q], [novo(C, q)], "água sem centroide", "centroide na água")
         elif cod == "E19":
             for _ in range(500):
-                x = R.choice([x for x in fs if not x["c"] and not x["agua"] and x["g"].area() > 6 * m0])
+                x = R.choice([x for x in fs if not x["e"] and not x["agua"] and x["g"].area() > 6 * m0])
                 e = x["g"].boundingBox()
                 q, w = (R.uniform(e.xMinimum(), e.xMaximum()), R.uniform(e.yMinimum(), e.yMaximum())), R.uniform(35, 50)
                 p = [(q[0] + w * a, q[1] + w * b) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1), (-1, -1))]
                 h = linha(p)
                 if x["g"].buffer(-40, 3).contains(h):
+                    mais.append(q)
                     nota(cod, [q], [novo(D, p), novo(C, q)], "nada", f"mancha de {4 * w * w:.0f} m² isolada")
                     return
         elif cod in ("E20", "E21"):
@@ -312,6 +413,65 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             um(cod)
             if len(gab) > n:
                 break
+    areas = []
+    if U:   # os polígonos como sairiam das linhas com os erros de traçado grande; os de ponta e vértice não mexem neles
+        fino = {k for e in gab if e["cod"] in ("E01", "E02", "E03", "E04", "E05", "E06", "E13") for k in e["chaves"]}
+        nf = G.monta([p for _, p in r._limites()] + [r.f[k]["pts"] if k in fino else v["g"] for k, v in V.items() if v["cam"] == D], r._area())
+        por = collections.defaultdict(list)
+        for g in nf:
+            if any(m.contains(g.pointOnSurface()) for m in r._masc):
+                continue
+            soma = collections.Counter()
+            for i, x in enumerate(fs):
+                if x["g"].boundingBoxIntersects(g):
+                    soma[val[i]] += x["g"].intersection(g).area()
+            v = "e" if any(g.contains(ponto(q)) for q in mais if q) else soma.most_common(1)[0][0] if soma else None
+            if v:
+                por[v].append(g)
+        for v, gs in sorted(por.items()):
+            areas += [poligono(p) for p in G.partes_area(G.une_faces(gs))]
+        def beira(gs, longe=80):
+            """Vértice do contorno, longe da moldura e dos outros erros."""
+            outros = [linha(e["geom"]) if len(e["geom"]) > 1 else ponto(e["geom"][0]) for e in gab if e["cod"] not in ("U03", "E17")]
+            l = [q for g in gs for q in G.partes_area(g)[0][0] if r._borda(q) > 60]
+            return R.choice([q for q in l if all(o.distance(ponto(q)) > longe for o in outros)] or l)
+        for k in [k for e in gab if e["cod"] == "E17" for k in e["chaves"]]:
+            V[k]["g"] = beira([max(areas, key=lambda g: g.intersection(next(y["g"] for y in r._pol if k in y["c"])).area())])
+            next(e for e in gab if e["cod"] == "E17")["geom"] = [list(V[k]["g"])]
+        for soma_ in morde:
+            q = beira(areas)
+            next(e for e in gab if e["cod"] == "U03")["geom"] = [list(q)]
+            i = min(range(len(areas)), key=lambda i: contorno(areas[i]).distance(ponto(q)))
+            b = ponto(q).buffer(25, 6)
+            areas[i] = max((poligono(p) for p in G.partes_area(areas[i].combine(b) if soma_ else areas[i].difference(b))), key=lambda g: g.area())
+        # cada área com o seu centroide, menos onde o erro é justamente esse
+        dele = [r._pol[i]["g"] for i in range(len(r._pol)) for k in r._pol[i]["c"] if k in sem_c]
+        for g in areas:
+            meus = [k for k in V if V[k]["cam"] == C and g.contains(ponto(V[k]["g"]))]
+            for k in [k for k in meus if k not in usados][0 if len(meus) > sum(k not in usados for k in meus) else 1:]:
+                V.pop(k)
+            if not meus and not any(h.intersection(g).area() > .5 * g.area() for h in dele):
+                novo(C, dentro(max((x for x in nf if g.contains(x.pointOnSurface())), key=lambda x: x.area())))
+        for k in [k for k in V if V[k]["cam"] == C and k not in usados and not any(g.contains(ponto(V[k]["g"])) for g in areas)]:
+            V.pop(k)
+        c = _abre(copia, A)
+        volta, pr = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.crs(), QgsProject.instance()), c.dataProvider()
+        pr.deleteFeatures([f.id() for f in c.getFeatures()])
+        novas = []
+        for g in areas + ([min(areas, key=lambda g: g.symDifference(min(r._pol, key=lambda y: y["g"].area())["g"]).area())] if repete else []):
+            f, at = QgsFeature(c.fields()), next((V[k]["at"] for k in V if V[k]["cam"] == C and g.contains(ponto(V[k]["g"]))), dict(assentamento_precario=2))
+            for n in ("nome", "assentamento_precario"):
+                if n in c.fields().names():
+                    f.setAttribute(n, NULL if at.get(n) is None else at[n])
+            f["id"] = str(uuid.uuid4())
+            h = QgsGeometry(g)
+            h.transform(volta)
+            h.convertToMultiType()
+            f.setGeometry(h)
+            novas.append(f)
+        R.shuffle(novas)
+        if not pr.addFeatures(novas)[0]:
+            raise RuntimeError("Falha ao gravar os polígonos na cópia.")
     fid = {}
     for cam in (D, C):
         c = _abre(copia, cam)
@@ -350,7 +510,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
     with open(gabarito, "w", encoding="utf-8") as f:
         json.dump(dict(origem=os.path.basename(origem), semente=semente, area=list(area), crs=crs, erros=gab), f, ensure_ascii=False, indent=1)
     QgsProject.instance().removeMapLayer(ref.id())
-    return dict(erros=len(gab), feicoes=len(V), nao_couberam=[k for k in sorted(set(ordem)) if sum(x["cod"] == k for x in gab) < TIPOS[k][3]])
+    return dict(erros=len(gab), feicoes=len(V), nao_couberam=[k for k in sorted(set(ordem)) if sum(x["cod"] == k for x in gab) < TIPOS[k][3] and (U or k[0] != "U")])
 
 
 def conferir(gabarito, banco):

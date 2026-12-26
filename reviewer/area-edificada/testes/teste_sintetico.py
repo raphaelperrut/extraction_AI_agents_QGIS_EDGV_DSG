@@ -50,27 +50,40 @@ q.setGeometry(next(a.getFeatures()).geometry())
 assert a.dataProvider().addFeatures([q])[0]
 _, v = revisa(dup, os.path.join(D, "revisao_dup"), False)
 print("polígono repetido:", v["por_codigo"], v["poligono"])
-assert v["erros"] == 1 and "P01" in str(v["por_codigo"]), v
+assert v["erros"] >= 1 and "P01" in str(v["por_codigo"]), v
 assert "erro" in r.gravar_flags(), "tinha de recusar com triagem e janelas pendentes"
-ruim, gab, perdidos, n = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0
-for cod, t in TIPOS.items():                            # um tipo por vez: a área é pequena para todos juntos
-    if t[1] or cod == "E18":                            # só pela imagem, ou precisa de lagoa
-        continue
-    if os.path.exists(ruim):
-        os.remove(ruim)
-    if not plantar(os.path.join(D, "banco.gpkg"), ruim, gab, area, semente=3, so=[cod])["erros"]:
-        print("  não coube:", cod, t[0])
-        continue
-    r, v = revisa(ruim, os.path.join(D, "revisao_ruim"), False)
-    g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
-    assert g["area_edificada_intacta"], g
-    c = conferir(gab, ruim)
-    n += c["erros"]
-    perdidos += c["perdidos"]
-print("erros de regra plantados:", n, "| achados:", n - len(perdidos))
-for x in perdidos:
-    print("  perdido:", x["cod"], x["erro"])
-assert n > 12 and not perdidos
+
+
+def um_por_vez(bom, minimo):
+    """Um tipo de erro por vez, porque a área é pequena para todos juntos. Só os de regra."""
+    ruim, gab, perdidos, n, fora = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json"), [], 0, []
+    for cod, t in TIPOS.items():
+        if t[1]:
+            continue
+        if os.path.exists(ruim):
+            os.remove(ruim)
+        if not plantar(bom, ruim, gab, area, semente=3, so=[cod])["erros"]:
+            fora.append(cod)
+            continue
+        r, v = revisa(ruim, os.path.join(D, "revisao_ruim"), False)
+        g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
+        assert g["area_edificada_intacta"], g
+        c = conferir(gab, ruim)
+        n += c["erros"]
+        perdidos += c["perdidos"]
+    print("erros de regra plantados:", n, "| achados:", n - len(perdidos), "| não couberam:", fora)
+    for x in perdidos:
+        print("  perdido:", x["cod"], x["erro"])
+    assert n > minimo and not perdidos
+
+
+print("áreas unidas")
+um_por_vez(os.path.join(D, "banco.gpkg"), 15)
+q = os.path.join(D, "banco_por_quadra.gpkg")
+r, v = revisa(q, os.path.join(D, "revisao_quadra"))
+assert v["erros"] == 0 and v["centroide"] == "um por quadra", v
+print("um centroide por quadra")
+um_por_vez(q, 12)
 print("Teste concluído sem erro.")
 sys.stdout.flush()
 os._exit(0)

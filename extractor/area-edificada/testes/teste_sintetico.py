@@ -5,6 +5,7 @@ Rode no Python do QGIS. Para guardar os arquivos (o teste do revisor usa), passe
 """
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 
@@ -117,40 +118,73 @@ print("validar:", v["erros"], "erros,", v["incomuns"], "a confirmar", [x["descri
 e.justificar([x["centro"] for x in v["exemplos"] if x["tipo"] == "imagem"], "simulado") if v["erros"] else None
 assert e.validar()["erros"] == 0
 e.marcar_vista(list(e.janelas()["centros"]))
-g = e.gravar(salvar=True, poligonos=True)
+g = e.gravar(salvar=True)
 print("gravar:", g["feicoes"], g["vertices_postos"], g["conferencia"])
-assert g["conferencia"]["ok"] and g["conferencia"]["com_centroide"] == 17 and not g["conferencia"]["furos_m2"] and not g["pontas_sem_vertice"]
-# modo corretor: relê o banco, e tem de dar a mesma coisa
-c = Edificada(os.path.join(D, "corretor"))
-c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
-s = c.carregar_do_destino()
-assert s["edificadas"] == 17 and s["delimitadores"] == 1 and s["por_decidir"] == 0, s
+q = g["conferencia"]
+assert q["ok"] and q["poligonos"] == q["centroides"] == 1 and q["faces_unidas"] == 17 and not q["furos_m2"] and not g["pontas_sem_vertice"]
+DEL, CEN, POL = "delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a"
 
 
 def conta():
-    return {n: P.mapLayersByName(n)[0].featureCount() for n in ("delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a")}
+    return {n: P.mapLayersByName(n)[0].featureCount() for n in (DEL, CEN, POL)}
 
 
-# regravar no modo corretor troca as feições, não duplica, com id vazio inclusive; o que é de fora da área fica
-cc = P.mapLayersByName("centroide_area_edificada_p")[0]
+def corretor(nome, delim=1):
+    c = Edificada(os.path.join(D, nome))
+    c.definir(imagem="imagem", area=area, banco=DEL)
+    s = c.carregar_do_destino()
+    assert s["edificadas"] == 17 and s["delimitadores"] == delim and s["por_decidir"] == 0, s
+    return c
+
+
+# modo corretor: relê o banco e tem de dar a mesma coisa; regravar troca as feições, não duplica, com id vazio inclusive; o que é de fora da área fica
+cc = P.mapLayersByName(CEN)[0]
 f = next(cc.getFeatures())
 longe = QgsFeature(cc.fields())
 longe.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(area[2] + .05, area[3] + .05)))
 longe["assentamento_precario"] = 2
 assert cc.startEditing() and cc.changeAttributeValue(f.id(), cc.fields().indexOf("id"), None) and cc.addFeature(longe) and cc.commitChanges()
-c = Edificada(os.path.join(D, "corretor2"))
-c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
-c.carregar_do_destino()
-antes = conta()
-for vez, pol in ((1, None), (2, True), (3, False), (4, None)):
-    if vez == 4:                                        # outra tarefa sobre o mesmo banco
-        c = Edificada(os.path.join(D, "corretor3"))
-        c.definir(imagem="imagem", area=area, banco="delimitador_area_edificada_l")
-        c.carregar_do_destino()
-    r = c.gravar(mesmo_com_pendencias=True, salvar=True, poligonos=pol)
-    assert "erro" not in r and conta() == antes, (vez, antes, conta(), r)
-    assert r["conferencia"]["ok"] and r["conferencia"]["poligonos"]["sobrepostos_m2"] == 0, (vez, r)
-print("regravar 4 vezes no modo corretor:", conta())
+dd = P.mapLayersByName(DEL)[0]                          # vértice duplicado no banco: o corretor tira
+f = next(dd.getFeatures())
+v = f.geometry().vertexAt(1)
+assert dd.startEditing() and dd.insertVertex(v.x(), v.y(), f.id(), 1) and dd.commitChanges()
+c = corretor("corretor")
+assert not c.est["por_quadra"]
+for vez in range(3):
+    if vez == 2:                                        # outra tarefa sobre o mesmo banco
+        c = corretor("corretor2")
+    r = c.gravar(mesmo_com_pendencias=True, salvar=True)
+    assert "erro" not in r and r["conferencia"]["ok"] and conta() == {DEL: 1, CEN: 2, POL: 1}, (vez, conta(), r)
+f = next(dd.getFeatures())
+g = QgsGeometry(f.geometry())       # com nome: o QGIS fecha se a geometria for temporária
+v = [(q.x(), q.y()) for q in g.vertices()]
+assert all(a != b for a, b in zip(v, v[1:]))
+# um centroide por quadra, como o workflow do DSGTools pede, e de volta
+r = c.gravar(mesmo_com_pendencias=True, salvar=True, por_quadra=True, poligonos=False)
+assert r["conferencia"]["com_centroide"] == 17 and r["conferencia"]["ok"] and conta() == {DEL: 1, CEN: 18, POL: 1}, (conta(), r)
+c = corretor("corretor3")
+assert c.est["por_quadra"]
+r = c.gravar(mesmo_com_pendencias=True, salvar=True, por_quadra=True)
+assert r["conferencia"]["ok"] and conta() == {DEL: 1, CEN: 18, POL: 1}, (conta(), r)
+assert cc.startEditing() and cc.deleteFeatures([q.id() for q in cc.getFeatures() if q.geometry().asPoint().x() > area[2]]) and cc.commitChanges()
+a, b = sqlite3.connect(os.path.join(D, "banco.gpkg")), sqlite3.connect(os.path.join(D, "banco_por_quadra.gpkg"))
+a.backup(b)                                             # o teste do revisor usa os dois; cópia pelo SQLite, para levar o que está no -wal
+a.close()
+b.close()
+assert cc.startEditing() and cc.addFeature(longe) and cc.commitChanges()
+# atributo diferente não une: a quadra de assentamento precário fica separada, com o centroide dela
+k = next(k for k, x in c._faces().items() if x["v"] is True and x["m2"] > 5000)
+c.edificada([k], precario=1, motivo="simulado", fonte="simulado")
+r = c.gravar(mesmo_com_pendencias=True, salvar=True)
+n = r["conferencia"]
+print("com uma quadra precária:", r["feicoes"], n)
+assert n["ok"] and n["poligonos"] == n["centroides"] >= 2 and n["area_ha"] == q["area_ha"], n
+c = corretor("corretor4")
+k = next(k for k, x in c._faces().items() if x.get("precario") == 1)
+c.edificada([k], precario=2, motivo="simulado", fonte="simulado")
+r = c.gravar(mesmo_com_pendencias=True, salvar=True)
+assert r["conferencia"]["ok"] and conta() == {DEL: 1, CEN: 2, POL: 1}, (conta(), r)
+print("regravado no modo corretor, unido e por quadra, sem repetir feição:", conta())
 assert cc.startEditing() and cc.deleteFeatures([q.id() for q in cc.getFeatures() if q.geometry().asPoint().x() > area[2]]) and cc.commitChanges()
 print("Teste concluído sem erro. Arquivos em", D)
 sys.stdout.flush()

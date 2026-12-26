@@ -13,7 +13,7 @@ Cada agente cuida de uma subfase da extração.
 | Via de deslocamento | [0.1.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
-| Área edificada | [0.1.1, em teste](extractor/area-edificada/LEIA-ME.md) | [0.1.1, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Área edificada | [0.2.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.2.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -151,17 +151,19 @@ Teste em 4,16 km² no oeste de Campo Grande/MS.
 
 #### Executor
 
-O agente fecha os polígonos com as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam (em rosa) e põe um centroide em cada polígono edificado. Os terrenos vazios maiores que o mínimo da norma ficam abertos, com hachura.
+O agente fecha os polígonos com as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam (em rosa), une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Os terrenos vazios maiores que o mínimo da norma ficam abertos, com hachura. No teste, 147 quadras viraram 2 áreas.
+
+> O workflow de área edificada do DSGTools usa toda rua como limite e, com um centroide por área unida, fecha só a quadra do centroide. Para usá-lo, grave com `por_quadra=True`. Os detalhes estão no [`LEIA-ME.md`](extractor/area-edificada/LEIA-ME.md) do executor.
 
 ![Imagem e resultado da extração de área edificada em Campo Grande](docs/figuras/area-edificada_executor_mapa.jpg)
 
 ![Detalhes: terreno vazio cercado por delimitadores e limite entre casas, indústria, ferrovia e córrego](docs/figuras/area-edificada_executor_detalhes.jpg)
 
-![Tabela de atributos dos 12 primeiros dos 147 centroides](docs/figuras/area-edificada_executor_tabela.png)
+![Tabela de atributos dos 2 centroides](docs/figuras/area-edificada_executor_tabela.png)
 
 #### Revisor
 
-O revisor achou 31 dos 33 erros inseridos de propósito. À esquerda, os erros e as flags, em círculos; à direita, o resultado depois que o executor corrigiu as flags.
+O revisor achou os 30 erros inseridos de propósito, com 40 flags. À esquerda, os erros e as flags, em círculos; à direita, o resultado depois que o executor corrigiu as flags.
 
 ![Flags do revisor de área edificada e resultado depois da correção](docs/figuras/area-edificada_revisor_flags_e_correcao.jpg)
 

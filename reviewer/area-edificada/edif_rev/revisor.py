@@ -242,7 +242,7 @@ class Revisor(Checagens, Comum):
         r = self._entra(self._codigos("G", "D", "C", "M", "A", "P"))
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
-        return dict(feicoes=len(self.f), poligono=self._poligono_do_banco(), **r)
+        return dict(feicoes=len(self.f), centroide="um por área unida" if self.unidas else "um por quadra", poligono=self._poligono_do_banco(), **r)
 
     def medir(self):
         """Compara com o indício de construção na imagem: conjunto edificado de fora, vazio incluído, delimitador que corta casas. Tudo vai para a triagem."""
@@ -295,7 +295,7 @@ class Revisor(Checagens, Comum):
                         c.lineTo(z)
             return c
         for x in self._faces():
-            if (x["c"] or x["agua"]) and x["g"].boundingBoxIntersects(ret):
+            if (x["e"] or x["agua"]) and x["g"].boundingBoxIntersects(ret):
                 pre = any(str(self.f[k]["at"].get("assentamento_precario")) == "1" for k in x["c"])
                 P.fillPath(caminho(x["g"]), QBrush(QColor(0, 120, 255, 90) if x["agua"] else QColor(170, 0, 255, 90) if pre else QColor(255, 60, 40, 60)))
         for h in self._vaz_atual():

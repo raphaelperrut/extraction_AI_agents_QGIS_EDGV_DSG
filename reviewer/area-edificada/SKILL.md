@@ -34,7 +34,7 @@ Código da feição: `L` delimitador e `C` centroide, seguidos do `fid`: `L12`, 
 ```python
 print(r.definir("delimitador_area_edificada_l", imagem="nome da camada", area="aux_moldura_a"))
 ```
-O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem: `r.imagem_google()`. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...]}`. Sem elas, tudo parece furo: confira o retorno.
+O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem: `r.imagem_google()`. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. O agente reconhece sozinho os dois jeitos de guardar a área edificada: quadras vizinhas unidas num polígono de `cobter_area_edificada_a`, com um centroide, ou um centroide em cada quadra. `verificar()` diz qual achou, em `centroide`. Se só há centroides, sem polígonos, ele trata como um por quadra: se quase tudo aparecer como furo, pergunte ao operador onde estão os polígonos. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...]}`. Sem elas, tudo parece furo: confira o retorno.
 
 **2. Regras.** `r.verificar()`: geometria, pontas, polígonos, centroides, furos, mínimos e atributos. O que é erro certo vira flag; o que depende de olhar vai para a triagem.
 
@@ -43,7 +43,7 @@ O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem:
 **4. Triagem.** `r.triagem(pagina=1)` mostra seis casos por vez, com a imagem limpa ao lado. Para cada um, `r.confirmar(n, "texto para o corretor")` ou `r.descartar(n, "motivo")`. Se o quadro não basta, `r.ver(centro=(x, y), lado=400)`.
 
 **5. Varredura.** As regras não veem tudo. `r.ver()` mostra a área inteira; `r.janelas()` a divide, e `r.ver(janela="B2")` abre cada uma. Procure:
-- quadra com casas sem cor (sem centroide), mesmo pequena e mesmo na beira de um vazio grande;
+- quadra com casas sem cor (fora da área edificada), mesmo pequena e mesmo na beira de um vazio grande;
 - campo, mata ou terreno vazio grande colorido: **falta um delimitador** ali;
 - conjunto de casas ou de galpões inteiro de fora;
 - delimitador que passa por cima de telhado, ou longe da última casa;
@@ -67,15 +67,17 @@ Vão no campo `observacao`, com a feição.
 | D01, D02 | delimitador que não chega à linha vizinha; que passa do encontro |
 | D03, D04 | não separa nada; corre ao lado de uma linha que já fecha o polígono |
 | D05, D07 | encosta ou cruza sem vértice; dois delimitadores sobrepostos |
-| C01 | furo menor que o mínimo: polígono sem centroide dentro da mancha |
-| C02, C03, C04 | dois centroides no mesmo polígono; centroide em cima da linha; em água ou área sem dados |
-| C06, C07 | vazio grande a conferir; pedaço pequeno sem centroide na beira de um vazio grande, a conferir |
-| P01 | polígonos de `cobter_area_edificada_a` um sobre o outro |
+| C01 | furo menor que o mínimo: quadra fora do polígono, ou sem centroide, dentro da mancha |
+| C02, C03, C04 | dois centroides no mesmo polígono; centroide em cima da linha ou fora da área; em água ou área sem dados |
+| C05 | área unida sem centroide |
+| C06, C07 | vazio grande a conferir; pedaço pequeno de fora na beira de um vazio grande, a conferir |
+| P01, P02 | polígonos um sobre o outro; vizinhos com os mesmos atributos, por unir |
+| P03, P04 | contorno que não segue as linhas; atributo diferente do centroide |
 | M01 | mancha isolada menor que 15.625 m² |
 | A01, A02, A03 | vazio, 9999 ou fora do domínio; contra a regra oficial; precário Sim isolado, a conferir |
-| I01, I02 | construções em polígono sem centroide; centroide em polígono sem construção |
+| I01, I02 | quadra com construções fora da área edificada; quadra sem construção dentro dela |
 | I03, I04 | conjunto construído fora da mancha; vazio grande dentro dela |
 | I05, I06 | delimitador deixa casas fora; delimitador folgado |
 | V01 | visto por você |
 
-Não aponte: canteiro, alça e pistas entre quadras edificadas com centroide; praça, escola ou campo de futebol cercado de quadras; vazio de 15.625 m² ou mais, sem construção, deixado aberto; cada quadra com o seu centroide, que é o que a ferramenta do DSGTools pede.
+Não aponte: canteiro, alça e pistas entre quadras edificadas com centroide; praça, escola ou campo de futebol cercado de quadras; vazio de 15.625 m² ou mais, sem construção, deixado aberto; cada quadra com o seu centroide, num banco feito para o workflow do DSGTools; rua que passa por dentro de uma área unida.
