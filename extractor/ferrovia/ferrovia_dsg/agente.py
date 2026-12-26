@@ -25,13 +25,13 @@ from qgis.PyQt.QtCore import QByteArray, QMetaType, QSize, Qt, QUrl, QUrlQuery, 
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
-from . import atributos as A
+from . import atributos as A, obras as O
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_ferrovia_l"
 GEO = "EPSG:4674"
-AGENTE_HTTP = b"QGIS ferrovia_dsg/0.1"
+AGENTE_HTTP = b"QGIS ferrovia_dsg/0.2"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
 DNIT_FERROVIAS = "vgeo:vw_dif_ferrovias"
@@ -291,11 +291,13 @@ class Ferrovia:
         at = self.rede.arestas
         km = sum(comprimento(self.rede.pts(e)) for e in at) / 1000
         j = self.janelas() if self.est["area"] and self.est["crs"] else {}
+        ob = self.obras() if j else dict(por_olhar=[], cruzamentos_por_decidir=[], obras={})
         return dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, imagem=self.est["imagem"],
                     destino=self.est["destino"], vias=len(at), km=round(km, 2),
                     janelas=j.get("total"), janelas_por_ver=j.get("por_ver"),
                     atributos_presumidos=sum(1 for r in at.values() if self._presumidos(r)),
                     sem_prova_na_imagem=sum(1 for r in at.values() if not r.get("existe")),
+                    obras=len(ob["obras"]), obras_por_olhar=len(ob["por_olhar"]), cruzamentos_por_decidir=len(ob["cruzamentos_por_decidir"]),
                     divergencias=sum(1 for r in at.values() if r.get("div")), planejadas_fora=len(self.est["planejadas"]))
 
     def _area(self, metrica=True):
@@ -321,20 +323,33 @@ class Ferrovia:
         return f
 
     def baixar_osm(self, folga=300):
-        """Baixa as ferrovias do OpenStreetMap da área (também as planejadas, para saber o que NÃO extrair) e carrega no projeto."""
+        """Baixa as ferrovias do OpenStreetMap da área (também as planejadas, para saber o que NÃO extrair) e carrega no projeto.
+
+        Traz junto as ruas, rodovias e águas perto dos trilhos, para achar viaduto, túnel e ponte: obras()."""
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
         cx = f"{b.yMinimum():.6f},{b.xMinimum():.6f},{b.yMaximum():.6f},{b.xMaximum():.6f}"
-        q = f'[out:json][timeout:90];(way["railway"]({cx});way["proposed:railway"]({cx});way["construction:railway"]({cx}););(._;>;);out body;'
+        q = f'[out:json][timeout:90];(way["railway"]({cx});way["proposed:railway"]({cx});way["construction:railway"]({cx});)->.f;(.f;way(around.f:60)["highway"];way(around.f:60)["waterway"];way(around.f:60)["natural"="water"];);(._;>;);out body;'
         try:
             d, origem = json.loads(_busca(OVERPASS, b"data=" + bytes(QUrl.toPercentEncoding(q))).decode("utf-8")), "Overpass"
         except (RuntimeError, ValueError):
             # Overpass fora do ar ou bloqueado: a API principal serve áreas pequenas; divide em quadros
             d, origem = self._osm_api(b), "API do OpenStreetMap"
-        with open(self._arq("osm.json"), "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
-        return dict(servidor=origem, **self._mostra_osm(d))
+        d, perto = self._separa(d)
+        for nome, x in (("osm.json", d), ("osm_entorno.json", perto)):
+            with open(self._arq(nome), "w", encoding="utf-8") as f:
+                json.dump(x, f, ensure_ascii=False)
+        return dict(servidor=origem, vias_e_aguas_perto=sum(e["type"] == "way" for e in perto["elements"]), **self._mostra_osm(d))
+
+    @staticmethod
+    def _separa(d):
+        """(só as ferrovias, só as vias e águas perto delas)."""
+        def trem(t):
+            return A.condicao(t)[0] != "fora"
+        vias = [e for e in d["elements"] if e["type"] == "way" and trem(e.get("tags", {}))]
+        usados = {n for w in vias for n in w["nodes"]}
+        return dict(elements=[e for e in d["elements"] if e["type"] == "node" and e["id"] in usados] + vias), O.entorno(d["elements"], trem)
 
     def _mostra_osm(self, d):
         nos = {e["id"]: e for e in d["elements"] if e["type"] == "node"}
@@ -596,9 +611,7 @@ class Ferrovia:
                 for e in json.loads(_busca(u).decode("utf-8"))["elements"]:
                     if e["type"] in ("node", "way"):
                         vistos[(e["type"], e["id"])] = e
-        vias = [e for (t, _), e in vistos.items() if t == "way" and A.condicao(e.get("tags", {}))[0] != "fora"]
-        usados = {n for w in vias for n in w["nodes"]}
-        return dict(elements=[e for (t, i), e in vistos.items() if t == "node" and i in usados] + vias)
+        return dict(elements=list(vistos.values()))
 
     def _recorta(self, area):
         """Corta na moldura; o ponto de corte vira nó marcado como borda."""
@@ -961,13 +974,17 @@ class Ferrovia:
             self.imagem_incompleta = True
         return q
 
+    def _pintor(self, im, realce):
+        """Desenhador da imagem para as faixas; realce clareia o que está na sombra."""
+        return (lambda *q: O.realca(self._render(*q, [im]))) if realce else (lambda *q: self._render(*q, [im]))
+
     @staticmethod
     def _cor(r):
         """Rosa: tráfego interrompido ou abandonada; azul: dupla ou múltipla; amarelo: simples."""
         a = r["at"]
         return "#ff2fd0" if a.get("situacao_fisica") != 3 else "#00e5ff" if a.get("nr_linhas") in (2, 3) else "#ffe600"
 
-    def ver(self, janela=None, centro=None, lado=None, vetor=True, ids=True, px=1200, limpa_ao_lado=False, absorvidas=False, arquivo=None):
+    def ver(self, janela=None, centro=None, lado=None, vetor=True, ids=True, px=1200, limpa_ao_lado=False, absorvidas=False, arquivo=None, realce=False):
         """Desenha a imagem com a rede por cima e devolve o PNG para o agente OLHAR.
 
         janela: código de janelas(); ou centro=(x, y) em UTM e lado em metros; sem nada, a área inteira. As réguas trazem pixels de 100 em 100; use os
@@ -984,7 +1001,7 @@ class Ferrovia:
         elif not centro:  # a área inteira, para ter a visão geral
             b = self._area().boundingBox()
             centro, lado, janela = (b.center().x(), b.center().y()), max(b.width(), b.height()) * 1.04, "area"
-        base = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        base = self._pintor(self._camada(self.est["imagem"]), realce)(centro[0], centro[1], lado, px)
         nome = arquivo or ("vista_" + (janela or f"{centro[0]:.0f}_{centro[1]:.0f}_{lado:.0f}"))
         esc, meia = px / lado, lado / 2
 
@@ -995,6 +1012,7 @@ class Ferrovia:
             return max(q[0] for q in p) >= centro[0] - meia and min(q[0] for q in p) <= centro[0] + meia and \
                 max(q[1] for q in p) >= centro[1] - meia and min(q[1] for q in p) <= centro[1] + meia
         tot = QImage(px * (2 if limpa_ao_lado else 1), px, QImage.Format.Format_RGB32)
+        tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
         if limpa_ao_lado:
@@ -1093,7 +1111,7 @@ class Ferrovia:
         tot.save(png)
         return dict(png=png, quadros=[f"{e}@{s:.0f}" for e, s in lote], paginas=math.ceil(len(qs) / k), metros_por_pixel=round(lado / px, 3))
 
-    def ver_faixa(self, ids=None, pagina=1, meia=12.0, metros=150.0, px_por_m=8, linhas=6):
+    def ver_faixa(self, ids=None, pagina=1, meia=12.0, metros=150.0, px_por_m=8, linhas=6, realce=False):
         """Imagem esticada ao longo da linha: o eixo desenhado é sempre o meio da faixa (pontos amarelos).
 
         Se a linha está certa, os trilhos correm no meio. Cada fileira cobre 150 m (24 m de largura); os números em cima são os metros desde o
@@ -1120,25 +1138,7 @@ class Ferrovia:
         guarda = []
         for i, (e, s0, s1) in enumerate(lote):
             pts, y0 = self.rede.pts(e), i * (H + topo)
-            n = max(2, int((s1 - s0) * px_por_m))
-            eixo = [ponto_em(pts, s0 + (k + .5) / px_por_m) for k in range(n)]
-            c = np.array([q for q, _ in eixo])
-            d = np.gradient(np.array([ponto_em(pts, max(0, min(comprimento(pts), s0 + (k + .5) / px_por_m)))[0] for k in range(-20, n + 20)]), axis=0)
-            nucleo = np.ones(17) / 17
-            d = np.stack([np.convolve(d[:, j], nucleo, "same") for j in (0, 1)], 1)[20:-20]
-            d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
-            t = (np.arange(H) + .5) / px_por_m - meia
-            X = c[:, 0][None] + t[:, None] * d[:, 1][None]
-            Y = c[:, 1][None] - t[:, None] * d[:, 0][None]
-            cx, cy = (X.min() + X.max()) / 2, (Y.min() + Y.max()) / 2
-            lado = max(X.max() - X.min(), Y.max() - Y.min()) + 4
-            px = min(2400, int(lado * px_por_m))
-            q = self._render(cx, cy, lado, px, [im])
-            a = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), dtype=np.uint32).reshape(px, px)
-            u = ((X - cx + lado / 2) * px / lado).astype(int).clip(0, px - 1)
-            v = ((cy + lado / 2 - Y) * px / lado).astype(int).clip(0, px - 1)
-            b = np.ascontiguousarray(a[v, u])
-            P.drawImage(0, y0 + topo, QImage(b.tobytes(), n, H, n * 4, QImage.Format.Format_RGB32))
+            P.drawImage(0, y0 + topo, O.estica(self._pintor(im, realce), ponto_em, pts, s0, s1, meia, px_por_m))
             P.setPen(QColor("#ffe600"))
             for m in range(0, int(s1 - s0) + 1, 10):
                 P.drawPoint(QPointF(m * px_por_m, y0 + topo + H / 2))
@@ -1182,11 +1182,24 @@ class Ferrovia:
         if mudou:
             return dict(erro=f"Linhas que mudaram depois que a faixa foi desenhada: {sorted(mudou)}. Desenhe de novo com ver_faixa().")
         antes = dict(self.rede.nos)
-        feitos = {}
+        feitos, novas, nos = {}, {}, collections.defaultdict(list)
         for e, l in por.items():
             l.sort()
-            self._desloca(e, [a for a, _ in l], [b for _, b in l])
+            m = novas[e] = self._desloca(e, [a for a, _ in l], [b for _, b in l])
+            nos[self.rede.arestas[e]["a"]].append(m[0])
+            nos[self.rede.arestas[e]["b"]].append(m[-1])
             feitos[e] = round(max(abs(b) for _, b in l), 1)
+        for n, l in nos.items():  # nó comum a duas linhas puxadas: a média, e as duas se acertam nos últimos 30 m
+            self.rede.nos[n] = tuple(sum(c) / len(l) for c in zip(*l))
+        for e, m in novas.items():
+            r, L, s = self.rede.arestas[e], comprimento(m), 0.0
+            da, db = (tuple(u - w for u, w in zip(self.rede.nos[r[k]], q)) for k, q in (("a", m[0]), ("b", m[-1])))
+            q = []
+            for i, z in enumerate(m):
+                s += math.dist(z, m[i - 1]) if i else 0
+                ta, tb = max(0, 1 - s / min(30, L)), max(0, 1 - (L - s) / min(30, L))
+                q.append((z[0] + ta * da[0] + tb * db[0], z[1] + ta * da[1] + tb * db[1]))
+            r["meio"], r["visto"] = simplifica(self._curva(q), 0.2)[1:-1], False
         for no, p in antes.items():  # quem chega num nó movido acompanha
             q = self.rede.nos[no]
             if math.dist(p, q) < 0.01:
@@ -1220,8 +1233,8 @@ class Ferrovia:
         return out
 
     def _desloca(self, e, s, d):
-        """Move a linha para o lado, d metros à direita do sentido do desenho na posição s, com transição suave."""
-        r, pts = self.rede.arestas[e], self.rede.pts(e)
+        """Pontos da linha levada para o lado, d metros à direita do sentido do desenho na posição s, com transição suave."""
+        pts = self.rede.pts(e)
         m, L = [], comprimento(pts)
         for z in self._estacas(pts):
             i = int(np.searchsorted(s, z))
@@ -1233,8 +1246,7 @@ class Ferrovia:
             p, a, b = ponto_em(pts, z)[0], ponto_em(pts, max(0, z - 4))[0], ponto_em(pts, min(L, z + 4))[0]
             h = max(1e-9, math.dist(a, b))
             m.append((p[0] + v * (b[1] - a[1]) / h, p[1] - v * (b[0] - a[0]) / h))
-        self.rede.nos[r["a"]], self.rede.nos[r["b"]] = m[0], m[-1]
-        r["meio"], r["visto"] = simplifica(self._curva(m), 0.2)[1:-1], False
+        return m
 
     @staticmethod
     def _curva(pts, sigma=12.0, passo=4.0):
@@ -1257,6 +1269,32 @@ class Ferrovia:
             self.rede.arestas[e]["meio"] = simplifica(p, 0.2)[1:-1]
         self._guardar("suavizar", ids=ids)
         return dict(ids=ids)
+
+    def suavizar_emendas(self, graus=6.0):
+        """Tira a quebra onde dois trechos se emendam (ponta de viaduto e de túnel, por exemplo), curvando uns 40 m de cada lado."""
+        feitas = {}
+        for n, l in self.rede.liga().items():
+            if len(l) != 2 or l[0][0] == l[1][0]:
+                continue
+            (a, ka), (b, kb) = l
+            p = self.rede.pts(a) if ka == "b" else self.rede.pts(a)[::-1]
+            q = self.rede.pts(b) if kb == "a" else self.rede.pts(b)[::-1]
+            La, Lb = comprimento(p), comprimento(q)
+            u, w = ponto_em(p, max(0, La - 15))[0], ponto_em(q, min(15, Lb))[0]
+            d = math.atan2(w[1] - q[0][1], w[0] - q[0][0]) - math.atan2(q[0][1] - u[1], q[0][0] - u[0])
+            d = abs(math.degrees(math.atan2(math.sin(d), math.cos(d))))
+            if d < graus:
+                continue
+            m = self._curva(p + q[1:])
+            z = projeta(q[0], m)
+            m1, m2 = recorta(m, 0, z[1]), recorta(m, z[1], comprimento(m))
+            ra, rb = self.rede.arestas[a], self.rede.arestas[b]
+            self.rede.nos[n] = m2[0]
+            m1, m2 = simplifica(m1, 0.2)[1:-1], simplifica(m2, 0.2)[1:-1]
+            ra["meio"], rb["meio"] = (m1 if ka == "b" else m1[::-1]), (m2 if kb == "a" else m2[::-1])
+            feitas[n] = dict(vias=[a, b], quebra_graus=round(d), moveu_m=round(z[0], 1))
+        self._guardar("suavizar_emendas", nos=feitas)
+        return dict(emendas=feitas)
 
     def ver_nos(self, janela=None, nos=None, pagina=1, lado=70.0, colunas=4, linhas=4, px=330):
         """Painel com um quadro por nó (cruzamento, mudança de direção ou ponta), para conferir a posição.
@@ -1588,6 +1626,174 @@ class Ferrovia:
         self._guardar("dividir", id=id)
         return dict(vias=es)
 
+    # ------------------------------------------------- viaduto, túnel, ponte
+    def _linhas_ev(self):
+        return {e: (self.rede.pts(e), r["at"].get("tipo_elemento_viario")) for e, r in self.rede.arestas.items()}
+
+    def _cruza(self):
+        """Cruzamentos da rede com rua, rodovia e água do OpenStreetMap, na área, com a decisão já tomada."""
+        if not os.path.exists(self._arq("osm_entorno.json")):
+            return []
+        with open(self._arq("osm_entorno.json"), encoding="utf-8") as f:
+            d = json.load(f)["elements"]
+        with open(self._arq("osm.json"), encoding="utf-8") as f:
+            o = json.load(f)["elements"]
+        t = self._tr("EPSG:4326", self.est["crs"])
+
+        def m(e):
+            p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+            return (p.x(), p.y())
+        pos, trilhos = {e["id"]: m(e) for e in d if e["type"] == "node"}, {e["id"]: m(e) for e in o if e["type"] == "node"}
+        vias = [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
+        area, out = self._area(), []
+        for x in O.cruzamentos(self._linhas_ev(), [v for v in vias if len(v[0]) > 1], trilhos):
+            if area.contains(QgsGeometry.fromPointXY(QgsPointXY(*x["ponto"]))):
+                x["decisao"] = next((v[2] for v in self.est.get("cruz_ok", []) if math.dist(v[:2], x["ponto"]) < 30), None)
+                out.append(x)
+        return out
+
+    def _obras(self):
+        """[(id, dados)] de cada trecho em viaduto, túnel ou ponte."""
+        cr, out = self._cruza(), []
+        for e, r in self.rede.arestas.items():
+            ev = r["at"].get("tipo_elemento_viario")
+            if ev in O.OBRAS:
+                L, meus = comprimento(self.rede.pts(e)), [x for x in cr if x["id"] == e]
+                sob = [x["papel"] for x in meus]
+                out.append((e, dict(tipo=ev, obra=O.nome_tipo(ev), m=round(L), nome=r["at"].get("nome_elemento_viario"), material=r["at"].get("material_construcao_elemento_viario"),
+                                    linha=r["at"].get("nome"), cruza=sorted({f'{x["classe"]} {x["nome"] or "sem nome"}' for x in meus}),
+                                    abaixo_do_minimo=True if L < self.minimo("obra_min_mm") else None, prova=r.get("obra_prova"), sugestao=O.sugere(ev, sob, any(k == "via" for k in sob), L))))
+        return out
+
+    def obras(self):
+        """Viadutos, túneis e pontes da rede, e os cruzamentos com rua e rodovia que ainda pedem decisão.
+
+        por_olhar: obra que veio da fonte e ninguém conferiu: ver_obras(), depois obra(). cruzamentos_por_decidir: a ferrovia cruza
+        uma via e a fonte não diz quem passa por cima: olhe com ver() e use obra() ou sem_obra(). Só da imagem: em ver_faixa() e
+        varrer(), procure sombra de pilares, guarda-corpo, vale atravessado sem aterro e linha que some no morro.
+        """
+        l, cr = self._obras(), self._cruza()
+        vias = [x for x in cr if x["papel"] == "via"]
+        return dict(obras={e: {k: v for k, v in x.items() if v not in (None, [])} for e, x in l}, por_olhar=[e for e, x in l if not x["prova"]],
+                    cruzamentos_por_decidir=[dict(n=i, id=x["id"], via=f'{x["classe"]} {x["nome"] or "sem nome"}', centro=[round(q, 1) for q in x["ponto"]])
+                                             for i, x in enumerate(cr) if x["papel"] == "via" and x["relacao"] == "sem obra" and not x["decisao"]],
+                    cruzamentos_com_via=dict(collections.Counter("decidido: " + x["decisao"] if x["decisao"] else x["relacao"] for x in vias)),
+                    agua_sem_obra=sum(x["papel"] != "via" and x["relacao"] == "sem obra" for x in cr),
+                    aviso="Água sem obra é da subfase de interseção (ponte, bueiro, vau).")
+
+    def ver_obras(self, ids=None, pagina=1, linhas=5, realce=True):
+        """As duas pontas de cada obra, esticadas ao longo da linha: início à esquerda, fim à direita. Olhe se a linha magenta cai onde o
+        viaduto encosta no aterro ou no emboque do túnel. Os números são metros a partir dela: negativos fora, positivos dentro.
+        Para acertar: ajustar_obra(id, inicio=, fim=) com o número lido. Entre duas obras pode não sobrar trecho no meio."""
+        ids = [ids] if isinstance(ids, int) else ids
+        l = [(e, x) for e, x in self._obras() if not ids or e in ids]
+        lote = l[(pagina - 1) * linhas: pagina * linhas]
+        if not lote:
+            return dict(erro="Nenhuma obra nesta página.", paginas=math.ceil(len(l) / linhas))
+        im = self._camada(self.est["imagem"])
+        fs = [(e, f'{e}  {x["obra"]} ({x["tipo"]})  {x["nome"] or "sem nome"}  {x["m"]} m', self.rede.pts(e), [self.rede.pts(k) for k in self.rede.arestas if k != e]) for e, x in lote]
+        png = O.folha(self._pintor(im, realce), ponto_em, fs, self._arq(f"obras_{pagina}.png"))
+        return dict(png=png, paginas=math.ceil(len(l) / linhas), obras={e: x for e, x in lote})
+
+    def obra(self, id, tipo, prova, de=None, ate=None, nome=None, material=None, fonte="imagem", **medidas):
+        """Registra viaduto (302), túnel (101), passagem sob via (102) ou ponte (203) que você viu na imagem.
+
+        Sem de e ate, vale para o trecho inteiro. Com eles (metros lidos em ver_faixa), a linha é dividida e só o pedaço recebe a obra.
+        nome: só se a fonte ou uma placa disser. material: 2 concreto, 3 metal, 4 rocha, 0 desconhecido. medidas (metros, toneladas):
+        largura, vao_livre, gabarito_vertical, carga_suport_maxima, só com fonte.
+        """
+        if tipo not in O.OBRAS:
+            return dict(erro=f"Tipo {tipo} não é obra de ferrovia.", tipos={k: O.nome_tipo(k) for k in O.OBRAS})
+        if len(str(prova or "").strip()) < 8:
+            return dict(erro="Escreva o que a imagem mostra (pilares, sombra, emboque, linha que some no morro...).")
+        if id not in self.rede.arestas:
+            return dict(erro=f"Trecho {id} não existe.")
+        L = comprimento(self.rede.pts(id))
+        de, ate = de or 0.0, L if ate is None else ate
+        if not 0 <= de < ate <= L + 0.5:
+            return dict(erro=f"de e ate têm de ficar entre 0 e {L:.0f} m, com de menor que ate.")
+        q = ponto_em(self.rede.pts(id), ate)[0]
+        e = self.rede.divide(id, ponto_em(self.rede.pts(id), de)[0])[1][-1] if de > 0.05 else id
+        self.rede.divide(e, q)
+        at = dict(tipo_elemento_viario=tipo, posicao_relativa=6 if tipo in (O.TUNEL, O.SOB_VIA) else 3)
+        velho = self.rede.arestas[e]
+        if material is not None:
+            at["material_construcao_elemento_viario"] = material
+        if nome:
+            at["nome_elemento_viario"] = nome
+        x = self._atribui(e, dict(at, **medidas), fonte if fonte.startswith("imagem") else f"imagem+{fonte}")
+        if x:
+            return x
+        velho["obra_prova"] = prova
+        self._guardar("obra", id=e, tipo=tipo, prova=prova)
+        return dict(id=e, m=round(ate - de), por_olhar=len(self.obras()["por_olhar"]))
+
+    def sem_obra(self, n, motivo):
+        """Cruzamento n de obras() em que a ferrovia não tem obra: passagem em nível, a via passa por cima, a via não existe na imagem."""
+        if len(str(motivo or "").strip()) < 5:
+            return dict(erro="Diga o motivo.")
+        cr = self._cruza()
+        for i in [n] if isinstance(n, int) else n:
+            self.est.setdefault("cruz_ok", []).append([*cr[i]["ponto"], motivo])
+        self._guardar("sem_obra", cruzamentos=n, motivo=motivo)
+        return dict(por_decidir=len(self.obras()["cruzamentos_por_decidir"]))
+
+    def ajustar_obra(self, id, inicio=0, fim=0):
+        """Move as pontas da obra ao longo da linha, pelos números de ver_obras(): negativo aumenta a obra, positivo encurta."""
+        r = self.rede.arestas.get(id)
+        if not r or r["at"].get("tipo_elemento_viario") not in O.OBRAS:
+            return dict(erro=f"{id} não é viaduto, túnel nem ponte.")
+        for k, d in (("a", inicio), ("b", fim)):
+            if not d:
+                continue
+            viz = [x for x in self.rede.liga()[r[k]] if x[0] != id]
+            if len(viz) != 1:
+                return dict(erro=f'A ponta {"inicial" if k == "a" else "final"} não tem um só vizinho: use redesenhar() ou dividir().')
+            f, kf = viz[0]
+            v = self.rede.arestas[f]
+            p = self.rede.pts(f) if kf == "b" else self.rede.pts(f)[::-1]
+            q = self.rede.pts(id) if k == "a" else self.rede.pts(id)[::-1]
+            Lf, tudo = comprimento(p), p + q[1:]
+            if not 1 < Lf + d < comprimento(tudo) - 1:
+                return dict(erro=f"{d} m passa do fim do trecho vizinho {f} ({Lf:.0f} m) ou da própria obra.")
+            m1, m2 = recorta(tudo, 0, Lf + d), recorta(tudo, Lf + d, comprimento(tudo))
+            self.rede.nos[r[k]] = m2[0]
+            v["meio"] = m1[1:-1] if kf == "b" else m1[1:-1][::-1]
+            r["meio"] = m2[1:-1] if k == "a" else m2[1:-1][::-1]
+        self._guardar("ajustar_obra", id=id, inicio=inicio, fim=fim)
+        return dict(id=id, m=round(comprimento(self.rede.pts(id))))
+
+    def curvar_tunel(self, id):
+        """Troca o traçado do túnel por uma curva só entre os dois emboques, na direção em que a linha entra e sai.
+
+        Dentro do morro nada se vê. Use quando a fonte desenhou o túnel com ângulos que trem não faz; o traçado continua estimado.
+        """
+        r = self.rede.arestas.get(id)
+        if not r or r["at"].get("tipo_elemento_viario") not in (O.TUNEL, O.SOB_VIA):
+            return dict(erro=f"{id} não é túnel.")
+        p, L = self.rede.pts(id), comprimento(self.rede.pts(id))
+        dirs = []
+        for k, meu in (("a", p), ("b", p[::-1])):  # direção de quem entra no túnel por cada ponta
+            viz = [x for x in self.rede.liga()[r[k]] if x[0] != id]
+            if len(viz) == 1:
+                q = self.rede.pts(viz[0][0]) if viz[0][1] == "b" else self.rede.pts(viz[0][0])[::-1]
+                u, w = ponto_em(q, max(0, comprimento(q) - 25))[0], q[-1]
+            else:
+                u, w = meu[0], ponto_em(meu, min(L, 50))[0]
+            h = max(1e-9, math.dist(u, w))
+            dirs.append(((w[0] - u[0]) / h, (w[1] - u[1]) / h))
+        c, n = math.dist(p[0], p[-1]), max(4, round(L / 10))
+        a, b, da, db = p[0], p[-1], [x * c for x in dirs[0]], [-x * c for x in dirs[1]]
+        m = []
+        for i in range(1, n):
+            t = i / n
+            f = (2 * t**3 - 3 * t * t + 1, t**3 - 2 * t * t + t, 3 * t * t - 2 * t**3, t**3 - t * t)
+            m.append(tuple(f[0] * a[j] + f[1] * da[j] + f[2] * b[j] + f[3] * db[j] for j in (0, 1)))
+        r["meio"] = simplifica([a] + m + [b], 0.2)[1:-1]
+        muda = max(projeta(q, p)[0] for q in self.rede.pts(id))
+        self._guardar("curvar_tunel", id=id)
+        return dict(id=id, m=round(comprimento(self.rede.pts(id))), mudou_ate_m=round(muda, 1))
+
     def excluir(self, ids, motivo):
         """Tira linhas que não existem na imagem ou não são desta subfase. O motivo vai para o relatório."""
         for e in [ids] if isinstance(ids, int) else ids:
@@ -1803,20 +2009,23 @@ class Ferrovia:
                 continue
             for x in l:
                 d = min(180 - abs(math.degrees(math.atan2(math.sin(rumo[x] - rumo[y]), math.cos(rumo[x] - rumo[y])))) for y in l if y != x)
-                if d > self.par["chave_graus"]["valor"]:
-                    erros.append(("rede", f"Entroncamento com {d:.0f}° de quebra: o ramal tem de sair na direção da linha", x[0], self.rede.nos[n]))
+                if d > self.par["quebra_graus" if len(l) == 2 else "chave_graus"]["valor"]:
+                    erros.append(("rede", f"Quebra de {d:.0f}° na emenda de dois trechos: use suavizar_emendas()" if len(l) == 2 else f"Entroncamento com {d:.0f}° de quebra: o ramal tem de sair na direção da linha", x[0], self.rede.nos[n]))
             if len(l) == 2 and l[0][0] != l[1][0]:
                 a, b = (at_[k]["at"] for k, _ in l)
                 for k in ("bitola", "concessionaria", "eletrificada"):
                     if a.get(k) != b.get(k):
                         erros.append(("incomum", f"{k} muda no meio da linha, sem entroncamento: confirme", l[0][0], self.rede.nos[n]))
-        for e, r in at_.items():
-            if r["at"].get("tipo_elemento_viario") == 203 and not str(r["fonte"].get("tipo_elemento_viario")).startswith(("imagem", "decidido")):
-                erros.append(("incomum", "tipo_elemento_viario 203 (ponte) veio da fonte: sobre rua ou rodovia o certo é viaduto (302); olhe e use atribuir()", e,
-                              ponto_em(self.rede.pts(e), comprimento(self.rede.pts(e)) / 2)[0]))
         soltas = [(n, l[0][0]) for n, l in g.items() if len(l) == 1]
         area = self._area()  # a geometria precisa continuar viva enquanto se lê o contorno
         borda = QgsGeometry(area.constGet().boundary())
+        for e, q, viz in O.soltas(self._linhas_ev()):
+            z = QgsGeometry.fromPointXY(QgsPointXY(*q))
+            if area.contains(z) and borda.distance(z) > 1:
+                erros.append(("incomum", "Viaduto ou túnel encosta direto em outra obra: confirme" if viz == "obra" else "Viaduto ou túnel com a ponta solta: falta o trecho seguinte", e, q))
+        for e, x in self._obras():
+            if x["sugestao"] and x["prova"] is None:
+                erros.append(("incomum", f'tipo_elemento_viario {x["tipo"]}: {x["sugestao"][1]}', e, ponto_em(self.rede.pts(e), comprimento(self.rede.pts(e)) / 2)[0]))
         for n, eu in soltas:
             q = self.rede.nos[n]
             if borda.distance(QgsGeometry.fromPointXY(QgsPointXY(*q))) < 0.5:
@@ -1844,7 +2053,8 @@ class Ferrovia:
         self._corte_final()
         val, sit = self.validar(), self.situacao()
         pend = {k: v for k, v in dict(erros=val["erros"], janelas_por_ver=sit["janelas_por_ver"], atributos_presumidos=val["presumidos"],
-                                              sem_prova_na_imagem=sit["sem_prova_na_imagem"], divergencias=sit["divergencias"]).items() if v}
+                                              sem_prova_na_imagem=sit["sem_prova_na_imagem"], obras_por_olhar=sit["obras_por_olhar"],
+                                              cruzamentos_por_decidir=sit["cruzamentos_por_decidir"], divergencias=sit["divergencias"]).items() if v}
         if pend and not mesmo_com_pendencias:
             return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend)
         c = self._camada(self.est["destino"])
@@ -1924,7 +2134,7 @@ class Ferrovia:
             at = {k: _limpo(f[k]) for k in campos}
             for k, p in enumerate(partes):
                 p = [(q.x(), q.y()) for q in p]
-                e = self.rede.nova_aresta(no(p[0]), no(p[-1]), p[1:-1], at, {x: "banco" for x in campos}, origem="banco", visto=False, existe="já estava no banco")
+                e = self.rede.nova_aresta(no(p[0]), no(p[-1]), p[1:-1], at, {x: "banco" for x in campos}, origem="banco", visto=False, existe="já estava no banco", obra_prova="já estava no banco")
                 if k == 0:
                     self.rede.arestas[e]["id_banco"] = str(f["id"])
                     if "geocodigo" in c.fields().names():
@@ -1990,6 +2200,12 @@ class Ferrovia:
         for e, a in r.arestas.items():
             g[a.get("existe") or "SEM PROVA NA IMAGEM"].append(e)
         t += [f"- {k}: trechos {', '.join(map(str, l))}" for k, l in g.items()]
+        ob, mat = self._obras(), dom["material_construcao_elemento_viario"]
+        t += ["", "## Viadutos, túneis e pontes", ""]
+        t += ["| Trecho | Tipo | Nome | Material | m | Cruza | Prova |", "|---|---|---|---|---|---|---|"] if ob else ["Nenhum na área."]
+        t += [f'| {e} | {x["tipo"]} {x["obra"]} | {x["nome"] or "-"} | {mat.get(str(x["material"]), "-")} | {x["m"]}{" (abaixo do mínimo)" if x["m"] < self.minimo("obra_min_mm") else ""} | {", ".join(x["cruza"]) or "-"} | {x["prova"] or "NÃO CONFERIDA"} |' for e, x in ob]
+        cr = collections.Counter(x["decisao"] or x["relacao"] for x in self._cruza() if x["papel"] == "via")
+        t += ["", "Cruzamentos com rua e rodovia: " + (", ".join(f"{k} ({n})" for k, n in cr.most_common()) or "nenhum na fonte") + "."]
         t += ["", "## Decisões onde as fontes divergem", ""] + (self._decisoes() or ["Nenhuma."])
         t += [f'- EM ABERTO: {x["campo"]}: DNIT {x["dnit"]}; OpenStreetMap {x["osm"]}; trechos {x["vias"]}' for x in self.divergencias()]
         t += ["", "## Atributos preenchidos", "", "| Atributo | Preenchidos | Vazios | Valores | De onde veio |", "|---|---|---|---|---|"]
@@ -2039,6 +2255,8 @@ class Ferrovia:
             return QgsGeometry.unaryUnion([QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in l]).buffer(w, 6) for l in ls] or [QgsGeometry.fromWkt("Polygon EMPTY")])
         nossa = faixa([self.rede.pts(e) for e in self.rede.arestas], folga)
         eixo = faixa([self.rede.pts(e) for e in self.rede.arestas], self.minimo("separacao_linhas_mm") + 5)
+        movida = faixa([self.rede.pts(e) for e in self.rede.arestas], 45).combine(
+            faixa([self.rede.pts(e) for e, r in self.rede.arestas.items() if r["at"].get("tipo_elemento_viario") in (O.TUNEL, O.SOB_VIA)], 100))
         contadas = {str(x["origem"]) for x in self.est["absorvidas"]}
         motivos = collections.defaultdict(set)
         for x in self.est["excluidas"]:
@@ -2064,6 +2282,12 @@ class Ferrovia:
                 f2 = 0 if r2.isEmpty() else r2.length()
                 res["contada em nr_linhas da linha principal"] += f - f2
                 r, f = r2, f2
+            if f > 8:
+                # a linha da fonte que foi levada para os trilhos continua inteira ao lado da nossa
+                q = r.difference(movida) if str(w["id"]) not in contadas and str(w["id"]) not in motivos else r
+                fq = 0 if q.isEmpty() else q.length()
+                res["extraída, levada da posição da fonte para os trilhos da imagem"] += f - fq
+                r, f = q, fq
             if f > 8:
                 m = "; ".join(sorted(motivos.get(str(w["id"]), []))) or ("linha de pátio que acompanhava outra que foi retirada" if str(w["id"]) in contadas else "SEM MOTIVO REGISTRADO")
                 res["retirada: " + m] += f

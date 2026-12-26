@@ -45,6 +45,7 @@ VETOR = {
     "E18": ("Ferrovia que não existe", True, {"F02", "V01"}),
     "E19": ("Ramal sai em ângulo reto", False, {"R11"}),
     "E20": ("Id repetido", False, {"G07"}),
+    "E21": ("Ponta de viaduto ou túnel fora do lugar, 25 a 60 m", True, {"F09", "I02", "V01"}),
 }
 
 
@@ -81,6 +82,13 @@ ATRIB = {
     "A19": ("Trem classificado como metrô", False, "tipo", trem, lambda a, r, n: 8),
     "A20": ("Trilho em arruamento", False, "em_arruamento", trem, lambda a, r, n: 1),
     "A21": ("Linha abandonada dada como construída", True, "situacao_fisica", lambda a: a["situacao_fisica"] == 1, lambda a, r, n: 3),
+    "A23": ("Viaduto trocado por túnel, ou túnel por viaduto", True, "tipo_elemento_viario", lambda a: a["tipo_elemento_viario"] in (101, 302), lambda a, r, n: {101: 302, 302: 101}[a["tipo_elemento_viario"]]),
+    "A24": ("Viaduto sobre via ou vale classificado como ponte", True, "tipo_elemento_viario", lambda a: a["tipo_elemento_viario"] == 302, lambda a, r, n: 203),
+    "A25": ("Nome de outro viaduto", True, "nome_elemento_viario", lambda a: a["nome_elemento_viario"], lambda a, r, n: r.choice([x for x in ("Viaduto Pesseguinho", "Viaduto Mula Preta", "Viaduto 13", "Viaduto 11") if x != a["nome_elemento_viario"]])),
+    "A26": ("Nome do viaduto apagado", True, "nome_elemento_viario", lambda a: a["nome_elemento_viario"], lambda a, r, n: None),
+    "A27": ("Viaduto de concreto dado como de metal", True, "material_construcao_elemento_viario", lambda a: a["tipo_elemento_viario"] == 302 and a["material_construcao_elemento_viario"] == 2, lambda a, r, n: 3),
+    "A28": ("Viaduto na superfície", False, "posicao_relativa", lambda a: a["tipo_elemento_viario"] == 302, lambda a, r, n: 2),
+    "A29": ("Túnel elevado", False, "posicao_relativa", lambda a: a["tipo_elemento_viario"] == 101, lambda a, r, n: 3),
     "A22": ("Subterrânea sem túnel", False, "posicao_relativa", lambda a: sem_obra(a) and a["posicao_relativa"] == 2, lambda a, r, n: 6),
 }
 # a coerência com outro campo pode ser apontada no outro campo
@@ -354,6 +362,28 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None, osm=None, por_
                     antes_nome[0] = None
                     nota(cod, p, [w], "fora do banco", f"{C.comprimento(p):.0f} m de linha planejada, desenhada como construída")
                     return
+        elif cod == "E21":
+            # a ponta comum à obra e ao trecho seguinte anda ao longo da linha; o traçado não muda
+            l = []
+            for (v, k), n in M.de.items():
+                viz = [x for x in M.liga[n] if x != (v, k)]
+                if C._obra(V[v]) and len(viz) == 1 and not C._obra(V[viz[0][0]]) and livre(v, viz[0][0]) and comp(v) > 90 and borda(M.nos[n]) > 90:
+                    l.append((v, k, viz[0]))
+            if l:
+                v, k, (w, kw) = R.choice(l)
+                cresce = comp(w) > 90 and R.random() < .5
+                d = R.uniform(25, min(60, comp(w if cresce else v) - 25))
+                de, para = (w, v) if cresce else (v, w)
+                kd, kp = (kw, k) if cresce else (k, kw)
+                p = V[de]["pts"] if kd else V[de]["pts"][::-1]
+                q = V[para]["pts"] if kp else V[para]["pts"][::-1]
+                L = C.comprimento(p)
+                sai = C.recorta(p, L - d, L)
+                p, q = C.recorta(p, 0, L - d), q + sai[::-1][1:]
+                p[-1] = q[-1]
+                V[de]["pts"], V[para]["pts"] = (p if kd else p[::-1]), (q if kp else q[::-1])
+                antes_nome[0] = V[v]["at"]["nome"]
+                nota(cod, [q[-1]], [v], "ponta no encontro ou no emboque", f"obra {'cresceu' if cresce else 'encolheu'} {d:.0f} m sobre a linha")
         elif cod == "E16":
             s = sorteia([(v, k) for (v, k), n in M.de.items() if grau[n] == 1 and borda(M.nos[n]) < .1 and comp(v) > 40])
             if s:
@@ -370,9 +400,10 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None, osm=None, por_
                 gab.append(dict(cod=cod, erro=VETOR[cod][0], visual=False, campo=None, geom=[C.meio(V[b_]["pts"])], chaves=[a, b_], nome=antes_nome[0], antes="ids diferentes", depois="mesmo id"))
         else:
             _, _, campo, cond, val = ATRIB[cod]
-            pares = {"A3": {"administracao", "concessionaria"}, "A17": {"administracao", "concessionaria"}, "A19": {"tipo", "eletrificada"}, "A15": {"tipo_elemento_viario", "posicao_relativa", "material_construcao_elemento_viario"}}
+            pares = {"A3": {"administracao", "concessionaria"}, "A17": {"administracao", "concessionaria"}, "A19": {"tipo", "eletrificada"}, "A15": {"tipo_elemento_viario", "posicao_relativa", "material_construcao_elemento_viario"},
+                     "A23": {"tipo_elemento_viario", "posicao_relativa"}}
             meus = pares.get(cod, {campo})
-            v = sorteia_a([v for v in V if len(campos[v]) < por_linha and not meus & campos[v] and cond(V[v]["at"]) and comp(v) > (12 if cod == "A14" else 60) and borda(C.meio(V[v]["pts"])) > 15])
+            v = sorteia_a([v for v in V if len(campos[v]) < por_linha and not meus & campos[v] and cond(V[v]["at"]) and comp(v) > (12 if cod == "A14" or "elemento" in campo or cod == "A28" else 60) and borda(C.meio(V[v]["pts"])) > 15])
             if v is not None:
                 a = V[v]["at"]
                 n = val(a, R, ruas)
@@ -382,12 +413,14 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None, osm=None, por_
                 campos[v] |= meus - {campo}
                 if cod == "A15":
                     a.update(material_construcao_elemento_viario=0, posicao_relativa=3)
+                elif cod == "A23":
+                    a["posicao_relativa"] = 3 if n == 302 else 6
                 elif cod == "A14":
                     a.update(material_construcao_elemento_viario=97, posicao_relativa=2)
     def sorteia_a(l):
         return R.choice(l) if l else None
     # os que tiram ou dividem linhas vêm antes; atributos por último
-    ordem = [k for k in ("E11", "E09", "E03", "E01", "E02", "E16", "E14", "E19", "E18", "E06", "E12", "E13", "E07", "E04", "E05", "E08", "E15", "E17", "E10", "E20") + tuple(ATRIB) if not so or k in so]
+    ordem = [k for k in ("E11", "E09", "E03", "E01", "E02", "E16", "E14", "E19", "E18", "E06", "E12", "E13", "E07", "E04", "E05", "E08", "E15", "E17", "E10", "E20", "E21") + tuple(ATRIB) if not so or k in so]
     for cod in ordem:
         um(cod)
     # regrava embaralhado

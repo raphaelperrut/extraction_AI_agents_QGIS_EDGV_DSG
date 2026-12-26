@@ -32,8 +32,13 @@ def chave(t):
 
 
 def parecido(a, b):
-    a, b = chave(a), chave(b)
-    return difflib.SequenceMatcher(None, a, b).ratio() if a and b else 0.0
+    """Semelhança de 0 a 1. A mesma linha escrita da outra ponta (Roca Sales-Passo Fundo, Passo Fundo-Roca Sales) conta como igual."""
+    x, y = chave(a), chave(b)
+    if not x or not y:
+        return 0.0
+    m = re.match(r"\s*(linha|ramal|ferrovia)?\s*(.+?)\s*-\s*(.+?)\s*$", str(b), re.I)
+    volta = chave(f"{m.group(1) or ''} {m.group(3)}-{m.group(2)}") if m else y
+    return max(difflib.SequenceMatcher(None, x, k).ratio() for k in (y, volta))
 
 
 def nome_proprio(texto):
@@ -153,6 +158,8 @@ def do_osm(tags, modelo, tabela):
         poe("tipo_elemento_viario", 101)
         a["material_construcao_elemento_viario"] = 0
         poe("posicao_relativa", 6)
+        if nome_proprio(tags.get("tunnel:name")):
+            poe("nome_elemento_viario", nome_proprio(tags["tunnel:name"]))
     t = re.match(r"\d+", str(tags.get("tracks") or ""))
     extras = dict(osm_railway=rw, servico=tags.get("service"), uso=tags.get("usage"), ramo=tags.get("branch"),
                   nomes=[x for x in (tags.get("official_name"), tags.get("name"), tags.get("old_name"), tags.get("description")) if x],

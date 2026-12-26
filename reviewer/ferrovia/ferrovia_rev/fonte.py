@@ -10,11 +10,11 @@ from qgis.core import QgsBlockingNetworkRequest, QgsGeometry, QgsPointXY, QgsPro
 from qgis.PyQt.QtCore import QByteArray, QUrl, QUrlQuery
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
-from . import atributos as A
+from . import atributos as A, obras as O
 from .checagens import Indice, _junta, _obra, _v, comprimento, contorno, dif_angulo, meio, ponto_em, projeta, recorta
 
 GEO = "EPSG:4674"
-AGENTE_HTTP = b"QGIS ferrovia_rev/0.1"
+AGENTE_HTTP = b"QGIS ferrovia_rev/0.2"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
 DNIT_FERROVIAS = "vgeo:vw_dif_ferrovias"
@@ -45,18 +45,27 @@ class Fonte:
     """Comparações com as fontes (herdada por Revisor)."""
 
     def baixar_osm(self, folga=300):
-        """Baixa as ferrovias do OpenStreetMap da área, inclusive as planejadas, em obra e removidas, e guarda em osm.json."""
+        """Baixa as ferrovias do OpenStreetMap da área, inclusive as planejadas, em obra e removidas, e guarda em osm.json.
+
+        Traz junto as ruas, rodovias e águas perto dos trilhos (osm_entorno.json), para conferir viadutos e túneis."""
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
         r = f"({b.yMinimum():.6f},{b.xMinimum():.6f},{b.yMaximum():.6f},{b.xMaximum():.6f})"
-        q = f'[out:json][timeout:90];(way["railway"]{r};way[~"railway$"~"."]{r};);(._;>;);out body;'
+        q = f'[out:json][timeout:90];(way["railway"]{r};way[~"railway$"~"."]{r};);->.f;(.f;way(around.f:60)["highway"];way(around.f:60)["waterway"];way(around.f:60)["natural"="water"];);(._;>;);out body;'
         try:
             d, origem = json.loads(_busca(OVERPASS, b"data=" + bytes(QUrl.toPercentEncoding(q))).decode("utf-8")), "Overpass"
         except (RuntimeError, ValueError):
             d, origem = self._osm_api(b), "API do OpenStreetMap"
-        with open(self._arq("osm.json"), "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False)
+        def trem(t):
+            return A.condicao(t)[0] != "fora"
+        perto = O.entorno(d["elements"], trem)
+        vias = [e for e in d["elements"] if e["type"] == "way" and trem(e.get("tags", {}))]
+        usados = {n for w in vias for n in w["nodes"]}
+        d = dict(elements=[e for e in d["elements"] if e["type"] == "node" and e["id"] in usados] + vias)
+        for nome, x in (("osm.json", d), ("osm_entorno.json", perto)):
+            with open(self._arq(nome), "w", encoding="utf-8") as f:
+                json.dump(x, f, ensure_ascii=False)
         self._guardar("baixar_osm", servidor=origem)
         c = collections.Counter(A.condicao(e.get("tags", {}))[0] for e in d["elements"] if e["type"] == "way")
         return dict(servidor=origem, linhas={k: n for k, n in c.items() if k != "fora"})
@@ -74,9 +83,7 @@ class Fonte:
                 for e in json.loads(_busca(u).decode("utf-8"))["elements"]:
                     if e["type"] in ("node", "way"):
                         vistos[(e["type"], e["id"])] = e
-        vias = [e for (t, _), e in vistos.items() if t == "way" and A.condicao(e.get("tags", {}))[0] != "fora"]
-        usados = {n for w in vias for n in w["nodes"]}
-        return dict(elements=[e for (t, i), e in vistos.items() if t == "node" and i in usados] + vias)
+        return dict(elements=list(vistos.values()))
 
     def baixar_dnit(self, camada=DNIT_FERROVIAS, folga=1500):
         """Baixa do servidor do DNIT as ferrovias da área: concessionária, bitola, nome da linha e se o tráfego está interrompido.
@@ -180,6 +187,7 @@ class Fonte:
         iv = Indice([(f, v["pts"]) for f, v in self.vias.items()])
         iu = Indice([(i, p) for i, (p, _) in enumerate(uteis)])
         outras = {c: Indice([(i, p) for i, (p, _, k) in enumerate(linhas) if k == c]) for c in ("obra", "planejada", "removida")}
+        tunel = self.par["tunel_raio_m"]["valor"]
         sep, minimo, fora_min = self.minimo("separacao_linhas_mm"), self.minimo("ponta_solta_min_mm"), 0.0
         # ---- falta
         faltas = []
@@ -187,7 +195,8 @@ class Fonte:
             L = comprimento(p)
             n = max(2, int(L // 5))
             am = [ponto_em(p, L * (k + .5) / n) for k in range(n)]
-            livre = [self._dentro(q) and not any(d <= sep and dif_angulo(a, a2) < 25 or d <= 4 for d, _, _, _, a2 in iv.perto(q, sep)) for q, a in am]
+            longe = max(sep, tunel) if O.sim(t, "tunnel") else sep
+            livre = [self._dentro(q) and not any(d <= sep and dif_angulo(a, a2) < 25 or d <= 4 or d <= longe and _obra(self.vias[f]) for d, f, _, _, a2 in iv.perto(q, longe)) for q, a in am]
             for k0, k1, x in _series(livre):
                 if x and (k1 - k0) * L / n >= 25:
                     faltas.append((recorta(p, L * k0 / n, L * k1 / n), t))
@@ -218,11 +227,12 @@ class Fonte:
             p, at, L = v["pts"], v["at"], comprimento(v["pts"])
             n = max(3, int(L // 8))
             am = [ponto_em(p, L * (k + .5) / n) for k in range(n)]
+            raio = 20 if not _obra(v) else tunel if at.get("tipo_elemento_viario") in (O.TUNEL, O.SOB_VIA) else self.par["obra_raio_m"]["valor"]
             tipo = []
             for q, a in am:
                 if not self._dentro(q):
                     tipo.append("fora")
-                elif any(dif_angulo(a, a2) < 30 or d < 5 for d, _, _, _, a2 in iu.perto(q, 20)):
+                elif any(dif_angulo(a, a2) < 30 or d < 5 for d, _, _, _, a2 in iu.perto(q, raio)):
                     tipo.append("ok")
                 else:
                     tipo.append(next((c for c in ("planejada", "obra", "removida") if any(dif_angulo(a, a2) < 30 for _, _, _, _, a2 in outras[c].perto(q, 30))), "nada"))
@@ -241,18 +251,7 @@ class Fonte:
                 a, b = self._compara_atributos(f, v, am, uteis, iu, iv, dnit, sep)
                 out += a
                 brigas += b
-        # ---- pontes e túneis da fonte que o banco não tem
-        ja = set()
-        for p, t in uteis:
-            ponte = t.get("bridge") not in (None, "no")
-            if not ponte and t.get("tunnel") in (None, "no"):
-                continue
-            q, a = ponto_em(p, comprimento(p) / 2)
-            viz = [x for x in iv.perto(q, 15) if dif_angulo(a, x[4]) < 30]
-            if self._dentro(q) and viz and not _obra(self.vias[viz[0][1]]) and not any(math.dist(q, x) < sep for x in ja):
-                ja.add(q)
-                out.append(dict(cod="F04", grav="confirmar", tipo="p", geom=viz[0][3], vias=[viz[0][1]], campo="tipo_elemento_viario",
-                                desc=f"tipo_elemento_viario: 97; a fonte traz {'ponte ou viaduto' if ponte else 'túnel'} aqui, com {comprimento(p):.0f} m"))
+        out += self._compara_obras(uteis)
         self._entra(out, "F")
         self.est["brigas"] = brigas
         self._guardar("comparar_fonte", osm=len(uteis), dnit=len(dnit), apontamentos=len(out))
@@ -260,6 +259,130 @@ class Fonte:
         return dict(linhas_da_fonte=dict(c), linhas_do_dnit=len(dnit) or "não carregado: use baixar_dnit() ou usar_dnit(arquivo)",
                     apontamentos=dict(collections.Counter(x["cod"] for x in out)), fontes_em_contradicao=brigas, menor_que_o_minimo_m=round(fora_min),
                     proximo="triagem(): confira na imagem")
+
+    def cruzamentos(self):
+        """Onde as linhas do banco cruzam rua, rodovia e água da fonte, na área."""
+        try:
+            with open(self._arq("osm_entorno.json"), encoding="utf-8") as f:
+                d = json.load(f)["elements"]
+            with open(self._arq("osm.json"), encoding="utf-8") as f:
+                o = json.load(f)["elements"]
+        except FileNotFoundError:
+            return []
+        t = self._tr("EPSG:4326", self.est["crs"])
+
+        def m(e):
+            p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+            return (p.x(), p.y())
+        pos, trilhos = ({e["id"]: m(e) for e in x if e["type"] == "node"} for x in (d, o))
+        vias = [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
+        return [x for x in O.cruzamentos({f: (v["pts"], v["at"].get("tipo_elemento_viario")) for f, v in self.vias.items()}, [v for v in vias if len(v[0]) > 1], trilhos)
+                if self._dentro(x["ponto"])]
+
+    def _compara_obras(self, uteis):
+        """Viadutos, túneis e pontes do banco contra a fonte: falta, sobra, tipo, pontas e nome."""
+        raio, lim, out = self.par["obra_raio_m"]["valor"], self.par["obra_ponta_m"]["valor"], []
+
+        def ap(cod, p, f, desc, campo=None):
+            out.append(dict(cod=cod, grav="confirmar", tipo="p", geom=p, vias=[f], campo=campo, desc=desc))
+
+        def grupo(ev):
+            return "tunel" if ev in (O.TUNEL, O.SOB_VIA) else "ponte" if ev in O.OBRAS else None
+
+        def emenda(l):
+            """Pedaços do mesmo grupo que se encostam são uma obra só: [(pontos, grupo, [itens])]."""
+            l, mudou = [list(x) for x in l], True
+            while mudou:
+                mudou = False
+                for i, a in enumerate(l):
+                    for b in l[i + 1:]:
+                        if a[1] != b[1]:
+                            continue
+                        for p, q in ((a[0], b[0]), (a[0][::-1], b[0]), (a[0], b[0][::-1]), (a[0][::-1], b[0][::-1])):
+                            if math.dist(p[-1], q[0]) < 0.5:
+                                a[0], a[2], mudou = p + q[1:], a[2] + b[2], True
+                                l.remove(b)
+                                break
+                        if mudou:
+                            break
+                    if mudou:
+                        break
+            return l
+
+        def junto(p, q, raio):
+            """Parte de p que corre ao lado de q."""
+            L, Lq = comprimento(p), comprimento(q) - 1e-6
+            n = max(4, int(L // 10))
+            ok = 0
+            for k in range(n):
+                z, a = ponto_em(p, L * (k + .5) / n)
+                d, s, _, a2 = projeta(z, q)
+                ok += d <= raio and 0 < s < Lq and dif_angulo(a, a2) < 35  # quem só está depois da ponta não está ao lado
+            return ok / n
+        fonte = emenda([(list(p), "tunel" if O.sim(t, "tunnel") else "ponte", [t]) for p, t in uteis if O.sim(t, "tunnel") or O.sim(t, "bridge")])
+        banco = emenda([(list(v["pts"]), grupo(v["at"].get("tipo_elemento_viario")), [f]) for f, v in self.vias.items() if _obra(v) and grupo(v["at"].get("tipo_elemento_viario"))])
+        casadas, faltam = set(), []
+        for p, g, ts in fonte:
+            L = comprimento(p)
+            dentro = [z for z in (ponto_em(p, L * k / 20)[0] for k in range(21)) if self._dentro(z)]
+            if not dentro:
+                continue
+            nome_t = "túnel" if g == "tunel" else "ponte ou viaduto"
+            r = self.par["tunel_raio_m"]["valor"] if g == "tunel" else raio
+            par = max(((max(junto(p, b[0], r), junto(b[0], p, r)), i) for i, b in enumerate(banco)), default=(0, None))
+            # linhas lado a lado: a obra pode estar marcada só na vizinha
+            z, a = ponto_em(p, L / 2)
+            lado = [(projeta(z, v["pts"]), _obra(v)) for v in self.vias.values()] if self._dentro(z) else []
+            lado = sorted((x[0], o) for x, o in lado if x[0] <= raio and dif_angulo(a, x[3]) < 35)
+            na_vizinha = par[0] >= 0.4 and lado and not lado[0][1] and lado[0][0] < 10 and any(o and d > lado[0][0] + 3 for d, o in lado)
+            if par[0] < 0.4 or na_vizinha:
+                if not self._dentro(z):
+                    z = dentro[len(dentro) // 2]
+                    a = projeta(z, p)[3]
+                perto = [(projeta(z, v["pts"]), f) for f, v in self.vias.items() if not _obra(v)]
+                perto = sorted((x[0], f, x[2]) for x, f in perto if x[0] <= raio and dif_angulo(a, x[3]) < 35)
+                if perto and not any(math.dist(perto[0][2], q) < self.minimo("separacao_linhas_mm") for q in faltam):
+                    faltam.append(perto[0][2])
+                    ap("F04", perto[0][2], perto[0][1], f"tipo_elemento_viario: 97; a fonte traz {nome_t} aqui, com {L:.0f} m"
+                       + (f"; o trecho tem {T:.0f} m: divida nas pontas certas" if abs((T := comprimento(self.vias[perto[0][1]]["pts"])) - L) >= lim else ""), "tipo_elemento_viario")
+                continue
+            q, gb, ids = banco[par[1]]
+            casadas.add(par[1])
+            ev = self.vias[ids[0]]["at"]["tipo_elemento_viario"]
+            if gb != g:
+                if any(x["cod"] == "F08" and x["vias"] == [ids[0]] for x in out):
+                    continue
+                ap("F08", ponto_em(q, comprimento(q) / 2)[0], ids[0], f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a fonte traz {nome_t}", "tipo_elemento_viario")
+                continue
+            if math.dist(p[0], q[0]) + math.dist(p[-1], q[-1]) > math.dist(p[0], q[-1]) + math.dist(p[-1], q[0]):
+                p = p[::-1]
+            for a, b, dir_ in ((p[0], q[0], ponto_em(p, 0)[1] + math.pi), (p[-1], q[-1], ponto_em(p, L)[1])):
+                d = (b[0] - a[0]) * math.cos(dir_) + (b[1] - a[1]) * math.sin(dir_)  # positivo: a obra do banco passa da ponta da fonte
+                if abs(d) >= lim and self._dentro(b) and self._borda(b) > lim and self._dentro(a) and self._borda(a) > lim:
+                    f = min(ids, key=lambda k: min(math.dist(b, z) for z in (self.vias[k]["pts"][0], self.vias[k]["pts"][-1])))
+                    ap("F09", b, f, f"{O.nome_tipo(ev).capitalize()} {ev}: ponta {abs(d):.0f} m {'além' if d > 0 else 'aquém'} da posição da fonte: a obra parece {'comprida' if d > 0 else 'curta'} demais")
+            nome = next((n for t in ts for n in [A.nome_proprio(t.get("bridge:name") or t.get("tunnel:name"))] if n), None)
+            for f in ids if nome else ():
+                n = self.vias[f]["at"].get("nome_elemento_viario")
+                if n != nome:
+                    ap("F03", meio(self.vias[f]["pts"]), f, f"nome_elemento_viario: {n or 'vazio'}; a fonte diz {nome}", "nome_elemento_viario")
+        for i, (q, _, ids) in enumerate(banco):
+            if i not in casadas:
+                f = max(ids, key=lambda k: comprimento(self.vias[k]["pts"]))
+                ev = self.vias[f]["at"]["tipo_elemento_viario"]
+                ap("F10", meio(self.vias[f]["pts"]), f, f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a fonte não traz ponte, viaduto nem túnel aqui", "tipo_elemento_viario")
+        cr = self.cruzamentos()
+        for f, v in self.vias.items():
+            sob = [x["papel"] for x in cr if x["id"] == f]
+            # obra que a fonte não tem, ou com tipo que ela contradiz, já foi apontada acima
+            ja = any(x["cod"] in ("F08", "F10") and x["vias"] == [f] for x in out)
+            s = O.sugere(v["at"].get("tipo_elemento_viario"), sob, "via" in sob, comprimento(v["pts"])) if _obra(v) and not ja else None
+            if s:
+                ap("F08", meio(v["pts"]), f, f"tipo_elemento_viario: {v['at']['tipo_elemento_viario']}; {s[1]}", "tipo_elemento_viario")
+        for x in cr:
+            if x["papel"] == "via" and x["relacao"] == "sem obra" and x["classe"] not in ("trilha", "caminho de pedestre", "escada") and not any(math.dist(x["ponto"], q) < 60 for q in faltam):
+                ap("F11", x["ponto"], x["id"], f"A linha cruza {x['classe']} {x['nome'] or 'sem nome'} e não há viaduto, túnel nem passagem em nível: quem passa por cima?")
+        return out
 
     def _compara_atributos(self, f, v, am, uteis, iu, iv, dnit, sep):
         """Atributos do trecho contra as duas fontes: (apontamentos, contradições entre as fontes)."""
@@ -330,8 +453,6 @@ class Fonte:
         nl = at.get("nr_linhas")
         if nl in (1, 2, 3) and n != nl and vezes >= 0.7 * len(am) and comprimento(p) >= self.minimo("mudanca_nr_linhas_mm"):
             ap("nr_linhas", f"nr_linhas: {nl}; na fonte são {n if n < 3 else '3 ou mais'} linhas a menos de {sep:.0f} m; conte na imagem")
-        if _obra(v) and not any(k.get(w) not in (None, "no") for i in votos for k in [uteis[i][1]] for w in ("bridge", "tunnel")):
-            ap("tipo_elemento_viario", f"tipo_elemento_viario: {at['tipo_elemento_viario']}; a fonte não traz ponte nem túnel aqui")
         if x.get("Sentido") == "Interrompido" and at.get("situacao_fisica") == 3:
             brigas.append(dict(via=f, campo="situacao_fisica", banco=3, dnit="tráfego interrompido", osm=osm.get("railway")))
         return out, brigas

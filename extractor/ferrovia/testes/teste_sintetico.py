@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Teste sem internet: linha com desvio, linha planejada, em obra, removida e fora de uso, com um DNIT de mentira."""
+"""Teste sem internet: linha com desvio, linha planejada, em obra, removida e fora de uso, com um DNIT de mentira; viaduto e túnel."""
 import json
 import math
 import os
@@ -32,7 +32,9 @@ def way(tags, pts):
 T = dict(railway="rail", gauge="1000", electrified="no")
 way(dict(T, name="Linha Teste-Prova", usage="main"), [(-100, 500), (300, 500)])
 way(dict(T, name="Linha Teste-Prova", usage="main"), [(300, 500), (900, 500)])
-way(dict(T, name="Linha Teste-Prova", usage="main"), [(900, 500), (2100, 500)])
+way(dict(T, name="Linha Teste-Prova", usage="main"), [(900, 500), (1400, 500)])
+way(dict(T, name="Linha Teste-Prova", usage="main", bridge="yes"), [(1400, 500), (1500, 500)])  # ponte na fonte, rua embaixo: viaduto
+way(dict(T, name="Linha Teste-Prova", usage="main"), [(1500, 500), (2100, 500)])
 way(dict(T, service="siding"), [(300, 500), (330, 505), (870, 505), (900, 500)])          # desvio a 5 m: vira nr_linhas
 way({"railway": "proposed", "name": "Ferrovia Projetada"}, [(300, 500), (1200, 1200)])       # planejada: fora
 way({"railway": "rail", "name": "Contorno Planejado"}, [(100, 100), (1900, 100)])            # planejada só no nome: fora
@@ -48,6 +50,11 @@ r = v.definir(imagem="fundo", destino="infra_ferrovia_l", area=[X, Y, X + 2000 *
 assert not r.get("erro"), r
 with open(os.path.join(D, "tarefa", "osm.json"), "w", encoding="utf-8") as f:
     json.dump(dict(elements=nos + vias), f)
+ferro = len(vias)
+way({"highway": "primary", "name": "Rua de Baixo"}, [(1450, 300), (1450, 620)])
+way({"highway": "residential", "name": "Rua sem Dado"}, [(1200, 300), (1200, 530)])
+with open(os.path.join(D, "tarefa", "osm_entorno.json"), "w", encoding="utf-8") as f:
+    json.dump(dict(elements=nos + vias[ferro:]), f)
 dn = os.path.join(D, "dnit.geojson")
 with open(dn, "w", encoding="utf-8") as f:
     json.dump(dict(type="FeatureCollection", features=[dict(type="Feature", geometry=dict(type="LineString", coordinates=[[X - 200 * G, Y + 560 * G], [X + 2200 * G, Y + 450 * G]]),
@@ -68,12 +75,27 @@ assert velho and velho[0]["at"]["situacao_fisica"] == 1, velho
 v.existe(list(R), "teste")
 for d in v.divergencias():
     print(d)
+# viaduto da fonte: tipo sugerido pelo que passa embaixo, pontas corrigidas; túnel visto só na imagem; rua a decidir
+ob = v.obras()
+assert len(ob["por_olhar"]) == 1 and len(ob["cruzamentos_por_decidir"]) == 1, ob
+viaduto = ob["por_olhar"][0]
+assert ob["obras"][viaduto]["tipo"] == 203 and ob["obras"][viaduto]["sugestao"][0] == 302, ob
+assert "erro" in v.gravar(), "gravou com viaduto por conferir"
+assert not v.obra(viaduto, 302, "tabuleiro sobre a rua", nome="Viaduto de Prova", material=2).get("erro")
+assert abs(v.ajustar_obra(viaduto, inicio=10, fim=-5)["m"] - 92) <= 1  # 97 m, menos 10, mais 5
+v.sem_obra(ob["cruzamentos_por_decidir"][0]["n"], "passagem em nível")
+longa = max(R, key=lambda e: abs(R[e]["at"]["tipo_elemento_viario"] - 97) < 1 and v.rede.pts(e)[-1][0] - v.rede.pts(e)[0][0])
+assert not v.obra(longa, 101, "a linha some no morro e reaparece", de=100, ate=180).get("erro")
+assert not v.obras()["por_olhar"] and not v.obras()["cruzamentos_por_decidir"], v.obras()
 v.finalizar_geometria()
 x = v.validar()
 assert not x["erros"], x
 g = v.gravar(mesmo_com_pendencias=True, salvar=True)
 c = QgsVectorLayer(os.path.join(D, "b.gpkg") + "|layername=infra_ferrovia_l", "x", "ogr")
 assert g["salvo"] and c.featureCount() == g["vias"] >= 3, g
+tipos = {f["tipo_elemento_viario"]: f for f in c.getFeatures()}
+assert {97, 101, 302} == set(tipos), set(tipos)
+assert (tipos[302]["nome_elemento_viario"], tipos[302]["material_construcao_elemento_viario"], tipos[302]["posicao_relativa"], tipos[101]["posicao_relativa"]) == ("Viaduto de Prova", 2, 3, 6)
 print("OK", g["vias"], "trechos")
 sys.stdout.flush()
 os._exit(0)

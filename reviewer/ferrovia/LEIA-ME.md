@@ -1,8 +1,12 @@
 # Agente revisor de Ferrovia
 
-Versão 0.1.0, 25/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
-Agente de IA que revisa a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere geometria, rede, atributos e posição sobre os trilhos, compara com o OpenStreetMap e o DNIT e acusa ferrovia planejada que tenha entrado como construída. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+Agente de IA que revisa a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere geometria, rede, atributos e posição sobre os trilhos, compara com o OpenStreetMap e o DNIT e acusa ferrovia planejada que tenha entrado como construída. Confere também os **viadutos e túneis ferroviários**: o que falta, sobra, tem o tipo ou o nome errado, ou acaba no lugar errado. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+
+## Novidades da 0.2.0
+
+Códigos novos para viaduto, ponte e túnel (A07, F08 a F11, I02), conferência das duas pontas de cada um na imagem e oito tipos novos de erro no teste.
 
 ## Conteúdo
 
@@ -13,7 +17,7 @@ Agente de IA que revisa a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, 
 | `ferrovia_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `ferrovia_rev/dados/` | atributos, domínios, regras oficiais, concessionárias e parâmetros |
 | `testes/teste_sintetico.py` | teste sem internet |
-| `testes/erros_de_teste.py` | insere 42 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
+| `testes/erros_de_teste.py` | insere 50 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
 
 ## Instalar
 
@@ -49,7 +53,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - Modelagem EDGV Topo 2.0 v1.1.0 e Topo 1.4.7, reconhecida pela camada.
 - ET-ADGV 3.0, classe 1.11.5: trecho de no mínimo 10 mm (250 m); raio de topologia de 0,04 mm (1 m).
 - Regras de atributação de `dsgoficial/configuracoes_producao`.
-- Escolhas nossas, em `ferrovia_rev/dados/parametros.json`: linha a mais de 5 m dos trilhos ganha flag; quebra máxima de 12° na linha e 25° no entroncamento; linhas a menos de 2 mm (50 m) deviam ser uma só.
+- Escolhas nossas, em `ferrovia_rev/dados/parametros.json`: linha a mais de 5 m dos trilhos ganha flag; quebra máxima de 12° na linha e 25° no entroncamento; linhas a menos de 2 mm (50 m) deviam ser uma só; ponta de viaduto ou túnel a mais de 12,5 m (PEC A) vai para conferência.
 
 ## Resultado do teste
 
@@ -70,12 +74,28 @@ Ferrovias extraídas pelo agente executor em Campinas/SP, Indubrasil (Campo Gran
 - Segunda rodada, depois da correção, com 44 erros novos e **só a parte automática**, sem olhar a imagem: 39 achados. Dos cinco que faltaram, três dependem da imagem (dois números de linhas e uma linha abandonada).
 - Nos três bancos sem erros inseridos: nenhuma flag automática e 12 casos para triagem, todos descartáveis pela imagem ou pelo DNIT.
 
+### Viadutos e túneis (0.2.0)
+
+Três cópias novas, com 50 erros sorteados, revisadas sem abrir o gabarito:
+
+| | Mula Preta/RS | Viaduto 13/RS | Campinas/SP | Total |
+|---|---|---|---|---|
+| Erros inseridos | 20 | 14 | 16 | 50 |
+| Achados | 18 | 14 | 15 | 47 |
+| Dos quais em viaduto, ponte ou túnel | 8 de 9 | 6 de 6 | 4 de 5 | 18 de 20 |
+| Flags criadas | 18 | 14 | 18 | 50 |
+
+- Passaram um viaduto curto apagado ao lado de outro que ficou no banco (corrigido depois do teste) e uma linha dividida sem motivo. O terceiro, a ponta de um viaduto, foi apontado, mas a 53 m do lugar do gabarito, e a conferência contou como perdido.
+- Outras duas rodadas, com 102 erros novos e **só a parte automática**: 89 achados. Mais da metade do que faltou só se vê na imagem.
+- Bancos sem erros inseridos, cinco áreas: nenhuma flag automática.
+
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros; o sorteio esconde o lugar, não o tipo. Os bancos vieram do executor, que usa as mesmas fontes que o revisor. Erros de um operador real podem ser outros.
 
 ## Limites
 
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo novo a cada chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, nem com ortoimagem da DSG. Testado só com Claude.
 - Linha fora dos trilhos, número de linhas e linha abandonada dependem de a IA olhar com atenção.
+- Se o viaduto falta no banco e também no OpenStreetMap, só a imagem o denuncia. Ponta de viaduto ou túnel na sombra ou na mata não dá para medir.
 - A imagem não mostra a bitola mista nem a concessionária: aí o revisor só compara com as fontes. Se o OpenStreetMap não marcar uma linha como planejada, só a imagem a denuncia.
 
 ## Licenças e créditos

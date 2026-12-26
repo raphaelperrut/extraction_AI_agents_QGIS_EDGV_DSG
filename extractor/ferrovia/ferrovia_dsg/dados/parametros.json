@@ -2,6 +2,7 @@
   "_leia": "Mínimos em milímetros na carta; o programa multiplica pelo módulo da escala. Fonte ao lado de cada um. 'escolha' = valor nosso, pode ser mudado aqui.",
   "escala_padrao": 25000,
   "ponta_solta_min_mm": {"valor": 10, "fonte": "ET-ADGV 3.0, Tabela 1, classe 1.11.5 Trecho_Ferroviario (linha D >= 10 mm)"},
+  "obra_min_mm": {"valor": 0.8, "fonte": "ET-ADGV, 1.8.9 Viaduto e 1.8.16 Túnel: linha a partir de 0,8 mm (20 m em 1:25.000). Obra menor continua marcada no trecho, porque explica o cruzamento, e o relatório avisa"},
   "separacao_linhas_mm": {"valor": 2, "fonte": "escolha: a ET-ADGV 3.0 (A.11, 1.11.5) manda adquirir as linhas paralelas em separado só se der para distingui-las na escala, sem dizer a distância; foi usado o valor que ela dá para pistas de rodovia (A.13)"},
   "ligacao_ramal_mm": {"valor": 0.5, "fonte": "escolha: ramal que chega a uma linha de pátio absorvida é ligado na principal se ela passa a até 0,5 mm (12,5 m em 1:25.000), dentro do PEC A"},
   "mudanca_nr_linhas_mm": {"valor": 10, "fonte": "escolha: o número de linhas só muda em trechos a partir do comprimento mínimo da classe"},

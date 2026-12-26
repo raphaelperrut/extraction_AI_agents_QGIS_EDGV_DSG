@@ -14,6 +14,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QPointF, QRectF, QSize, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
 
+from . import obras as O
 from .checagens import comprimento, ponto_em
 
 _QUADROS = {}  # quadros da imagem já baixados nesta sessão do QGIS
@@ -121,7 +122,7 @@ class Imagem:
             self.imagem_incompleta = True
         return q
 
-    def ver_faixa(self, ids=None, pagina=1, meia=12.0, metros=150.0, px_por_m=8, linhas=6):
+    def ver_faixa(self, ids=None, pagina=1, meia=12.0, metros=150.0, px_por_m=8, linhas=6, realce=False):
         """Imagem esticada ao longo da linha: o eixo desenhado é sempre o meio da faixa (pontos amarelos).
 
         Se a linha está certa, os trilhos correm no meio. Cada fileira cobre 150 m (24 m de largura); os números em cima são os metros desde o
@@ -141,6 +142,10 @@ class Imagem:
             return dict(erro="Página vazia.", paginas=paginas)
         W, H, topo = int(metros * px_por_m), int(2 * meia * px_por_m), 18
         im = self._camada(self.est["imagem"])
+
+        def desenha(*q):  # realce clareia encosta e mata na sombra
+            r = self._render(*q, [im])
+            return O.realca(r) if realce else r
         tot = QImage(W, (H + topo) * len(lote), QImage.Format.Format_RGB32)
         tot.fill(QColor("black"))
         P = QPainter(tot)
@@ -148,25 +153,7 @@ class Imagem:
         guarda = []
         for i, (e, s0, s1) in enumerate(lote):
             pts, y0 = self.vias[e]["pts"], i * (H + topo)
-            n = max(2, int((s1 - s0) * px_por_m))
-            eixo = [ponto_em(pts, s0 + (k + .5) / px_por_m) for k in range(n)]
-            c = np.array([q for q, _ in eixo])
-            d = np.gradient(np.array([ponto_em(pts, max(0, min(comprimento(pts), s0 + (k + .5) / px_por_m)))[0] for k in range(-20, n + 20)]), axis=0)
-            nucleo = np.ones(17) / 17
-            d = np.stack([np.convolve(d[:, j], nucleo, "same") for j in (0, 1)], 1)[20:-20]
-            d /= np.maximum(np.hypot(*d.T), 1e-9)[:, None]
-            t = (np.arange(H) + .5) / px_por_m - meia
-            X = c[:, 0][None] + t[:, None] * d[:, 1][None]
-            Y = c[:, 1][None] - t[:, None] * d[:, 0][None]
-            cx, cy = (X.min() + X.max()) / 2, (Y.min() + Y.max()) / 2
-            lado = max(X.max() - X.min(), Y.max() - Y.min()) + 4
-            px = min(2400, int(lado * px_por_m))
-            q = self._render(cx, cy, lado, px, [im])
-            a = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), dtype=np.uint32).reshape(px, px)
-            u = ((X - cx + lado / 2) * px / lado).astype(int).clip(0, px - 1)
-            v = ((cy + lado / 2 - Y) * px / lado).astype(int).clip(0, px - 1)
-            b = np.ascontiguousarray(a[v, u])
-            P.drawImage(0, y0 + topo, QImage(b.tobytes(), n, H, n * 4, QImage.Format.Format_RGB32))
+            P.drawImage(0, y0 + topo, O.estica(desenha, ponto_em, pts, s0, s1, meia, px_por_m))
             P.setPen(QColor("#ffe600"))
             for m in range(0, int(s1 - s0) + 1, 10):
                 P.drawPoint(QPointF(m * px_por_m, y0 + topo + H / 2))

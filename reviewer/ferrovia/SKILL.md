@@ -1,6 +1,6 @@
 ---
 name: revisor-ferrovia
-description: Revisa ferrovias já extraídas na EDGV 3.0 Topo, no QGIS aberto, via MCP, e só gera flags em aux_revisao_p, _l e _a. Use quando pedirem para revisar, conferir ou apontar erros da subfase Ferrovia. Não corrige nada.
+description: Revisa ferrovias, viadutos e túneis ferroviários já extraídos na EDGV 3.0 Topo, no QGIS aberto, via MCP, e só gera flags em aux_revisao_p, _l e _a. Use quando pedirem para revisar, conferir ou apontar erros da subfase Ferrovia. Não corrige nada.
 ---
 # Revisor de Ferrovia (EDGV 3.0 Topo, 1:25.000)
 
@@ -37,15 +37,17 @@ Imprima os retornos com `print`. As funções de ver devolvem o caminho de um PN
 
 **4. Triagem.** `r.triagem(pagina=1)` mostra nove casos por vez. Para cada um, `r.confirmar(n)`, `r.confirmar(n, "texto melhor para o corretor")` ou `r.descartar(n, "motivo")`. Se o quadro não basta, `r.ver(centro=(x, y), lado=100)`.
 
-**5. Linha sobre os trilhos.** `r.ver_faixa(pagina=..., meia=20, metros=300, px_por_m=5)` estica a imagem ao longo de cada linha: os trilhos têm de correr no meio. Percorra **todas**. Onde saírem do meio, leia o pixel dos trilhos no pior ponto e chame `r.medir_desvio("faixa_2", [(x, y)])`: acima de 5 m vira flag. Na mesma vista conte as linhas (`nr_linhas`), procure ponte, viaduto e túnel, e veja se há casa ou mato sobre o leito (abandonada).
+**5. Linha sobre os trilhos.** `r.ver_faixa(pagina=..., meia=20, metros=300, px_por_m=5)` estica a imagem ao longo de cada linha: os trilhos têm de correr no meio. Percorra **todas**. Onde saírem do meio, leia o pixel dos trilhos no pior ponto e chame `r.medir_desvio("faixa_2", [(x, y)])`: acima de 5 m vira flag. Na mesma vista conte as linhas (`nr_linhas`), procure ponte, viaduto e túnel não marcados, e veja se há casa ou mato sobre o leito (abandonada).
 
-**6. Varredura.** `r.varrer(pagina=...)` mostra a área toda: procure ferrovia sem linha e linha sobre rua, casa ou lavoura. Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2")`, `linha=[[..], [..]]` ou `area=[...]`. Depois `r.marcar_vista(["B2"])`.
+**6. Viadutos e túneis.** `r.ver_obras(pagina=...)` mostra as duas pontas de cada um. A linha magenta deve cair onde o tabuleiro encosta no aterro ou no emboque do túnel. Se não cai, `r.medir_obra(fid, inicio=, fim=)` com o número lido: negativo, a obra devia ser maior; positivo, menor. Acima de 12,5 m vira flag. Confira também se é mesmo viaduto (via ou vale embaixo), ponte (água) ou túnel, e o material. Depois `r.obras_vistas([fids])`. Ponta na sombra ou na mata não se mede: descarte com esse motivo. Viaduto alto aparece deslocado da base dos pilares; não é erro. O traçado dentro do túnel é estimado: só as pontas contam.
 
-**7. Atributos.** `r.ver_atributos(pagina)` mostra cada trecho com os valores do banco (t tipo, nl linhas, bit bitola, sit situação, el eletrificada, ev ponte ou túnel). Compare todos. `r.apontar_atributo(fid, "nr_linhas", "1, mas a imagem mostra duas linhas (2)")`. Depois `r.atributos_vistos([fids])`.
+**7. Varredura.** `r.varrer(pagina=...)` mostra a área toda: procure ferrovia sem linha e linha sobre rua, casa ou lavoura. Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2")`, `linha=[[..], [..]]` ou `area=[...]`. Depois `r.marcar_vista(["B2"])`.
 
-**8. Gravar.** `r.gravar_flags()` recusa enquanto houver triagem, janela ou atributo por ver. Se tiver de parar antes, use `mesmo_com_pendencias=True` e diga o que não foi visto. Regravar troca só as flags deste agente que ninguém tratou. O retorno traz `camada_de_ferrovias_intacta`: tem de ser `True`.
+**8. Atributos.** `r.ver_atributos(pagina)` mostra cada trecho com os valores do banco (t tipo, nl linhas, bit bitola, sit situação, el eletrificada, ev ponte ou túnel). Compare todos. `r.apontar_atributo(fid, "nr_linhas", "1, mas a imagem mostra duas linhas (2)")`. Depois `r.atributos_vistos([fids])`.
 
-**9. Relatar.** Resuma `relatorio_revisao.md`: flags por tipo, as mais graves, as dúvidas, as contradições entre as fontes, o que não deu para conferir.
+**9. Gravar.** `r.gravar_flags()` recusa enquanto houver triagem, janela, obra ou atributo por ver. Se tiver de parar antes, use `mesmo_com_pendencias=True` e diga o que não foi visto. Regravar troca só as flags deste agente que ninguém tratou. O retorno traz `camada_de_ferrovias_intacta`: tem de ser `True`.
+
+**10. Relatar.** Resuma `relatorio_revisao.md`: flags por tipo, as mais graves, as dúvidas, as contradições entre as fontes, o que não deu para conferir.
 
 ## Códigos
 
@@ -63,11 +65,14 @@ Vão no campo `observacao`, com o fid do trecho.
 | R11 | ramal sai com mais de 25° de quebra |
 | A01, A02 | fora do domínio, vazio ou a preencher; contra as regras oficiais |
 | A03, A04 | combinação incoerente; ponte onde devia ser viaduto |
+| A07 | material do viaduto, ponte ou túnel não aplicável ou desconhecido |
 | A05, A06 | diferente dos trechos vizinhos; muda no meio da linha, sem entroncamento |
 | N01, N02, N03 | nome fora do padrão; duas grafias parecidas; empresa fora da lista |
 | F01, F02 | falta ferrovia; linha sem correspondente na fonte |
-| F03, F04 | atributo diferente da fonte; ponte ou túnel que falta |
+| F03, F04 | atributo diferente da fonte, inclusive o nome do viaduto; viaduto, ponte ou túnel que falta |
+| F08, F09 | tipo de obra errado (viaduto, ponte, túnel); ponta do viaduto ou túnel fora do lugar |
+| F10, F11 | viaduto, ponte ou túnel que a fonte não tem; cruzamento com via sem obra |
 | **F05**, F06, F07 | **planejada, ainda não construída**; em construção; desativada, sem trilhos |
-| I01, V01 | linha fora dos trilhos; visto por você |
+| I01, I02, V01 | linha fora dos trilhos; ponta de viaduto ou túnel fora do lugar na imagem; visto por você |
 
 Desvio de pátio que não aparece como linha, mas está contado em `nr_linhas`, está certo: não aponte.
