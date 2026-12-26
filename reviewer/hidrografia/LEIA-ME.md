@@ -1,6 +1,6 @@
 # Agente revisor de Hidrografia
 
-Versão 0.1.1, 25/12/2026. Em teste.
+Versão 0.1.2, 25/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere drenagem, massas d'água, ilhas, barragens, demais elementos e curvas de nível: geometria, rede, atributos, nomes, posição sobre a imagem e coerência com o relevo. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -66,6 +66,10 @@ Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados
 - Nos dois bancos sem erros inseridos, já corrigidos, as regras não acusam erro nenhum; sobram 15 e 12 itens a confirmar, todos julgados corretos ou sem solução nas fontes.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu as áreas; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
+
+## Novidades da 0.1.2
+
+- O roteiro manda procurar ilha, corredeira, queda d'água e banco de areia que faltam ou têm o tipo trocado. As regras deles (mínimos, posição na água) já existiam e foram testadas com cinco casos errados em área simulada; os cinco foram apontados.
 
 ## Novidades da 0.1.1
 

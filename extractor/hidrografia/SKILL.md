@@ -53,10 +53,14 @@ h.usar_mdt(r"<arquivo, camada ou pasta de quadrículas>")
 | vertedouro **de barragem**, com comportas | `elemento_infraestrutura`, tipo 901 (comporta) |
 | água que some no terreno | `sumidouro_vertedouro`, tipo 3 ou 4 |
 | água que **reaparece** no terreno | `sumidouro_vertedouro`, tipo 5. É isto que a EDGV chama de vertedouro |
-| corredeira, cachoeira, salto | `elemento_hidrografico`, 12, 9, 10 |
-| rocha em água, banco de areia fluvial | `elemento_hidrografico`, 8, 14 |
+| corredeira (água branca entre pedras) | `elemento_hidrografico`, tipo 12. Linha a partir de 50 m, senão ponto; larga, área com `geometria="a"` |
+| queda d'água | `elemento_hidrografico`, 9 cachoeira, 10 salto, 11 catarata. Linha atravessada no rio a partir de 20 m, senão ponto |
+| banco de areia (areia exposta no leito ou na margem) | `elemento_hidrografico`, 14 fluvial, 16 lacustre, 15 marítimo, 17 cordão arenoso. Só área, a partir de 2.500 m²; menor sai |
+| rocha em água | `elemento_hidrografico`, 8, em área a partir de 2.500 m², senão ponto |
 | ilha | `ilha`, 1 fluvial, 3 lacustre. Menor que 2.500 m² vira ponto sozinha |
 | vala, terreno sujeito a inundação | `vala`, `terreno_sujeito_inundacao` |
+
+Procure ilha, corredeira, queda d'água e banco de areia em **todas** as janelas com rio de margem dupla, e corredeira e queda também nos rios em linha. Queda baixa e banco coberto pela cheia podem não aparecer na imagem: carta antiga ajuda.
 
 Sumidouro quase nunca se vê na imagem: procure drenagem que termina de repente em região de calcário e confirme com o operador.
 

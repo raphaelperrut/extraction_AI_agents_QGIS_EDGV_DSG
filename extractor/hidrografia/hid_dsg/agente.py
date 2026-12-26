@@ -581,14 +581,19 @@ class Hidro(Insumos, Tarefa):
     def novo(self, classe, pontos, vista=None, geometria=None, fonte="imagem", **atributos):
         """Desenha uma feição: massa_dagua, ilha, barragem, elemento_hidrografico, sumidouro_vertedouro, vala, terreno_sujeito_inundacao, elemento_infraestrutura.
 
-        pontos: um ponto [x, y] ou lista. geometria: "p", "l" ou "a"; sem ela, ponto se for um só, área se a classe só tem área, senão linha.
+        pontos: um ponto [x, y] ou lista. geometria: "p", "l" ou "a"; sem ela, ponto se for um só, área se a classe ou o tipo só existe em área
+        (ilha, banco de areia, rocha em água), senão linha. Corredeira em área: geometria="a".
         """
         letra = CLASSES.get(classe)
         if not letra:
             return dict(erro="Classe desconhecida.", classes=list(CLASSES))
-        so = [c["geom"] for c in self.modelo["camadas"].values() if c["letra"] == letra]
-        um = isinstance(pontos[0], (int, float))
-        geometria = geometria or ("p" if um else so[0] if len(so) == 1 else "a" if letra == "I" else "l")
+        cams = {c["geom"]: c for c in self.modelo["camadas"].values() if c["letra"] == letra}
+        so, t = list(cams), atributos.get("tipo")
+        um = isinstance(pontos[0], (int, float)) or len(pontos) == 1
+        if um and not isinstance(pontos[0], (int, float)):
+            pontos = pontos[0]
+        serve = [g for g, c in cams.items() if t is None or any(a["nome"] == "tipo" and str(t) in a.get("valores", {}) for a in c["atributos"])]
+        geometria = geometria or ("p" if um else so[0] if len(so) == 1 else "a" if letra == "I" or "a" in serve and "l" not in serve else "l")
         if geometria not in so:
             return dict(erro=f"{classe} não aceita geometria {geometria}.", aceita=so)
         if geometria == "p":
@@ -1035,7 +1040,11 @@ class Hidro(Insumos, Tarefa):
         mpp = max(1.5, math.sqrt(b.width() * b.height() / 250000))
         gt = (b.xMinimum(), mpp, 0, b.yMaximum(), 0, -mpp)
         forma = (int(b.height() / mpp) + 1, int(b.width() / mpp) + 1)
-        m = self._mascara([P], gt, forma)
+        livre = P  # a ilha desenhada à mão só vira furo em finalizar(); o eixo já tem de contornar
+        for f in self.fe.values():
+            if f["letra"] == "I" and f["g"] == "a":
+                livre = livre.difference(poligono(f["geom"]))
+        m = self._mascara([livre], gt, forma)
         r = gdal.GetDriverByName("MEM").Create("", forma[1], forma[0], 1, gdal.GDT_Byte)
         r.GetRasterBand(1).WriteArray((~m).astype(np.uint8))
         d = gdal.GetDriverByName("MEM").Create("", forma[1], forma[0], 1, gdal.GDT_Float32)
@@ -1615,7 +1624,7 @@ class Hidro(Insumos, Tarefa):
             p = self.rede.pts(e)
             c = QgsGeometry.fromPointXY(QgsPointXY(*ponto_em(p, comprimento(p) / 2)[0]))
             r["massa"] = next((k for k, g in eng if g.contains(c)), None)
-        self.est.update(exclui_ids=exc, gravadas={}, ids=ids)
+        self.est.update(exclui_ids=exc, gravadas={}, ids=ids, justificados={})  # os códigos mudam: justificativa antiga iria para outra feição
         if self.est["destino"].get("elemnat_curva_nivel_l"):
             self.usar_curvas(self.est["destino"]["elemnat_curva_nivel_l"])
         self._guardar("carregar_do_destino", trechos=len(self.rede.arestas), outras=len(self.fe))

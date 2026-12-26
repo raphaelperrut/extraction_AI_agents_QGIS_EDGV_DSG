@@ -41,7 +41,8 @@ Código da feição: D drenagem, M massa d'água, I ilha, B barragem, E elemento
 **5. Varredura.** As regras não veem tudo. `r.janelas()` divide a área; em cada uma, `r.ver(janela="B2")` e, em caso de relevo, `base="mdt"`. Procure:
 - faixa de mata ciliar **sem linha**, mesmo curta e mesmo no canto da moldura;
 - lago, açude ou tanque sem polígono; margem que corta a água;
-- **barragem que falta** onde a represa termina em linha reta, corredeira, ilha, rocha;
+- **barragem que falta** onde a represa termina em linha reta;
+- **ilha, corredeira, queda d'água, banco de areia** e rocha em água que faltam, ou com o tipo trocado;
 - linha fora da mata ou do leito; afluente ligado no lugar errado.
 
 Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2", feicoes=["D74"])`, ou `linha=[[..], [..]]`, ou `area=[...]`, em pixels. A função recusa se a feição citada estiver a mais de 150 m do lugar: confira a janela. Depois `r.marcar_vista(["B2"])`.
