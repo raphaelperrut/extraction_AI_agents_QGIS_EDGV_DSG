@@ -24,6 +24,7 @@ from . import checagens as C
 from . import nomes as N
 from .fonte import Fonte
 from .imagem import Imagem, _texto
+from .transportes import CAMADAS as OUTRAS, OBRAS, Transportes, ordem
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_via_deslocamento_l"
@@ -42,17 +43,19 @@ def _limpo(v):
     return None if v is None or v == NULL else v
 
 
-class Revisor(Imagem, Fonte):
+class Revisor(Imagem, Fonte, Transportes):
     """Uma revisão: uma área, uma imagem, uma camada de vias. O estado fica na pasta."""
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
         os.makedirs(self.pasta, exist_ok=True)
-        self.par, self.modelos = _json("parametros.json"), _json("modelo_via.json")
+        self.par, self.modelos, self._transp = _json("parametros.json"), _json("modelo_via.json"), _json("modelo_transportes.json")
+        self._mod_transp = {}
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, vias=None, revisao={}, modelo="2.0", moldura=True, subfase=None, resumo_vias=None,
-                        ap=[], prox=1, vistas={}, atributos_vistos=[], registro=[])
-        self.vias = {}
+                        ap=[], prox=1, vistas={}, atributos_vistos=[], outras={}, registro=[])
+        self.vias, self.outras, self.contexto = {}, {}, {}
+        self.sem_geometria = []
         self._cache = None
         if os.path.exists(self._arq("revisao.json")):
             with open(self._arq("revisao.json"), encoding="utf-8") as f:
@@ -77,6 +80,16 @@ class Revisor(Imagem, Fonte):
     @property
     def modelo(self):
         return self.modelos[self.est["modelo"]]
+
+    @property
+    def transportes(self):
+        """Modelagem das demais camadas de transporte."""
+        if self.est["modelo"] not in self._mod_transp:
+            m = self._transp[self.est["modelo"]]
+            self._mod_transp[self.est["modelo"]] = dict(camadas={n: dict(atributos=c["atributos"], tipos=c.get("tipos_do_agente"),
+                regras=[dict(atributo=r["atributo"], regra=r["expressao"], descricao=r["descricao"], tipo_estilo=r["estilo"]) for r in m["regras_oficiais"] if n in r["camadas"]])
+                for n, c in m["classes"].items()})
+        return self._mod_transp[self.est["modelo"]]
 
     def minimo(self, nome):
         return self.par[nome]["valor"] * self.escala / 1000.0
@@ -164,6 +177,7 @@ class Revisor(Imagem, Fonte):
             return dict(erro="Informe a area.")
         self._cache = None
         self._acha_revisao()
+        self._acha_outras()
         self._carrega()
         self.est["resumo_vias"] = self._resumo()
         self._guardar("definir", vias=c.name(), modelo=self.est["modelo"], feicoes=len(self.vias))
@@ -233,13 +247,15 @@ class Revisor(Imagem, Fonte):
             if partes:
                 p = max(partes, key=len)
                 self.vias[f.id()] = dict(pts=[(q.x(), q.y()) for q in p], partes=len(partes), id=_limpo(f["id"]) if tem_id else None, at={k: _limpo(f[k]) for k in campos})
+        self._carrega_outras()
 
     def _resumo(self):
-        """Impressão digital da camada de vias inteira (geometria e atributos), para provar que nada mudou."""
+        """Impressão digital de todas as camadas revisadas (geometria e atributos), para provar que nada mudou."""
         h = hashlib.sha256()
-        for f in sorted(self._camada(self.est["vias"]).getFeatures(), key=lambda f: f.id()):
-            h.update(repr((f.id(), [None if _limpo(x) is None else str(x) for x in f.attributes()])).encode("utf-8"))
-            h.update(bytes(f.geometry().asWkb()))
+        for i in [self.est["vias"]] + [i for n, i in sorted(self.est.get("outras", {}).items()) if n in OUTRAS and QgsProject.instance().mapLayer(i)]:
+            for f in sorted(self._camada(i).getFeatures(), key=lambda f: f.id()):
+                h.update(repr((f.id(), [None if _limpo(x) is None else str(x) for x in f.attributes()])).encode("utf-8"))
+                h.update(bytes(f.geometry().asWkb()))
         return h.hexdigest()
 
     def situacao(self):
@@ -251,7 +267,11 @@ class Revisor(Imagem, Fonte):
                  km=round(sum(C.comprimento(self.vias[f]["pts"]) for f in ids) / 1000, 2),
                  camadas_revisao=sorted(self.est["revisao"]), flags=sum(x["sit"] == "flag" for x in ap), a_triar=len(self._abertos()),
                  descartados=sum(x["sit"] == "descartado" for x in ap), janelas=j["total"], janelas_por_ver=j["por_ver"],
-                 atributos_por_ver=len(set(ids) - set(self.est["atributos_vistos"])))
+                 outras=dict(collections.Counter(self.outras[k]["camada"] for k in self._outras_na_area())),
+                 atributos_por_ver=len(self._todas() - set(self.est["atributos_vistos"])))
+        falta = [n for n in OUTRAS if n in self.transportes["camadas"] and n not in self.est.get("outras", {})]
+        if falta:
+            s["camadas_fora_do_projeto"] = falta
         if len(self.est["revisao"]) < 3:
             s["aviso"] = "Faltam camadas aux_revisao no projeto e no banco; veja criar_camadas_revisao(caminho)."
         if self.sem_geometria:
@@ -267,6 +287,9 @@ class Revisor(Imagem, Fonte):
                 out.append(f)
         return out
 
+    def _todas(self):
+        return set(self._na_area()) | set(self._outras_na_area())
+
     # ======================================================= apontamentos
     @staticmethod
     def _centro(x):
@@ -281,9 +304,10 @@ class Revisor(Imagem, Fonte):
         """Troca os apontamentos da família (letra do código) mantendo o que já foi decidido na triagem."""
         def ch(x):
             c = self._centro(x)
-            return (x["cod"], tuple(sorted(x["vias"])), x.get("campo"), round(c[0] / 5), round(c[1] / 5))
-        velhos = {ch(x): x for x in self.est["ap"] if x["cod"][0] in familia and x["origem"] == "regra"}
-        self.est["ap"] = [x for x in self.est["ap"] if x["cod"][0] not in familia or x["origem"] != "regra"]
+            return (x["cod"], tuple(sorted(x["vias"], key=ordem)), x.get("campo"), round(c[0] / 5), round(c[1] / 5))
+        familia = tuple(familia)   # letras ou códigos inteiros
+        velhos = {ch(x): x for x in self.est["ap"] if x["cod"].startswith(familia) and x["origem"] == "regra"}
+        self.est["ap"] = [x for x in self.est["ap"] if not x["cod"].startswith(familia) or x["origem"] != "regra"]
         for x in novos:
             v = velhos.get(ch(x))
             x = dict(x, geom=[list(q) for q in x["geom"]] if x["tipo"] != "p" else list(x["geom"]), origem="regra")
@@ -307,13 +331,14 @@ class Revisor(Imagem, Fonte):
                 for f in l[1:]:
                     ap.append(dict(cod="G07", grav="erro", tipo="p", geom=C.meio(self.vias[f]["pts"]), vias=[f, l[0]], desc=f"id: repetido nas feições {l[0]} e {f}; cada feição precisa do seu"))
         ap += C.rede(self.vias, self.par, self.escala, self._dentro, self._borda, self.est["moldura"])
-        ap += self._atributos() + C.continuidade(self.vias, self._dentro)
-        area = set(self._na_area())
+        ap += self._atributos() + C.continuidade(self.vias, self._dentro) + self._verificar_outras()
+        ids_via = self._na_area()
+        area = set(ids_via) | set(self._outras_na_area())
         ap = [x for x in ap if not x["vias"] or set(x["vias"]) & area and (x["tipo"] != "p" or self._borda(x["geom"]) < 30 or self._dentro(x["geom"]))]
-        self._entra(ap, "GRA")
+        self._entra(ap, "GRAOTN")
         self._guardar("verificar", apontamentos=len(ap))
         c = collections.Counter((x["cod"], x["grav"]) for x in ap)
-        return dict(vias=len(area), erros=sum(x["grav"] == "erro" for x in ap), a_confirmar=sum(x["grav"] != "erro" for x in ap),
+        return dict(vias=len(ids_via), outras=len(area) - len(ids_via), erros=sum(x["grav"] == "erro" for x in ap), a_confirmar=sum(x["grav"] != "erro" for x in ap),
                     por_codigo={f"{k} {g}": n for (k, g), n in sorted(c.items())}, sem_geometria=self.sem_geometria[:50])
 
     def _atributos(self):
@@ -389,7 +414,7 @@ class Revisor(Imagem, Fonte):
                     cruza[b].add(a)
             for f in obras:
                 x = self.vias[f]["at"]["tipo_elemento_viario"]
-                if x != 9999 and not cruza[f]:
+                if x not in OBRAS and x != 9999 and not cruza[f] and not self._passa_agua(f):
                     ap("A03", "confirmar", f, "tipo_elemento_viario", f"tipo_elemento_viario: {x}, mas nenhuma outra via cruza este trecho; há ponte ou obra na imagem?")
         # rodovia com valores diferentes ao longo da mesma sigla
         g = collections.defaultdict(list)
@@ -527,10 +552,10 @@ class Revisor(Imagem, Fonte):
         return dict(n=n)
 
     def apontar_atributo(self, via, campo, descricao):
-        """Flag de atributo que não bate com a imagem, no meio da via."""
-        if via not in self.vias or campo not in self.vias[via]["at"]:
+        """Flag de atributo que não bate com a imagem, no meio da feição. via: fid, ou letra e fid das outras camadas ("O12")."""
+        if via not in self.vias and via not in self.outras or campo not in self._feicao(via)["at"]:
             return dict(erro="Via ou campo não existe.")
-        return self.apontar(f"{campo}: {descricao}", ponto=C.meio(self.vias[via]["pts"]), vias=[via], campo=campo)
+        return self.apontar(f"{campo}: {descricao}", ponto=C.meio(self._feicao(via)["pts"]), vias=[via], campo=campo)
 
     # ============================================================== visão
     def janelas(self, lado=None):
@@ -581,7 +606,7 @@ class Revisor(Imagem, Fonte):
         tot.save(png)
         self.est.setdefault("vista", {})[nome] = [centro[0], centro[1], lado, px]
         self._guardar()
-        return dict(png=png, vista=nome, metros_por_pixel=round(lado / px, 3), vias={f: self.vias[f]["at"].get("nome") for f in dentro})
+        return dict(png=png, vista=nome, metros_por_pixel=round(lado / px, 3), vias={f: self._feicao(f)["at"].get("nome") for f in dentro})
 
     def _coord(self, p, vista):
         if not vista:
@@ -601,7 +626,7 @@ class Revisor(Imagem, Fonte):
 
         t tipo, rv revestimento, fx faixas, pi pistas, ct canteiro (1 sim, 2 não).
         """
-        l = sorted(ids or self._na_area(), key=lambda f: (str(self.vias[f]["at"].get("nome")), f))
+        l = sorted(ids or self._todas(), key=lambda f: (isinstance(f, str), "" if isinstance(f, str) else str(self.vias[f]["at"].get("nome")), ordem(f)))
         k = colunas * linhas
         lote = l[(pagina - 1) * k: pagina * k]
         im = self._camada(self.est["imagem"])
@@ -609,13 +634,17 @@ class Revisor(Imagem, Fonte):
         P = QPainter(tot)
         P.setFont(QFont("Arial", 9, QFont.Weight.Bold))
         for i, f in enumerate(lote):
-            ox, oy, p, a = (i % colunas) * px, (i // colunas) * px, self.vias[f]["pts"], self.vias[f]["at"]
+            ox, oy, p, a = (i % colunas) * px, (i // colunas) * px, self._feicao(f)["pts"], self._feicao(f)["at"]
             L = C.comprimento(p)
             c = next((q for q in (C.ponto_em(p, L * s)[0] for s in (.38, .5, .62, .25, .75, .1, .9)) if self._dentro(q)), C.meio(p))
             P.drawImage(ox, oy, self._render(c[0], c[1], lado, px, [im]))
             _texto(P, ox, oy, px, 16, f"{f} {a.get('nome') or a.get('sigla') or 'sem nome'}", "#ffe600", 255)
-            _texto(P, ox, oy + 16, px, 16, f"t{a.get('tipo')} rv{a.get('revestimento')} fx{a.get('nr_faixas')} pi{a.get('nr_pistas')} ct{a.get('canteiro_divisorio')}"
-                   + (f" ev{a['tipo_elemento_viario']}" if a.get("tipo_elemento_viario") not in (97, None) else ""), "white", 255)
+            if isinstance(f, str):
+                _texto(P, ox, oy + 16, px, 16, OUTRAS[self.outras[f]["camada"]][1] + " " + " ".join(f"{s}{a[c]}" for s, c in (("t", "tipo"), ("mt", "material_construcao"), ("fx", "nr_faixas"),
+                       ("pi", "nr_pistas"), ("sf", "situacao_fisica"), ("pr", "posicao_relativa")) if a.get(c) is not None), "white", 255)
+            else:
+                _texto(P, ox, oy + 16, px, 16, f"t{a.get('tipo')} rv{a.get('revestimento')} fx{a.get('nr_faixas')} pi{a.get('nr_pistas')} ct{a.get('canteiro_divisorio')}"
+                       + (f" ev{a['tipo_elemento_viario']}" if a.get("tipo_elemento_viario") not in (97, None) else ""), "white", 255)
             P.setPen(QPen(QColor("black"), 2))
             P.drawRect(QRectF(ox, oy, px, px))
         P.end()
@@ -625,9 +654,9 @@ class Revisor(Imagem, Fonte):
 
     def atributos_vistos(self, vias):
         """Registra os trechos cujos atributos você comparou com a imagem."""
-        self.est["atributos_vistos"] = sorted(set(self.est["atributos_vistos"]) | set(vias))
+        self.est["atributos_vistos"] = sorted(set(self.est["atributos_vistos"]) | set(vias), key=ordem)
         self._guardar()
-        return dict(por_ver=len(set(self._na_area()) - set(self.est["atributos_vistos"])))
+        return dict(por_ver=len(self._todas() - set(self.est["atributos_vistos"])))
 
     # ============================================================ gravação
     def _montar(self):
@@ -696,7 +725,7 @@ class Revisor(Imagem, Fonte):
             tirou += len(sai)
         for t, geom, l, duvida in self._montar():
             c = cams[t]
-            vias = sorted({v for x in l for v in x["vias"]})
+            vias = sorted({v for x in l for v in x["vias"]}, key=ordem)
             desc = ("Confirmar: " if duvida else "") + "; ".join(x["desc"] for x in l)
             desc = desc if len(desc) <= 255 else desc[:252] + "..."
             if (t, desc) in tratadas:

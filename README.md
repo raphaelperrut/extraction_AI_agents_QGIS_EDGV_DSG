@@ -10,7 +10,7 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.1.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.2.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -58,7 +58,7 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 #### Revisor
 
-Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
+**Campo Grande/MS.** Para testar o revisor, foram inseridos erros de propósito nas vias. As flags que ele criou estão em vermelho.
 
 ![Flags do revisor em pontos, linhas e áreas sobre as vias](docs/figuras/revisor_flags.jpg)
 
@@ -67,6 +67,20 @@ Para testar o revisor, foram inseridos erros de propósito nas vias. As flags qu
 Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 flags de outro teste, em um bairro de Campo Grande, também com erros inseridos de propósito. As colunas `id`, `geocodigo` e `subfase_id` estão ocultas. A flag 6 dos pontos era efeito de outro erro e não aparece mais na versão 0.1.0.
 
 ![Tabela das flags do revisor nas camadas aux_revisao_p, aux_revisao_l e aux_revisao_a](docs/figuras/revisor_tabela_flags.png)
+
+**Serra do Mar e Cubatão/SP.** O teste da versão 0.2.0 inclui viadutos, túneis, dutos e demais transportes. O revisor achou 66 dos 68 erros inseridos, em 3,55 km². O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e as regras foram ajustadas nos mesmos bancos.
+
+![Flags do revisor na Serra do Mar](docs/figuras/via_revisor_flags_serra.jpg)
+
+![Seis casos da Serra do Mar vistos de perto, com viadutos, um duto e uma via](docs/figuras/via_revisor_exemplos_serra.jpg)
+
+![Tabela com as 30 flags da Serra do Mar](docs/figuras/via_revisor_tabela_flags_serra.png)
+
+![Flags do revisor em Cubatão](docs/figuras/via_revisor_flags_cubatao.jpg)
+
+![Nove casos de Cubatão vistos de perto, com dutos, funiculares e uma passarela que faltava](docs/figuras/via_revisor_exemplos_cubatao.jpg)
+
+![Tabela com as 49 flags de Cubatão](docs/figuras/via_revisor_tabela_flags_cubatao.png)
 
 ### Ferrovia
 

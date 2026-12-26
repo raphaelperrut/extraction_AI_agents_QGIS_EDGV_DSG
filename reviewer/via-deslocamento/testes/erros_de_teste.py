@@ -373,10 +373,11 @@ def conferir(gabarito, banco):
             g = QgsGeometry(f.geometry())
             g.transform(t)
             o = str(f["observacao"] or "")
-            m = re.search(r"\] ([A-Z0-9+]+)(?: via ([\d, ]+))?", o)
+            m = re.search(r"\] ([A-Z0-9+]+)(?: via ([\dA-Z, ]+))?", o)
             flags.append(dict(camada=f"aux_revisao_{s}", fid=f.id(), g=g, desc=str(f["descricao"]), cods=set((m.group(1) if m else "").split("+")),
-                              vias={int(x) for x in (m.group(2) or "").replace(" ", "").split(",") if x} if m else set(), usada=False))
+                              vias={int(x) if x.isdigit() else x for x in (m.group(2) or "").replace(" ", "").split(",") if x} if m else set(), usada=False))
     ida = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4674"), crs, QgsProject.instance())
+    from erros_de_transportes import TIPOS   # as demais camadas de transporte têm tabela própria
     linhas = []
     for e in G["erros"]:
         g = QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in e["geom"]]) if len(e["geom"]) > 1 else QgsGeometry.fromPointXY(QgsPointXY(*e["geom"][0]))
@@ -384,8 +385,8 @@ def conferir(gabarito, banco):
         if e["campo"]:
             ok = [f for f in flags if f["vias"] & set(e["vias"]) and re.search(rf"\b{e['campo']}\b", f["desc"])]
         else:
-            # a linha deslocada (E13) está errada no trecho todo: a flag vale em qualquer ponto da mesma via
-            ok = [f for f in flags if f["cods"] & VETOR[e["cod"]][2] and (f["g"].distance(g) <= 25 or e["cod"] == "E13") and (not e["vias"] or not f["vias"] or f["vias"] & set(e["vias"]))]
+            # a linha deslocada (E13 e X12) está errada no trecho todo: a flag vale em qualquer ponto da mesma via
+            ok = [f for f in flags if f["cods"] & (VETOR.get(e["cod"]) or TIPOS[e["cod"]])[2] and (f["g"].distance(g) <= 25 or e["cod"] in ("E13", "X12") and f["vias"] & set(e["vias"])) and (not e["vias"] or not f["vias"] or f["vias"] & set(e["vias"]))]
         for f in ok:
             f["usada"] = True
         linhas.append(dict(n=e["n"], cod=e["cod"], erro=e["erro"], visual=e["visual"], via=e["vias"], nome=e["nome"], antes=e["antes"], depois=e["depois"], campo=e["campo"],

@@ -1,0 +1,3062 @@
+{
+ "_leia": "Classes de transporte que os agentes de via tratam além de infra_via_deslocamento_l. 'tipos_do_agente' são os códigos de tipo deste agente; os demais códigos da classe são de outros agentes. Regras oficiais: expressão do QGIS verdadeira = problema.",
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "classes": {
+   "infra_elemento_infraestrutura_a": {
+    "geometria": "MultiPolygon",
+    "tipos_do_agente": [
+     1001,
+     1801,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "701": "Quebramar",
+       "801": "Molhe",
+       "1001": "Eclusa",
+       "1400": "Plataforma - Desconhecido",
+       "1401": "Plataforma - Petróleo",
+       "1402": "Plataforma - Gás",
+       "1495": "Plataforma - Mista",
+       "1801": "Fundeadouro",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_infraestrutura_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     607,
+     608,
+     609,
+     1001,
+     1501,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944,
+     2001,
+     2098
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "607": "Pedestre - Passagem subterrânea",
+       "608": "Pedestre - Passarela",
+       "609": "Pedestre - Pinguela",
+       "701": "Quebramar",
+       "801": "Molhe",
+       "901": "Comporta",
+       "1001": "Eclusa",
+       "1501": "Funicular",
+       "1601": "Cremalheira",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro",
+       "2001": "Caminho Aéreo – Teleférico",
+       "2098": "Caminho Aéreo – Outros"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_infraestrutura_p": {
+    "geometria": "MultiPoint",
+    "tipos_do_agente": [
+     1001,
+     1801,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "901": "Comporta",
+       "1001": "Eclusa",
+       "1201": "Torre de comunicação",
+       "1301": "Antena de comunicação",
+       "1400": "Plataforma - Desconhecido",
+       "1401": "Plataforma - Petróleo",
+       "1402": "Plataforma - Gás",
+       "1495": "Plataforma - Mista",
+       "1601": "Cremalheira",
+       "1701": "Girador Ferroviário",
+       "1801": "Fundeadouro",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_viario_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     101,
+     102,
+     301,
+     302
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "501": "Galeria/Bueiro"
+      }
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      }
+     },
+     {
+      "nome": "modal_uso",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "4": "Rodoviário",
+       "5": "Ferroviário",
+       "6": "Metroviário",
+       "9": "Aeroportuário",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "posicao_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "largura_simbologia",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "config_comprimento_simb",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "exibir_lado_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambos os lados",
+       "2": "Exibir lado esquerdo",
+       "3": "Exibir lado direito"
+      }
+     },
+     {
+      "nome": "exibir_ponta_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambas as pontas",
+       "2": "Exibir ponta inicial",
+       "3": "Exibir ponta final"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_mobilidade_urbana_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     1
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Calçadão / Rua pedestre"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_a": {
+    "geometria": "MultiPolygon",
+    "tipos_do_agente": [
+     9,
+     10
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "9": "Pista de pouso",
+       "10": "Pista de táxi"
+      }
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      }
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_ponto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     9,
+     10
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "9": "Pista de pouso",
+       "10": "Pista de táxi"
+      }
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      }
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_ponto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_p": {
+    "geometria": "MultiPoint",
+    "tipos_do_agente": [
+     11
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "11": "Heliponto"
+      }
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      }
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_travessia_hidroviaria_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     1,
+     2
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Balsa",
+       "2": "Bote transportador"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_travessia_hidroviaria_p": {
+    "geometria": "MultiPoint",
+    "tipos_do_agente": [
+     1,
+     2
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Balsa",
+       "2": "Bote transportador"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_trecho_duto_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     101,
+     201,
+     202,
+     298,
+     300,
+     301,
+     302,
+     303,
+     304,
+     305,
+     306,
+     307,
+     308,
+     309,
+     310,
+     398
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Calha - Água pluvial",
+       "201": "Correia transp - Minério",
+       "202": "Correia transp - Grãos",
+       "298": "Correia transp - Outros",
+       "300": "Duto – Desconhecido",
+       "301": "Duto – Água",
+       "302": "Duto – Óleo",
+       "303": "Duto – Gasolina",
+       "304": "Duto – Álcool",
+       "305": "Duto – Querosene",
+       "306": "Duto – Petróleo",
+       "307": "Duto – Nafta",
+       "308": "Duto – Gás",
+       "309": "Duto – Efluentes",
+       "310": "Duto – Esgoto",
+       "398": "Duto – Outros"
+      }
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "posicao_relativa",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Superfície",
+       "3": "Elevado",
+       "4": "Emerso",
+       "5": "Submerso",
+       "6": "Subterrâneo"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_trecho_hidroviario_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": null,
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   }
+  },
+  "regras_oficiais": [
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Preencher atributo",
+    "descricao": "material_construcao - Preencher atributo",
+    "expressao": "material_construcao in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incomum",
+    "descricao": "material_construcao - Incomum, confirmar atributação (R80_A)",
+    "expressao": "material_construcao in (1,4)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incomum",
+    "descricao": "material_construcao - Incomum, confirmar atributação (R93_A)",
+    "expressao": "tipo in (302) and material_construcao in (5)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R79_V)",
+    "expressao": "((tipo - tipo %100)/100) in (1,2,5,6,7) and not (material_construcao in (0,1,2,3,4,5))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R89_V)",
+    "expressao": "tipo in (301) and not (material_construcao in (2,3))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R92_V)",
+    "expressao": "tipo in (302) and not (material_construcao in (2,3,5))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R95_V)",
+    "expressao": "((tipo - tipo %100)/100) in (4,7) and not (material_construcao in (97))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Preencher atributo",
+    "descricao": "modal_uso - Preencher atributo",
+    "expressao": "modal_uso in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R81_V)",
+    "expressao": "((tipo - tipo %100)/100) in (1) and not (modal_uso in (4,5,6,8))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incomum",
+    "descricao": "modal_uso - Incomum, confirmar atributação (R82_A)",
+    "expressao": "modal_uso in (3,8,9)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R87_V)",
+    "expressao": "((tipo - tipo %100)/100) in (2) and not (modal_uso in (4,5,8,9))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R90_V)",
+    "expressao": "((tipo - tipo %100)/100) in (3) and not (modal_uso in (3,4,5,8,9))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R96_V)",
+    "expressao": "((tipo - tipo %100)/100) in (4) and not (modal_uso in (4))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R97_V)",
+    "expressao": "((tipo - tipo %100)/100) in (5,6,7) and not (modal_uso in (97))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_travessia_hidroviaria_p",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "nome",
+    "estilo": "Atributo incorreto",
+    "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+    "expressao": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_travessia_hidroviaria_p",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "nome",
+    "estilo": "Atributo incorreto",
+    "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+    "expressao": "nome is not null and length( nome)<2"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Preencher atributo",
+    "descricao": "nr_faixas - Preencher atributo (R154_V)",
+    "expressao": "nr_faixas is NULL or nr_faixas = ''"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R83_V)",
+    "expressao": "(modal_uso in (4,8) and not (nr_faixas >=1)) or (modal_uso not in (4,8) and not(nr_faixas =0))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_faixas - Atributo deve ser numérico",
+    "expressao": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Preencher atributo",
+    "descricao": "nr_pistas - Preencher atributo",
+    "expressao": "nr_pistas is NULL or nr_pistas = ''"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R84_V)",
+    "expressao": "(modal_uso in (4,8) and not (nr_pistas >=1)) or (modal_uso not in (4,8) and not(nr_pistas =0))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Relacionamento incorreto com nr_faixas (R85_V)",
+    "expressao": "nr_pistas > nr_faixas"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Atributo deve ser numérico",
+    "expressao": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Preencher atributo",
+    "descricao": "posicao_pista - Preencher atributo",
+    "expressao": "posicao_pista in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Atributo incomum",
+    "descricao": "posicao_pista - Incomum, confirmar atributação (R155_A)",
+    "expressao": "posicao_pista in (13)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Atributo incorreto",
+    "descricao": "posicao_pista - Atributo incorreto para este tipo (R88_V)",
+    "expressao": "((nr_pistas <= 1) and posicao_pista not in (97)) or ((nr_pistas > 1) and posicao_pista not in (12,13)) or (modal_uso in (3,5,6,97) and posicao_pista not in (97))"
+   },
+   {
+    "camadas": [
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "posicao_relativa",
+    "estilo": "Preencher atributo",
+    "descricao": "posicao_relativa - Preencher atributo",
+    "expressao": "posicao_relativa in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "revestimento",
+    "estilo": "Preencher atributo",
+    "descricao": "revestimento - Preencher atributo",
+    "expressao": "revestimento in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "revestimento",
+    "estilo": "Atributo incomum",
+    "descricao": "revestimento - Incomum, confirmar atributação (R111_A)",
+    "expressao": "revestimento in (1) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "situacao_fisica",
+    "estilo": "Preencher atributo",
+    "descricao": "situacao_fisica - Preencher atributo",
+    "expressao": "situacao_fisica in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "situacao_fisica",
+    "estilo": "Atributo incomum",
+    "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+    "expressao": "situacao_fisica in (1, 2, 4)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_travessia_hidroviaria_p",
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "tipo",
+    "estilo": "Preencher atributo",
+    "descricao": "tipo - Preencher atributo",
+    "expressao": "tipo in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incorreto",
+    "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+    "expressao": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+    "expressao": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R78_A)",
+    "expressao": "tipo in (102, 201, 202, 204)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R110_A)",
+    "expressao": "tipo in (10) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "uso_pista",
+    "estilo": "Preencher atributo",
+    "descricao": "uso_pista - Preencher atributo",
+    "expressao": "uso_pista in (9999)"
+   }
+  ]
+ },
+ "2.0": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.1.0",
+  "classes": {
+   "infra_elemento_infraestrutura_a": {
+    "geometria": "MultiPolygon",
+    "tipos_do_agente": [
+     1001,
+     1801,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "701": "Quebramar",
+       "801": "Molhe",
+       "1001": "Eclusa",
+       "1400": "Plataforma - Desconhecido",
+       "1401": "Plataforma - Petróleo",
+       "1402": "Plataforma - Gás",
+       "1495": "Plataforma - Mista",
+       "1801": "Fundeadouro",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro"
+      },
+      "descricao": "Tipo do elemento de infraestrutura (travessia de pedestre, estrutura portuária, torre ou antena de comunicação, eclusa, comporta, plataforma, caminho aéreo, trecho de comunicação), conforme o domínio tipo_elemento_infraestrutura."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física do elemento (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_infraestrutura_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     607,
+     608,
+     609,
+     1001,
+     1501,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944,
+     2001,
+     2098
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "607": "Pedestre - Passagem subterrânea",
+       "608": "Pedestre - Passarela",
+       "609": "Pedestre - Pinguela",
+       "701": "Quebramar",
+       "801": "Molhe",
+       "901": "Comporta",
+       "1001": "Eclusa",
+       "1101": "Trecho de comunicação - Sinal de TV",
+       "1102": "Trecho de comunicação - Dados",
+       "1103": "Trecho de comunicação - Telefônica",
+       "1104": "Trecho de comunicação - Cabo submarino",
+       "1105": "Trecho de comunicação - Fibra óptica terrestre",
+       "1198": "Trecho de comunicação - Outros",
+       "1501": "Funicular",
+       "1601": "Cremalheira",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro",
+       "2001": "Caminho Aéreo – Teleférico",
+       "2098": "Caminho Aéreo – Outros"
+      },
+      "descricao": "Tipo do elemento de infraestrutura (travessia de pedestre, estrutura portuária, torre ou antena de comunicação, eclusa, comporta, plataforma, caminho aéreo, trecho de comunicação), conforme o domínio tipo_elemento_infraestrutura."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física do elemento (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_infraestrutura_p": {
+    "geometria": "MultiPoint",
+    "tipos_do_agente": [
+     1001,
+     1801,
+     1938,
+     1939,
+     1940,
+     1941,
+     1942,
+     1943,
+     1944
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "901": "Comporta",
+       "1001": "Eclusa",
+       "1201": "Torre de comunicação",
+       "1301": "Antena de comunicação",
+       "1400": "Plataforma - Desconhecido",
+       "1401": "Plataforma - Petróleo",
+       "1402": "Plataforma - Gás",
+       "1495": "Plataforma - Mista",
+       "1601": "Cremalheira",
+       "1701": "Girador Ferroviário",
+       "1801": "Fundeadouro",
+       "1938": "Atrac - Cais",
+       "1939": "Atrac - Cais flutuante",
+       "1940": "Atrac - Trapiche",
+       "1941": "Atrac - Molhe de atracação",
+       "1942": "Atrac - Pier",
+       "1943": "Atrac - Dolfim",
+       "1944": "Atrac - Desembarcadouro"
+      },
+      "descricao": "Tipo do elemento de infraestrutura (travessia de pedestre, estrutura portuária, torre ou antena de comunicação, eclusa, comporta, plataforma, caminho aéreo, trecho de comunicação), conforme o domínio tipo_elemento_infraestrutura."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física do elemento (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_elemento_viario_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     101,
+     102,
+     301,
+     302
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Túnel",
+       "102": "Túnel - Passagem subterrânea sob via",
+       "201": "Ponte móvel",
+       "202": "Ponte pênsil",
+       "203": "Ponte fixa",
+       "204": "Ponte estaiada",
+       "205": "Ponte flutuante",
+       "301": "Passagem elevada",
+       "302": "Viaduto",
+       "401": "Travessia - Vau natural",
+       "402": "Travessia - Vau construído",
+       "501": "Galeria/Bueiro"
+      },
+      "descricao": "Tipo da obra de arte viária (ponte, túnel, viaduto, passagem elevada, galeria, bueiro, travessia por vau), conforme o domínio tipo_elemento_viario."
+     },
+     {
+      "nome": "material_construcao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Alvenaria",
+       "2": "Concreto",
+       "3": "Metal",
+       "4": "Rocha",
+       "5": "Madeira",
+       "97": "Não aplicável",
+       "98": "Outros"
+      },
+      "descricao": "Material predominante da obra de arte, conforme o domínio material_construcao."
+     },
+     {
+      "nome": "modal_uso",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "4": "Rodoviário",
+       "5": "Ferroviário",
+       "6": "Metroviário",
+       "9": "Aeroportuário",
+       "97": "Não aplicável"
+      },
+      "descricao": "Modal de transporte servido pela obra de arte (rodoviário, ferroviário, dutoviário, etc.), conforme o domínio modal_uso."
+     },
+     {
+      "nome": "nr_faixas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de faixas de rolamento comportadas pela obra de arte."
+     },
+     {
+      "nome": "nr_pistas",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Número de pistas (conjuntos de faixas de mesmo sentido) da obra de arte."
+     },
+     {
+      "nome": "posicao_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "12": "Adjacentes",
+       "13": "Superpostas",
+       "97": "Não aplicável"
+      },
+      "descricao": "Disposição das pistas na obra de arte (adjacentes ou superpostas), conforme o domínio posicao_pista."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da obra de arte (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "largura_simbologia",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "config_comprimento_simb",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "exibir_lado_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambos os lados",
+       "2": "Exibir lado esquerdo",
+       "3": "Exibir lado direito"
+      }
+     },
+     {
+      "nome": "exibir_ponta_simbologia",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Exibir ambas as pontas",
+       "2": "Exibir ponta inicial",
+       "3": "Exibir ponta final"
+      }
+     },
+     {
+      "nome": "carga_suport_maxima",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Carga máxima que a obra de arte suporta, em toneladas; dado de trafegabilidade de interesse militar."
+     },
+     {
+      "nome": "gabarito_vertical",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altura livre sob a obra de arte (gabarito vertical), em metros."
+     },
+     {
+      "nome": "largura",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Largura útil da obra de arte, em metros."
+     },
+     {
+      "nome": "vao_livre",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Maior vão livre entre apoios da obra de arte, em metros."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_mobilidade_urbana_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     1
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Calçadão / Rua pedestre"
+      },
+      "descricao": "Tipo da via de mobilidade urbana não motorizada (calçadão, rua de pedestres), conforme o domínio tipo_mobilidade_urbana."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da via (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_a": {
+    "geometria": "MultiPolygon",
+    "tipos_do_agente": [
+     9,
+     10
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "9": "Pista de pouso",
+       "10": "Pista de táxi"
+      },
+      "descricao": "Tipo de infraestrutura aeroportuária (pista de pouso, pista de táxi, heliponto), conforme o domínio tipo_pista_pouso."
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      },
+      "descricao": "Revestimento da pista (leito natural, primário, pavimentado, calçado), conforme o domínio revestimento."
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      },
+      "descricao": "Natureza do uso da pista (público, militar, particular ou público/militar), conforme o domínio uso_pista."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da pista (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altitude da pista em relação ao nível médio do mar, em metros."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "simb_ponto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que a pista deve ser desenhada por símbolo de ponto na carta, e não pelo traçado real da linha ou do polígono, conforme o domínio booleano."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     9,
+     10
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "9": "Pista de pouso",
+       "10": "Pista de táxi"
+      },
+      "descricao": "Tipo de infraestrutura aeroportuária (pista de pouso, pista de táxi, heliponto), conforme o domínio tipo_pista_pouso."
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      },
+      "descricao": "Revestimento da pista (leito natural, primário, pavimentado, calçado), conforme o domínio revestimento."
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      },
+      "descricao": "Natureza do uso da pista (público, militar, particular ou público/militar), conforme o domínio uso_pista."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da pista (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altitude da pista em relação ao nível médio do mar, em metros."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "simb_ponto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que a pista deve ser desenhada por símbolo de ponto na carta, e não pelo traçado real da linha ou do polígono, conforme o domínio booleano."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_pista_pouso_p": {
+    "geometria": "MultiPoint",
+    "tipos_do_agente": [
+     11
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "11": "Heliponto"
+      },
+      "descricao": "Tipo de infraestrutura aeroportuária (pista de pouso, pista de táxi, heliponto), conforme o domínio tipo_pista_pouso."
+     },
+     {
+      "nome": "revestimento",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "1": "Leito natural",
+       "2": "Revestimento primário (solto)",
+       "3": "Pavimentado"
+      },
+      "descricao": "Revestimento da pista (leito natural, primário, pavimentado, calçado), conforme o domínio revestimento."
+     },
+     {
+      "nome": "uso_pista",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "6": "Particular",
+       "11": "Público",
+       "12": "Militar",
+       "13": "Público/Militar"
+      },
+      "descricao": "Natureza do uso da pista (público, militar, particular ou público/militar), conforme o domínio uso_pista."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física da pista (construída, em construção, destruída, abandonada), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "altitude",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Altitude da pista em relação ao nível médio do mar, em metros."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "simb_rot",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_travessia_hidroviaria_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     1,
+     2
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Balsa",
+       "2": "Bote transportador"
+      },
+      "descricao": "Meio da travessia sobre a água (balsa ou bote transportador), conforme o domínio tipo_travessia."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_trecho_duto_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": [
+     101,
+     201,
+     202,
+     298,
+     300,
+     301,
+     302,
+     303,
+     304,
+     305,
+     306,
+     307,
+     308,
+     311,
+     312,
+     309,
+     310,
+     398
+    ],
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "101": "Calha - Água pluvial",
+       "201": "Correia transp - Minério",
+       "202": "Correia transp - Grãos",
+       "298": "Correia transp - Outros",
+       "300": "Duto – Desconhecido",
+       "301": "Duto – Água",
+       "302": "Duto – Óleo",
+       "303": "Duto – Gasolina",
+       "304": "Duto – Álcool",
+       "305": "Duto – Querosene",
+       "306": "Duto – Petróleo",
+       "307": "Duto – Nafta",
+       "308": "Duto – Gás",
+       "311": "Duto – Gás de transporte",
+       "312": "Duto – Gás de distribuição",
+       "309": "Duto – Efluentes",
+       "310": "Duto – Esgoto",
+       "398": "Duto – Outros"
+      },
+      "descricao": "Natureza do conduto e do material transportado (duto por conteúdo, calha pluvial, correia transportadora), conforme o domínio tipo_trecho_duto."
+     },
+     {
+      "nome": "situacao_fisica",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecida",
+       "1": "Abandonada",
+       "2": "Destruída",
+       "3": "Construída",
+       "4": "Em construção"
+      },
+      "descricao": "Situação física do trecho (construído, em construção, destruído, abandonado), conforme o domínio situacao_fisica."
+     },
+     {
+      "nome": "posicao_relativa",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "0": "Desconhecido",
+       "2": "Superfície",
+       "3": "Elevado",
+       "4": "Emerso",
+       "5": "Submerso",
+       "6": "Subterrâneo"
+      },
+      "descricao": "Posição do trecho em relação ao terreno (superfície, elevado, subterrâneo, submerso, etc.), conforme o domínio posicao_relativa."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   },
+   "infra_trecho_hidroviario_l": {
+    "geometria": "MultiLineString",
+    "tipos_do_agente": null,
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "calado_max_seca",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Calado máximo (profundidade útil para a navegação) no período de seca, em metros."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     },
+     {
+      "nome": "observacao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     }
+    ]
+   }
+  },
+  "regras_oficiais": [
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Preencher atributo",
+    "descricao": "material_construcao - Preencher atributo",
+    "expressao": "material_construcao in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incomum",
+    "descricao": "material_construcao - Incomum, confirmar atributação (R80_A)",
+    "expressao": "material_construcao in (1,4)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incomum",
+    "descricao": "material_construcao - Incomum, confirmar atributação (R93_A)",
+    "expressao": "tipo in (302) and material_construcao in (5)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R79_V)",
+    "expressao": "((tipo - tipo %100)/100) in (1,2,5,6,7) and not (material_construcao in (0,1,2,3,4,5))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R89_V)",
+    "expressao": "tipo in (301) and not (material_construcao in (2,3))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R92_V)",
+    "expressao": "tipo in (302) and not (material_construcao in (2,3,5))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "material_construcao",
+    "estilo": "Atributo incorreto",
+    "descricao": "material_construcao - Atributo incorreto para este tipo (R95_V)",
+    "expressao": "((tipo - tipo %100)/100) in (4,7) and not (material_construcao in (97))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Preencher atributo",
+    "descricao": "modal_uso - Preencher atributo",
+    "expressao": "modal_uso in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R81_V)",
+    "expressao": "((tipo - tipo %100)/100) in (1) and not (modal_uso in (4,5,6))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incomum",
+    "descricao": "modal_uso - Incomum, confirmar atributação (R82_A)",
+    "expressao": "modal_uso in (9)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R87_V)",
+    "expressao": "((tipo - tipo %100)/100) in (2) and not (modal_uso in (4,5,9))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R90_V)",
+    "expressao": "((tipo - tipo %100)/100) in (3) and not (modal_uso in (4,5,9))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R96_V)",
+    "expressao": "((tipo - tipo %100)/100) in (4) and not (modal_uso in (4))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "modal_uso",
+    "estilo": "Atributo incorreto",
+    "descricao": "modal_uso - Atributo incorreto para este tipo (R97_V)",
+    "expressao": "((tipo - tipo %100)/100) in (5,6,7) and not (modal_uso in (97))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "nome",
+    "estilo": "Atributo incorreto",
+    "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+    "expressao": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_trecho_duto_l",
+     "infra_trecho_hidroviario_l"
+    ],
+    "atributo": "nome",
+    "estilo": "Atributo incorreto",
+    "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+    "expressao": "nome is not null and length( nome)<2"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Preencher atributo",
+    "descricao": "nr_faixas - Preencher atributo (R154_V)",
+    "expressao": "nr_faixas is NULL or nr_faixas = ''"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_faixas - Atributo incorreto para este tipo (R83_V)",
+    "expressao": "(modal_uso in (4) and not (nr_faixas >=1)) or (modal_uso not in (4) and not(nr_faixas =0))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_faixas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_faixas - Atributo deve ser numérico",
+    "expressao": "not(regexp_match( nr_faixas ,'\\\\d') or nr_faixas is null)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Preencher atributo",
+    "descricao": "nr_pistas - Preencher atributo",
+    "expressao": "nr_pistas is NULL or nr_pistas = ''"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Atributo incorreto para este tipo (R84_V)",
+    "expressao": "(modal_uso in (4) and not (nr_pistas >=1)) or (modal_uso not in (4) and not(nr_pistas =0))"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Relacionamento incorreto com nr_faixas (R85_V)",
+    "expressao": "nr_pistas > nr_faixas"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "nr_pistas",
+    "estilo": "Atributo incorreto",
+    "descricao": "nr_pistas - Atributo deve ser numérico",
+    "expressao": "not(regexp_match( nr_pistas ,'\\\\d') or nr_pistas is null)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Preencher atributo",
+    "descricao": "posicao_pista - Preencher atributo",
+    "expressao": "posicao_pista in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Atributo incomum",
+    "descricao": "posicao_pista - Incomum, confirmar atributação (R155_A)",
+    "expressao": "posicao_pista in (13)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "posicao_pista",
+    "estilo": "Atributo incorreto",
+    "descricao": "posicao_pista - Atributo incorreto para este tipo (R88_V)",
+    "expressao": "((nr_pistas <= 1) and posicao_pista not in (97)) or ((nr_pistas > 1) and posicao_pista not in (12,13)) or (modal_uso in (5,6,97) and posicao_pista not in (97))"
+   },
+   {
+    "camadas": [
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "posicao_relativa",
+    "estilo": "Preencher atributo",
+    "descricao": "posicao_relativa - Preencher atributo",
+    "expressao": "posicao_relativa in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "revestimento",
+    "estilo": "Preencher atributo",
+    "descricao": "revestimento - Preencher atributo",
+    "expressao": "revestimento in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "revestimento",
+    "estilo": "Atributo incomum",
+    "descricao": "revestimento - Incomum, confirmar atributação (R111_A)",
+    "expressao": "revestimento in (1) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "situacao_fisica",
+    "estilo": "Preencher atributo",
+    "descricao": "situacao_fisica - Preencher atributo",
+    "expressao": "situacao_fisica in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "situacao_fisica",
+    "estilo": "Atributo incomum",
+    "descricao": "situacao_fisica - Incomum, confirmar atributação (R3_A)",
+    "expressao": "situacao_fisica in (1, 2, 4)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p",
+     "infra_elemento_viario_l",
+     "infra_mobilidade_urbana_l",
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p",
+     "infra_travessia_hidroviaria_l",
+     "infra_trecho_duto_l"
+    ],
+    "atributo": "tipo",
+    "estilo": "Preencher atributo",
+    "descricao": "tipo - Preencher atributo",
+    "expressao": "tipo in (9999)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incorreto",
+    "descricao": "tipo - Atributo Misto e Outros devem ser indicados no atributo observacao (R63_V)",
+    "expressao": "(tipo %100) in (95, 98) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_elemento_infraestrutura_a",
+     "infra_elemento_infraestrutura_l",
+     "infra_elemento_infraestrutura_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R77_A)",
+    "expressao": "((tipo - tipo %100)/100) in (7, 8, 10, 13, 14, 15, 16, 17, 18, 20) or tipo in (1938, 1939, 1940, 1941, 1943, 1944)"
+   },
+   {
+    "camadas": [
+     "infra_elemento_viario_l"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R78_A)",
+    "expressao": "tipo in (102, 201, 202, 204)"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "tipo",
+    "estilo": "Atributo incomum",
+    "descricao": "tipo - Incomum, confirmar atributação (R110_A)",
+    "expressao": "tipo in (10) and (observacao is NULL or observacao = '')"
+   },
+   {
+    "camadas": [
+     "infra_pista_pouso_a",
+     "infra_pista_pouso_l",
+     "infra_pista_pouso_p"
+    ],
+    "atributo": "uso_pista",
+    "estilo": "Preencher atributo",
+    "descricao": "uso_pista - Preencher atributo",
+    "expressao": "uso_pista in (9999)"
+   }
+  ]
+ }
+}

@@ -19,6 +19,8 @@ from .checagens import comprimento, ponto_em, recorta
 
 _QUADROS = {}  # quadros da imagem já baixados nesta sessão do QGIS
 
+CORES = {"O": "#ffffff", "D": "#ff8c00", "M": "#7cfc00", "I": "#b388ff", "T": "#40c4ff", "P": "#40c4ff", "H": "#2979ff"}
+
 
 def _baixa_quadro(url):
     if url in _QUADROS:
@@ -230,13 +232,16 @@ class Imagem:
         P.save()
         P.setClipRect(QRectF(ox, oy, px, px))
         vis = []
-        for f, v in self.vias.items():
+        for f, v in list(self.vias.items()) + list(self.outras.items()):
             p = v["pts"]
             if max(q[0] for q in p) < centro[0] - meia or min(q[0] for q in p) > centro[0] + meia or \
                     max(q[1] for q in p) < centro[1] - meia or min(q[1] for q in p) > centro[1] + meia:
                 continue
             a = v["at"]
-            P.setPen(QPen(QColor("#ff2fd0" if a.get("tipo") in (2, 4, 7) else "#00e5ff" if a.get("canteiro_divisorio") == 1 else "#ffe600"), 2))
+            if isinstance(f, str):   # demais transportes: traço grosso e tracejado, para não esconder a via
+                P.setPen(QPen(QColor(CORES[f[0]]), 4, Qt.PenStyle.DashLine))
+            else:
+                P.setPen(QPen(QColor("#ff2fd0" if a.get("tipo") in (2, 4, 7) else "#00e5ff" if a.get("canteiro_divisorio") == 1 else "#ffe600"), 2))
             P.drawPolyline(QPolygonF([tela(q) for q in p]))
             P.setBrush(QColor("#ff8c00"))
             for q in (p[0], p[-1]):
