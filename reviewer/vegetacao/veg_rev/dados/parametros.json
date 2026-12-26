@@ -1,0 +1,271 @@
+{
+ "_leia": "Valores em milímetros na carta são multiplicados pelo módulo da escala. 'escolha' = valor nosso, pode ser mudado aqui.",
+ "escala_padrao": 25000,
+ "area_min_mm2": {
+  "valor": 25,
+  "fonte": "ET-ADGV 3.0, Tabela 1, classes de vegetação e Terreno_Exposto: 25 mm² (15.625 m² em 1:25.000)"
+ },
+ "largura_min_mm": {
+  "valor": 1,
+  "fonte": "escolha: faixa com menos de 25 m de largura junto a uma linha não vira polígono; entra no vizinho"
+ },
+ "raio_topologia_mm": {
+  "valor": 0.04,
+  "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"
+ },
+ "paralelo_mm": {
+  "valor": 0.4,
+  "fonte": "escolha: delimitador a menos de 10 m de via, ferrovia ou rio, e paralelo, está repetindo o limite que já existe"
+ },
+ "prender_m": {
+  "valor": 15,
+  "fonte": "escolha: distância em que a ponta do delimitador é puxada para a linha vizinha"
+ },
+ "vertice_m": {
+  "valor": 4,
+  "fonte": "escolha: se há vértice da linha vizinha a esta distância da ponta, a ponta vai nele"
+ },
+ "simplificacao_m": {
+  "valor": 1.5,
+  "fonte": "escolha: Douglas-Peucker no delimitador desenhado pelo programa"
+ },
+ "escala_regioes": {
+  "valor": 3,
+  "fonte": "escolha: quanto maior, mais o programa junta terrenos parecidos numa região só"
+ },
+ "pesos": {
+  "valor": [
+   2.86,
+   11.1,
+   20.0,
+   0.2
+  ],
+  "fonte": "escolha: peso de brilho, verde, vermelho e textura ao comparar duas regiões"
+ },
+ "limiares": {
+  "valor": {
+   "densa_brilho": 55,
+   "densa_verde": 0.16,
+   "densa_textura": 6,
+   "exposta_verde": 0.06,
+   "exposta_vermelho": 0.12,
+   "exposta_brilho": 105,
+   "lisa_textura": 9
+  },
+  "fonte": "escolha: limites, em janela de 15 m, para dizer se a célula é mata fechada, solo exposto, terreno liso ou vegetação aberta. Mudam com a imagem e a estação: veja ver(estrutura=True) e ajuste com limiares()"
+ },
+ "fileiras": {
+  "valor": 0.33,
+  "fonte": "escolha: parte da variação do brilho numa direção só para a região parecer plantada em linha"
+ },
+ "retangular": {
+  "valor": 0.75,
+  "fonte": "escolha: parte do menor retângulo que a região preenche para parecer talhão"
+ },
+ "biomas": {
+  "valor": {
+   "cerrado": 701,
+   "mata_atlantica": 602,
+   "caatinga": 801,
+   "amazonia": 602,
+   "pampa": 901,
+   "pantanal": 701
+  },
+  "fonte": "escolha: tipo sugerido para a vegetação aberta de cada bioma. O bioma vem do operador ou do IBGE, não da imagem"
+ },
+ "linhas": {
+  "R": [
+   "infra_via_deslocamento_l"
+  ],
+  "F": [
+   "infra_ferrovia_l"
+  ],
+  "H": [
+   "elemnat_trecho_drenagem_l",
+   "delimitador_massa_dagua_l",
+   "infra_barragem_l",
+   "infra_vala_l"
+  ],
+  "A": [
+   "delimitador_area_edificada_l"
+  ],
+  "O": [
+   "infra_mobilidade_urbana_l",
+   "llp_delimitacao_fisica_l",
+   "delimitador_area_sem_dados_l"
+  ],
+  "fonte": "dsgoficial/configuracoes_producao, edgv_topo/2_0, modelo constroi_vegetacao (DSGTools)"
+ },
+ "mascaras": {
+  "camadas": [
+   "cobter_massa_dagua_a",
+   "cobter_area_edificada_a",
+   "llp_area_sem_dados_a"
+  ],
+  "contorno": {
+   "cobter_massa_dagua_a": "H",
+   "cobter_area_edificada_a": "A",
+   "llp_area_sem_dados_a": "O"
+  },
+  "fonte": "idem: a face que cai dentro delas não recebe vegetação. Se o delimitador correspondente não estiver aberto, o contorno do polígono faz o papel dele"
+ },
+ "estrutura_esperada": {
+  "valor": {
+   "601": [
+    1
+   ],
+   "602": [
+    1,
+    2
+   ],
+   "1296": [
+    1,
+    2
+   ],
+   "201": [
+    1,
+    2
+   ],
+   "501": [
+    1,
+    2
+   ],
+   "701": [
+    1,
+    2
+   ],
+   "801": [
+    2
+   ],
+   "1200": [
+    2
+   ],
+   "401": [
+    1,
+    2,
+    3
+   ],
+   "301": [
+    2,
+    3
+   ],
+   "901": [
+    3,
+    4
+   ],
+   "198": [
+    3,
+    4
+   ],
+   "107": [
+    2,
+    3,
+    4
+   ],
+   "142": [
+    2,
+    3
+   ],
+   "150": [
+    3,
+    4
+   ],
+   "194": [
+    1,
+    2,
+    3
+   ],
+   "195": [
+    2,
+    3,
+    4
+   ],
+   "196": [
+    2,
+    3,
+    4
+   ],
+   "197": [
+    2,
+    3,
+    4
+   ],
+   "1000": [
+    3,
+    4
+   ],
+   "1001": [
+    3,
+    4
+   ],
+   "1002": [
+    3,
+    4
+   ],
+   "1003": [
+    2,
+    3,
+    4
+   ],
+   "1004": [
+    2,
+    3,
+    4
+   ],
+   "1005": [
+    3,
+    4
+   ],
+   "1101": [
+    3,
+    4
+   ]
+  },
+  "fonte": "escolha: o que a imagem deve mostrar em cada tipo (1 mata fechada, 2 vegetação aberta, 3 terreno liso, 4 solo exposto). O que destoa numa área maior que o mínimo vira pergunta, não erro"
+ },
+ "tipos_de_outra_regiao": {
+  "valor": {
+   "cerrado": [
+    201,
+    401,
+    501,
+    801,
+    1005,
+    1101
+   ],
+   "mata_atlantica": [
+    501,
+    801,
+    1005,
+    1101
+   ],
+   "caatinga": [
+    501,
+    1005,
+    1101
+   ],
+   "amazonia": [
+    401,
+    801,
+    1005,
+    1101
+   ],
+   "pampa": [
+    201,
+    501,
+    701,
+    801,
+    1005,
+    1101
+   ],
+   "pantanal": [
+    201,
+    401,
+    501,
+    801,
+    1101
+   ]
+  },
+  "fonte": "escolha: tipos que não se esperam em cada bioma. O revisor pergunta a fonte, não acusa erro"
+ }
+}

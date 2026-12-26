@@ -1,0 +1,276 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "definicao": "EDGV Topo 2.0, vegetacao: área de cobertura vegetal ou de terreno exposto, classificada por fisionomia, por uso agrícola ou pela ausência de vegetação.",
+  "camadas": {
+   "delimitador_vegetacao_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "centroide_vegetacao_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "107": "Cult - Cana-de-açúcar",
+       "142": "Cult - Videira",
+       "150": "Cult - Arroz de inundação",
+       "194": "Cult - Perene",
+       "196": "Cult - Anual irrigado",
+       "197": "Cult - Anual não irrigado",
+       "201": "Mangue",
+       "301": "Brejo/pântano",
+       "401": "Restinga",
+       "501": "Campinarana",
+       "601": "Floresta densa",
+       "602": "Floresta esparsa",
+       "701": "Cerrado/Cerradão",
+       "801": "Caatinga",
+       "901": "Campo",
+       "1000": "Terreno exposto - desconhecido",
+       "1001": "Terreno exposto - cascalho",
+       "1002": "Terreno exposto - areia",
+       "1003": "Terreno exposto - pedregoso",
+       "1004": "Terreno exposto - pavimentado",
+       "1296": "Reflorestamento"
+      },
+      "descricao": "Fisionomia da cobertura vegetal, uso agrícola ou tipo de terreno exposto."
+     },
+     {
+      "nome": "sujeito_inundacao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Terreno sujeito a inundação. Não se usa em brejo, mangue e arroz de inundação."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "sujeito_inundacao",
+      "descricao": "sujeito_inundacao - Preencher atributo",
+      "regra": "sujeito_inundacao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "sujeito_inundacao",
+      "descricao": "sujeito_inundacao - para esses tipos de vegetação, o terreno não é classificado como sujeito inundação",
+      "regra": "sujeito_inundacao in (1) and tipo in (301, 150, 201)",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "cobter_vegetacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "107": "Cult - Cana-de-açúcar",
+       "142": "Cult - Videira",
+       "150": "Cult - Arroz de inundação",
+       "194": "Cult - Perene",
+       "196": "Cult - Anual irrigado",
+       "197": "Cult - Anual não irrigado",
+       "201": "Mangue",
+       "301": "Brejo/pântano",
+       "401": "Restinga",
+       "501": "Campinarana",
+       "601": "Floresta densa",
+       "602": "Floresta esparsa",
+       "701": "Cerrado/Cerradão",
+       "801": "Caatinga",
+       "901": "Campo",
+       "1000": "Terreno exposto - desconhecido",
+       "1001": "Terreno exposto - cascalho",
+       "1002": "Terreno exposto - areia",
+       "1003": "Terreno exposto - pedregoso",
+       "1004": "Terreno exposto - pavimentado",
+       "1296": "Reflorestamento"
+      },
+      "descricao": "Fisionomia da cobertura vegetal, uso agrícola ou tipo de terreno exposto."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "definicao": "EDGV Topo 2.0, vegetacao: área de cobertura vegetal ou de terreno exposto, classificada por fisionomia, por uso agrícola ou pela ausência de vegetação.",
+  "camadas": {
+   "delimitador_vegetacao_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "centroide_vegetacao_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "107": "Cult - Cana-de-açúcar",
+       "142": "Cult - Videira",
+       "150": "Cult - Arroz de inundação",
+       "194": "Cult - Perene",
+       "195": "Cult - Irrigação desconhecida",
+       "196": "Cult - Anual irrigado",
+       "197": "Cult - Anual não irrigado",
+       "198": "Cult - Pastagem cultivada",
+       "201": "Mangue",
+       "301": "Brejo/pântano",
+       "401": "Restinga",
+       "501": "Campinarana",
+       "601": "Floresta densa",
+       "602": "Floresta esparsa",
+       "701": "Cerrado/Cerradão",
+       "801": "Caatinga",
+       "901": "Campo",
+       "1000": "Terreno exposto - desconhecido",
+       "1001": "Terreno exposto - cascalho",
+       "1002": "Terreno exposto - areia",
+       "1003": "Terreno exposto - pedregoso",
+       "1004": "Terreno exposto - pavimentado",
+       "1296": "Reflorestamento",
+       "1101": "Neve/Gelo",
+       "1005": "Terreno exposto - crosta salina",
+       "1200": "Vegetação arbustiva"
+      },
+      "descricao": "Fisionomia da cobertura vegetal, uso agrícola ou tipo de terreno exposto."
+     },
+     {
+      "nome": "sujeito_inundacao",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Terreno sujeito a inundação. Não se usa em brejo, mangue e arroz de inundação."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "sujeito_inundacao",
+      "descricao": "sujeito_inundacao - Preencher atributo",
+      "regra": "sujeito_inundacao in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "sujeito_inundacao",
+      "descricao": "sujeito_inundacao - para esses tipos de vegetação, o terreno não é classificado como sujeito inundação",
+      "regra": "sujeito_inundacao in (1) and tipo in (301, 150, 201)",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "cobter_vegetacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "107": "Cult - Cana-de-açúcar",
+       "142": "Cult - Videira",
+       "150": "Cult - Arroz de inundação",
+       "194": "Cult - Perene",
+       "195": "Cult - Irrigação desconhecida",
+       "196": "Cult - Anual irrigado",
+       "197": "Cult - Anual não irrigado",
+       "198": "Cult - Pastagem cultivada",
+       "201": "Mangue",
+       "301": "Brejo/pântano",
+       "401": "Restinga",
+       "501": "Campinarana",
+       "601": "Floresta densa",
+       "602": "Floresta esparsa",
+       "701": "Cerrado/Cerradão",
+       "801": "Caatinga",
+       "901": "Campo",
+       "1000": "Terreno exposto - desconhecido",
+       "1001": "Terreno exposto - cascalho",
+       "1002": "Terreno exposto - areia",
+       "1003": "Terreno exposto - pedregoso",
+       "1004": "Terreno exposto - pavimentado",
+       "1296": "Reflorestamento",
+       "1101": "Neve/Gelo",
+       "1005": "Terreno exposto - crosta salina",
+       "1200": "Vegetação arbustiva"
+      },
+      "descricao": "Fisionomia da cobertura vegetal, uso agrícola ou tipo de terreno exposto."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "descricao_tipos": {
+  "107": "Canavial: cultivo de cana-de-açúcar.",
+  "142": "Parreiral: cultivo de videira (uva).",
+  "150": "Arrozal irrigado por inundação (várzea de arroz), distinto das culturas de sequeiro.",
+  "194": "Cultura permanente, de ciclo longo sem replantio anual (café, citros, fruteiras).",
+  "195": "Cultura/lavoura sem discriminação de irrigação: alvo de fontes agrícolas indiferenciadas (WorldCover cropland), que não informam se há irrigação.",
+  "196": "Cultura temporária (ciclo anual) conduzida sob irrigação artificial.",
+  "197": "Cultura temporária (ciclo anual) de sequeiro, dependente só da chuva, sem irrigação.",
+  "198": "Pastagem cultivada: vegetação herbácea plantada e manejada para pecuária, distinta do campo natural (901). Alvo do MapBiomas 15 Pastagem e do OSM landuse=meadow; equivale a cultivo_predominante=24 na EDGV 3.0.",
+  "201": "Manguezal: vegetação arbórea da zona entremarés litorânea, em solo salino e lodoso.",
+  "301": "Vegetação de área permanentemente alagada ou encharcada (brejo, pântano, várzea úmida).",
+  "401": "Restinga: vegetação sobre solo arenoso da planície costeira, atrás da praia.",
+  "501": "Campinarana: vegetação amazônica sobre solo arenoso pobre em nutrientes.",
+  "601": "Floresta densa, de dossel fechado e contínuo, típica da mata ombrófila.",
+  "602": "Floresta aberta, de dossel descontínuo com clareiras, menos adensada que a floresta densa.",
+  "701": "Cerrado: savana brasileira, do campo cerrado herbáceo-arbustivo ao cerradão de porte arbóreo.",
+  "801": "Caatinga: vegetação do semiárido nordestino, xerófila e que perde as folhas na seca (caducifólia).",
+  "901": "Vegetação herbácea de campo natural (campo limpo), incluindo tundra, páramo e puna dos Andes.",
+  "1000": "Solo exposto de natureza não determinada, sem cobertura vegetal.",
+  "1001": "Superfície coberta por cascalho (seixos e fragmentos rochosos soltos).",
+  "1002": "Superfície arenosa, como dunas, praias e bancos de areia.",
+  "1003": "Superfície de rocha aflorante ou terreno pedregoso.",
+  "1004": "Superfície impermeabilizada por pavimento ou construção (asfalto, concreto, piso).",
+  "1296": "Floresta plantada de silvicultura (reflorestamento comercial de eucalipto ou pínus), distinta da floresta nativa.",
+  "1101": "Cobertura permanente de neve ou gelo (geleira, campo de gelo perene).",
+  "1005": "Crosta de sal: salar ou planície salina, como as do Altiplano-Atacama.",
+  "1200": "Vegetação arbustiva (shrubland), dominada por arbustos, de porte intermediário entre campo e floresta."
+ }
+}

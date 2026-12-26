@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia e de área edificada estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada e de vegetação estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -14,6 +14,7 @@ Cada agente cuida de uma subfase da extração.
 | Ferrovia | [0.1.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.1.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Vegetação | [0.1.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -174,6 +175,22 @@ O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculo
 ![Banco sem erros e banco com os erros inseridos e as flags do revisor de área edificada](docs/figuras/area-edificada_revisor_flags.jpg)
 
 ![Tabela com as 41 flags do revisor de área edificada](docs/figuras/area-edificada_revisor_tabela_flags.png)
+
+### Vegetação
+
+Testes em duas áreas de Palmas/TO: norte, com 10,92 km², e sul, com 8,84 km². As vias, a hidrografia e a área edificada vieram da carta oficial 1:25.000, por isso os mapas não estão aqui.
+
+#### Executor
+
+O agente separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo da EDGV e desenha o delimitador onde o tipo muda e nenhuma linha existente separa. Cada polígono fechado leva um centroide, de um tipo só.
+
+![Tabela com os tipos, os atributos e os hectares dos 172 centroides de vegetação](docs/figuras/vegetacao_executor_tabela.png)
+
+#### Revisor
+
+O revisor achou 61 dos 64 erros inseridos de propósito: os 51 que as regras alcançam e 10 dos 13 que só a imagem mostra.
+
+![Tabela com as 78 flags do revisor de vegetação nas duas áreas](docs/figuras/vegetacao_revisor_tabela_flags.png)
 
 ### Créditos das figuras
 
