@@ -15,3 +15,4 @@ Agentes que extraem feições, uma pasta por subfase da EDGV 3.0 Topo. O mesmo a
 | [`toponimos`](toponimos/LEIA-ME.md) | Localidades e topônimos fisiográficos, 1:25.000 | 0.2.0, em teste |
 | [`planimetria`](planimetria/LEIA-ME.md) | Planimetria, 1:25.000 | 0.2.0, em teste |
 | [`limites`](limites/LEIA-ME.md) | Limite especial e legal, área sem dados e ponto de controle, 1:25.000 | 0.2.0, em teste |
+| [`verificacao-final`](verificacao-final/LEIA-ME.md) | Verificação final, com todas as camadas: cobertura terrestre, regras e pontos cotados, 1:25.000 | 0.1.0, em teste |

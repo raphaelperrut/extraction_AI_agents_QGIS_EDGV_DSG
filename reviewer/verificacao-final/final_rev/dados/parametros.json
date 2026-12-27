@@ -1,0 +1,458 @@
+{
+ "_leia": "Valores em mm ou mm² na carta são multiplicados pelo módulo da escala. 'escolha' = valor nosso, pode ser mudado aqui.",
+ "escala_padrao": 25000,
+ "cobertura": {
+  "classes": [
+   "cobter_area_edificada_a",
+   "cobter_massa_dagua_a",
+   "cobter_vegetacao_a",
+   "llp_area_sem_dados_a"
+  ],
+  "fonte": "decisão do projeto: área edificada + massa d'água + vegetação cobrem toda a área de trabalho. A área sem dados entra porque a vegetação oficial (constroi_vegetacao) também não a cobre"
+ },
+ "buraco_min_m2": {
+  "valor": 0.01,
+  "fonte": "escolha: abaixo disto é arredondamento de coordenada"
+ },
+ "arredondamento_m": {
+  "valor": 0.001,
+  "fonte": "escolha: buraco ou sobreposição mais estreito que 1 mm, e vértices a menos disto, são arredondamento de coordenada. A rotina de vértices do DSGTools iguala o que sobra"
+ },
+ "fresta_m": {
+  "valor": 1.0,
+  "fonte": "ET-ADGV 3.0, 2.2: raio de topologia de 0,04 mm, 1 m em 1:25.000. Buraco ou sobreposição mais estreito que isto se fecha sozinho"
+ },
+ "topologia_mm": {
+  "valor": 0.04,
+  "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG: raio de topologia"
+ },
+ "quase_toca_mm": {
+  "valor": 0.2,
+  "fonte": "escolha: ponta de linha a menos de 5 m de outra linha da rede provavelmente devia tocar. Até o raio de topologia o programa liga; acima, só depois de olhar"
+ },
+ "area_min_mm2": {
+  "valor": {
+   "cobter_vegetacao_a": 25,
+   "cobter_area_edificada_a": 25,
+   "elemnat_terreno_sujeito_inundacao_a": 25,
+   "elemnat_ilha_a": 4,
+   "elemnat_elemento_hidrografico_a": 4,
+   "infra_barragem_a": 12.5,
+   "constr_edificacao_a": 1,
+   "constr_deposito_a": 1
+  },
+  "fonte": "ET-ADGV 3.0, Tabela 1. As classes com vários objetos têm o mínimo por tipo, em area_min_tipo_mm2"
+ },
+ "area_min_tipo_mm2": {
+  "valor": {
+   "constr_ocupacao_solo_a": {
+    "201": 1,
+    "202": 1,
+    "203": 1,
+    "204": 1,
+    "205": 1,
+    "206": 1,
+    "207": 1,
+    "298": 1,
+    "301": 12.5,
+    "302": 12.5,
+    "303": 12.5,
+    "304": 12.5,
+    "305": 12.5,
+    "306": 12.5,
+    "307": 12.5,
+    "398": 12.5,
+    "1001": 12.5,
+    "101": 4,
+    "102": 4,
+    "103": 4,
+    "104": 4,
+    "105": 4,
+    "106": 4,
+    "107": 4,
+    "108": 4,
+    "404": 12.5,
+    "405": 12.5,
+    "406": 12.5,
+    "409": 12.5,
+    "414": 12.5,
+    "415": 12.5,
+    "416": 12.5,
+    "901": 12.5,
+    "701": 1,
+    "601": 12.5,
+    "801": 1,
+    "802": 1,
+    "803": 1,
+    "804": 1,
+    "805": 1,
+    "806": 1,
+    "1201": 4,
+    "1202": 4
+   },
+   "constr_extracao_mineral_a": {
+    "4": 25,
+    "5": 25,
+    "6": 25,
+    "8": 25,
+    "1": 25
+   },
+   "constr_area_uso_especifico_a": {
+    "4": 100
+   },
+   "elemnat_elemento_fisiografico_a": {
+    "15": 25,
+    "16": 25,
+    "21": 25,
+    "22": 25,
+    "23": 25
+   },
+   "infra_elemento_energia_a": {
+    "1801": 1,
+    "1802": 1,
+    "405": 12.5,
+    "406": 1,
+    "407": 1,
+    "408": 1,
+    "409": 1,
+    "498": 1,
+    "501": 1
+   },
+   "infra_pista_pouso_a": {
+    "9": 1,
+    "10": 1
+   },
+   "infra_elemento_infraestrutura_a": {
+    "1938": 12.5,
+    "1939": 12.5,
+    "1940": 12.5,
+    "1941": 12.5,
+    "1942": 12.5,
+    "1943": 12.5,
+    "1944": 12.5,
+    "1001": 12.5,
+    "1801": 12.5,
+    "701": 5,
+    "801": 5,
+    "1400": 4,
+    "1401": 4,
+    "1402": 4,
+    "1495": 4
+   }
+  },
+  "fonte": "ET-ADGV 3.0, Tabela 1, por tipo; a mesma tabela do agente de planimetria"
+ },
+ "largura_min_agua_mm": {
+  "valor": 0.8,
+  "fonte": "ET-ADGV 3.0, Tabela 1, Massa_Dagua: d ≥ 0,8 mm"
+ },
+ "linha_min_mm": {
+  "valor": {
+   "elemnat_trecho_drenagem_l": 10,
+   "infra_via_deslocamento_l": 10,
+   "infra_ferrovia_l": 10,
+   "infra_vala_l": 10,
+   "infra_barragem_l": 0.8,
+   "llp_delimitacao_fisica_l": 2,
+   "infra_travessia_hidroviaria_l": 0.8
+  },
+  "fonte": "ET-ADGV 3.0, Tabela 1. Em drenagem, via, ferrovia, duto e vala vale para o ramo de ponta solta, somado até o primeiro encontro; trecho que mantém a rede não conta"
+ },
+ "redes": {
+  "valor": [
+   "infra_via_deslocamento_l",
+   "infra_ferrovia_l",
+   "elemnat_trecho_drenagem_l"
+  ],
+  "fonte": "escolha: camadas em que se cobram nó, continuidade e trechos unidos"
+ },
+ "toca_tambem": {
+  "valor": {
+   "elemnat_trecho_drenagem_l": [
+    "cobter_massa_dagua_a",
+    "infra_barragem_l",
+    "infra_vala_l"
+   ],
+   "infra_via_deslocamento_l": [
+    "infra_travessia_hidroviaria_l",
+    "infra_mobilidade_urbana_l"
+   ],
+   "infra_ferrovia_l": [
+    "infra_mobilidade_urbana_l"
+   ],
+   "infra_vala_l": [
+    "elemnat_trecho_drenagem_l",
+    "cobter_massa_dagua_a"
+   ],
+   "delimitador_vegetacao_l": [
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "elemnat_trecho_drenagem_l",
+    "delimitador_massa_dagua_l",
+    "infra_barragem_l",
+    "infra_vala_l",
+    "delimitador_area_edificada_l",
+    "infra_mobilidade_urbana_l",
+    "llp_delimitacao_fisica_l",
+    "delimitador_area_sem_dados_l",
+    "cobter_massa_dagua_a",
+    "cobter_area_edificada_a"
+   ],
+   "delimitador_area_edificada_l": [
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "elemnat_trecho_drenagem_l",
+    "delimitador_massa_dagua_l",
+    "infra_barragem_l",
+    "infra_vala_l",
+    "infra_mobilidade_urbana_l",
+    "llp_delimitacao_fisica_l",
+    "delimitador_area_sem_dados_l",
+    "cobter_massa_dagua_a"
+   ],
+   "delimitador_massa_dagua_l": [
+    "infra_barragem_l",
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "delimitador_elemento_hidrografico_l"
+   ],
+   "infra_elemento_energia_l": [
+    "infra_elemento_energia_p",
+    "infra_elemento_energia_a"
+   ]
+  },
+  "fonte": "linhas que fecham os polígonos nos modelos do DSGTools (dsgoficial/configuracoes_producao, edgv_topo/2_0) e a lógica de cada rede"
+ },
+ "fecha": {
+  "valor": {
+   "cobter_vegetacao_a": [
+    "delimitador_vegetacao_l",
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "elemnat_trecho_drenagem_l",
+    "delimitador_massa_dagua_l",
+    "infra_barragem_l",
+    "infra_vala_l",
+    "delimitador_area_edificada_l",
+    "infra_mobilidade_urbana_l",
+    "llp_delimitacao_fisica_l",
+    "delimitador_area_sem_dados_l",
+    "delimitador_elemento_hidrografico_l",
+    "cobter_massa_dagua_a",
+    "cobter_area_edificada_a",
+    "llp_area_sem_dados_a"
+   ],
+   "cobter_area_edificada_a": [
+    "delimitador_area_edificada_l",
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "elemnat_trecho_drenagem_l",
+    "delimitador_massa_dagua_l",
+    "infra_barragem_l",
+    "infra_vala_l",
+    "infra_mobilidade_urbana_l",
+    "llp_delimitacao_fisica_l",
+    "delimitador_area_sem_dados_l",
+    "cobter_massa_dagua_a",
+    "llp_area_sem_dados_a"
+   ],
+   "cobter_massa_dagua_a": [
+    "delimitador_massa_dagua_l",
+    "infra_barragem_l",
+    "infra_via_deslocamento_l",
+    "infra_ferrovia_l",
+    "delimitador_area_sem_dados_l",
+    "llp_area_sem_dados_a"
+   ],
+   "llp_area_sem_dados_a": [
+    "delimitador_area_sem_dados_l",
+    "llp_limite_legal_l",
+    "elemnat_trecho_drenagem_l",
+    "infra_via_deslocamento_l",
+    "delimitador_massa_dagua_l"
+   ]
+  },
+  "fonte": "dsgoficial/configuracoes_producao, edgv_topo/2_0: constroi_vegetacao, constroi_area_edificada_final, fechar_poligonos_massa_dagua"
+ },
+ "limite_sem_linha_m": {
+  "valor": 1.0,
+  "fonte": "escolha: pedaço de contorno de polígono, sem linha por baixo, a partir disto vira apontamento"
+ },
+ "isolado_m": {
+  "valor": 0,
+  "fonte": "escolha: conjunto de vias ou rios sem ligação com o resto nem com a moldura, de qualquer tamanho, pede conferência"
+ },
+ "repetida_m": {
+  "valor": 4,
+  "fonte": "escolha, igual à do agente de edificação: dois pontos da mesma classe a menos disto são a mesma feição"
+ },
+ "agua_min_m": {
+  "valor": 2,
+  "fonte": "escolha, igual à do agente de interseção: via dentro d'água por menos que isto é imprecisão da margem"
+ },
+ "obra_perto_m": {
+  "valor": 25,
+  "fonte": "escolha, igual à do agente de interseção: distância até a qual a obra em infra_elemento_viario_l responde pelo cruzamento"
+ },
+ "equidistancia_m": {
+  "valor": {
+   "25000": 10,
+   "50000": 20,
+   "100000": 40
+  },
+  "fonte": "ET-RDG 2025 e decisão do projeto"
+ },
+ "cotado_perto_mm": {
+  "valor": 20,
+  "fonte": "DSGTools, extractelevationpoints: 20 mm na carta entre pontos cotados (500 m em 1:25.000)"
+ },
+ "resumir_a_partir_de": {
+  "valor": 20,
+  "fonte": "escolha: o mesmo erro de atributo em mais feições que isto, e em mais da metade da camada, vira um apontamento só; também quando atinge a camada inteira"
+ },
+ "campos_de_edicao": [
+  "texto_edicao",
+  "label_x",
+  "label_y",
+  "tamanho_txt",
+  "justificativa_txt",
+  "visivel",
+  "simb_rot",
+  "exibir_linha_rotulo",
+  "suprimir_bandeira",
+  "suprimir_simbologia",
+  "ancora_horizontal",
+  "ancora_vertical",
+  "ordem_simbologia",
+  "largura_simbologia",
+  "posicao_rotulo",
+  "direcao_fixada",
+  "rank_zoom",
+  "simb_ponto",
+  "exibir_rotulo_aproximado"
+ ],
+ "nao_compara": [
+  "id",
+  "geocodigo",
+  "observacao",
+  "fid"
+ ],
+ "agentes": {
+  "infra_via_deslocamento_l": "via-deslocamento",
+  "infra_ferrovia_l": "ferrovia",
+  "elemnat_trecho_drenagem_l": "hidrografia",
+  "cobter_massa_dagua_a": "hidrografia",
+  "elemnat_curva_nivel_l": "hidrografia",
+  "infra_barragem_l": "hidrografia",
+  "infra_barragem_a": "hidrografia",
+  "cobter_area_edificada_a": "area-edificada",
+  "cobter_vegetacao_a": "vegetacao",
+  "constr_edificacao_p": "edificacao",
+  "constr_edificacao_a": "edificacao",
+  "constr_deposito_p": "edificacao",
+  "constr_deposito_a": "edificacao",
+  "infra_elemento_viario_l": "intersecao",
+  "llp_localidade_p": "toponimos",
+  "llp_limite_legal_a": "limites",
+  "llp_limite_especial_a": "limites",
+  "llp_area_sem_dados_a": "limites"
+ },
+ "linha_min_tipo_mm": {
+  "valor": {
+   "constr_ocupacao_solo_l": {
+    "301": 2.5,
+    "302": 2.5,
+    "303": 2.5,
+    "304": 2.5,
+    "305": 2.5,
+    "306": 2.5,
+    "307": 2.5,
+    "398": 2.5,
+    "1001": 2.5,
+    "1201": 2,
+    "1202": 2
+   },
+   "elemnat_elemento_fisiografico_l": {
+    "8": 2,
+    "13": 2,
+    "14": 2,
+    "18": 2
+   },
+   "infra_alteracao_fisiografica_antropica_l": {
+    "26": 2,
+    "27": 2
+   },
+   "infra_elemento_energia_l": {
+    "302": 50,
+    "303": 50
+   },
+   "infra_elemento_infraestrutura_l": {
+    "1101": 50,
+    "1102": 50,
+    "1103": 50,
+    "1104": 50,
+    "1105": 50,
+    "1198": 50,
+    "1938": 2.5,
+    "1939": 2.5,
+    "1940": 2.5,
+    "1941": 2.5,
+    "1942": 2.5,
+    "1943": 2.5,
+    "1944": 2.5,
+    "1001": 0.8,
+    "901": 0.8,
+    "701": 5,
+    "801": 5,
+    "607": 0.8,
+    "608": 0.8,
+    "609": 0.8,
+    "1501": 5,
+    "1601": 5,
+    "2001": 5,
+    "2098": 5
+   },
+   "infra_pista_pouso_l": {
+    "9": 0.8,
+    "10": 0.8
+   },
+   "infra_trecho_hidroviario_l": {
+    "None": 2
+   },
+   "infra_trecho_duto_l": {
+    "101": 10,
+    "201": 10,
+    "202": 10,
+    "298": 10,
+    "300": 10,
+    "301": 10,
+    "302": 10,
+    "303": 10,
+    "304": 10,
+    "305": 10,
+    "306": 10,
+    "307": 10,
+    "308": 10,
+    "309": 10,
+    "310": 10,
+    "311": 10,
+    "312": 10,
+    "398": 10
+   },
+   "llp_delimitacao_fisica_l": {
+    "1": 2,
+    "2": 2
+   }
+  },
+  "fonte": "idem"
+ },
+ "valor_inicial": {
+  "valor": {
+   "visivel": 1,
+   "exibir_linha_rotulo": 2,
+   "suprimir_bandeira": 2,
+   "suprimir_simbologia": 2
+  },
+  "fonte": "escolha: campos de edição obrigatórios no banco, que os agentes de extração também preenchem assim"
+ }
+}
