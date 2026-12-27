@@ -69,7 +69,9 @@ t.marcar_vista(["C-A1"])
 ```
 Os números são pixels da figura. O ponto é o centro do lugar: as casas, se a carta mostra; senão, o meio do texto. Serra: a linha segue as letras, do começo ao fim. Nome cortado na borda do quadro se lê no vizinho. Não passe rio, estrada, igreja, escola nem fazenda.
 
-**3. IBGE e outras camadas.** `t.fontes(camada="localidades_ibge", rotulo="IBGE Censo 2022")`. O programa procura os campos de nome, categoria e população: confira em `usados`. Se errou: `campo_nome=`, `campo_tipo=`, `campo_populacao=`, `mapa={"valor": tipo}`. Servem também o Banco de Nomes Geográficos, os bairros do Censo, a FUNAI, o INCRA e a prefeitura.
+**3. IBGE e outras camadas.** `t.fontes(camada="localidades_ibge", rotulo="IBGE Censo 2022")`. O programa procura os campos de nome, categoria e população: confira em `usados`. Se errou: `campo_nome=`, `campo_tipo=`, `campo_populacao=`, `mapa={"valor": tipo}`. No arquivo do Censo 2022 o programa une as linhas repetidas do mesmo lugar e lê o tipo. Três cuidados: "Outras Localidades" e "Núcleo Urbano" entram como nome local, e o tipo pede confirmação; o arquivo não traz população, que você busca no Censo para cidade e capital; o ponto pode estar a quilômetros do lugar. Se a lista avisar "longe, mas pode ser o mesmo lugar", olhe os dois pontos antes de criar outro. O arquivo tem poucos nomes dentro da cidade: não substitui a carta antiga.
+
+Servem também o Banco de Nomes Geográficos, os bairros do Censo, a FUNAI, o INCRA e a prefeitura.
 
 **4. OpenStreetMap.** `t.fontes()`, pela internet. Código de quadra e lote fica de fora.
 

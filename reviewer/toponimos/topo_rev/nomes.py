@@ -35,6 +35,8 @@ def nome_proprio(texto):
             saida.append("Santo" if prox[0].lower() in "aeiouáéíóúh" else "São")
         elif ponto and c in NO_MEIO or c in ("sto", "sta") and len(ps) > 1:
             saida.append(NO_MEIO[c])
+        elif re.match(r"^[a-z]{2}-\d+$", p, re.I) or i and i == len(ps) - 1 and len(p) == 1:  # BR-010, Núcleo A
+            saida.append(p.upper())
         elif i and p.lower() in MINUSCULAS:
             saida.append(p.lower())
         elif igual or p == p.lower() or p == p.upper() and len(p) > 4:

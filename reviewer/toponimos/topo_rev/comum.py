@@ -312,11 +312,12 @@ class Comum(Tarefa):
         c = self._camada(camada)
         campo_nome = campo_nome or self._campo(c, self.par["campos_de_nome"])
         campo_tipo = campo_tipo or (self._campo(c, self.par["campos_de_categoria"]) if tipo is None else None)
+        campo_sub = self._campo(c, self.par["campos_de_subcategoria"]) if campo_tipo else None  # IBGE: "Cidade" e, ao lado, "Capital Estadual"
         campo_populacao = campo_populacao or self._campo(c, self.par["campos_de_populacao"])
         ruim = [x for x in (campo_nome, campo_tipo, campo_populacao) if x and x not in c.fields().names()]
         if ruim or not campo_nome:
             return dict(erro=f"Diga campo_nome{'; não existe: ' + ', '.join(ruim) if ruim else ''}.", campos=c.fields().names())
-        t, out, sem = self._tr(c.crs(), self.est["crs"]), [], collections.Counter()
+        t, out, sem, juntos = self._tr(c.crs(), self.est["crs"]), [], collections.Counter(), 0
         r = self._tr(self.est["crs"], c.crs()).transformBoundingBox(self._area().boundingBox())
         for f in c.getFeatures(QgsFeatureRequest().setFilterRect(r)):
             bruto = limpo(f[campo_nome])
@@ -327,15 +328,19 @@ class Comum(Tarefa):
             g.transform(t)
             v = str(limpo(f[campo_tipo]) or "") if campo_tipo else ""
             m = (mapa or {}).get(v) or (mapa or {}).get(int(v) if v.isdigit() else v)
+            if campo_sub and limpo(f[campo_sub]):
+                v = f"{v} ({limpo(f[campo_sub])})"
             if classe:
                 s = [classe, tipo]
             elif m:
                 s = m if isinstance(m, (list, tuple)) else ["L", m]
             else:
-                s = next((x for k, x in self.par["categorias"].items() if k != "_leia" and k in v.lower()), None)
+                s = next((x for k, x in self.par["categorias"].items() if k != "_leia" and re.search(rf"\b{re.escape(k)}\b", v.lower())), None)
                 if v and not s:
                     sem[v] += 1
-            s = self._sugere(nome, s) if not classe else s
+            lugar = v.lower().startswith(tuple(self.par["categorias_so_de_lugar"]))  # "Rio Abaixo" que o IBGE lista como localidade não é rio
+            if not classe:
+                s = ["L", 8] if lugar else self._sugere(nome, s)
             l = None
             if g.type().value == 1:
                 p = partes_linha(g)
@@ -346,8 +351,18 @@ class Comum(Tarefa):
                 q = (q.x(), q.y())
             pop = limpo(f[campo_populacao]) if campo_populacao else None
             if self._dentro(q):
+                # O IBGE repete o lugar uma vez por categoria ("Localidade Indígena" e "Povoado"): fica um, com o tipo mais específico
+                igual = next((x for x in out if x["nome"] == nome and math.dist(x["p"], q) < 1), None)
+                if igual:
+                    juntos += 1
+                    if v and v not in igual["texto"]:
+                        igual["texto"] += f" + {v}"
+                    ordem = self.par["ordem_das_categorias"]
+                    if s[0] == igual["classe"] == "L" and s[1] in ordem and igual["tipo"] in ordem and ordem.index(s[1]) < ordem.index(igual["tipo"]):
+                        igual["tipo"] = s[1]
+                    continue
                 out.append(dict(p=list(q), linha=l if s == ["R", SERRA] else None, bruto=str(bruto), nome=nome, classe=s[0], tipo=s[1], fonte=rotulo, ref=f"{c.name()} {f.id()}", texto=v, populacao=int(float(pop)) if str(pop or "").replace(".", "", 1).isdigit() else None))
-        return dict(fontes=out, usados=dict(nome=campo_nome, categoria=campo_tipo, populacao=campo_populacao), categorias_sem_correspondencia=dict(sem))
+        return dict(fontes=out, usados=dict(nome=campo_nome, categoria=campo_tipo, subcategoria=campo_sub, populacao=campo_populacao), categorias_sem_correspondencia=dict(sem), linhas_repetidas=juntos)
 
     def fontes(self, camada=None, rotulo=None, campo_nome=None, campo_tipo=None, mapa=None, classe=None, tipo=None, campo_populacao=None):
         """Lê nomes com posição e numera como F. Sem camada, busca no OpenStreetMap.

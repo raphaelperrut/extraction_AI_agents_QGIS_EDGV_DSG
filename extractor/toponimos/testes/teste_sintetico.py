@@ -234,6 +234,12 @@ if MODELO == "2.0":
     ok("localidade em polígono", "id" in r and abs(r["hectares"] - 16) < .2, r)
     r = c.gravar(True, salvar=True)
     ok("polígono no banco", r.get("feicoes", {}).get("llp_localidade_a") == 1 and r["conferencia"]["ok"], r)
+# esquema do arquivo real do IBGE (Localidades do Brasil, Censo 2022): subcategoria à parte e uma linha por categoria do mesmo lugar
+vetor("ibge_2022", "Point", ["NM_LOCALIDADE:string", "CT_LOCALIDADE:string", "SCT_LOCALIDADE:string"], [([(2000, 2000)], ["Capital Nova", "Cidade", "Sede Municipal"]), ([(2000, 2000)], ["Capital Nova", "Cidade", "Capital Estadual"]), ([(3000, 3000)], ["Aldeia Indígena Alta", "Povoado", None]),
+      ([(3000, 3000)], ["Aldeia Indígena Alta", "Localidade Indígena", "Agrupamento Indígena"]), ([(2500, 4000)], ["Agrovila do PA Sul - Núcleo A", "Agrovila do PA", None]), ([(4000, 4000)], ["Rio Abaixo", "Outras Localidades", None]), ([(4200, 2500)], ["Condomínios da BR-010", "Núcleo Urbano", None])])
+r = c._da_camada("ibge_2022", "IBGE")
+v = {x["nome"]: x["tipo"] for x in r["fontes"] if x["classe"] == "L"}
+ok("arquivo real do IBGE: tipos, capital, lugar repetido e nomes", v == {"Capital Nova": 2, "Aldeia Indígena Alta": 9 if MODELO == "2.0" else 6, "Agrovila do PA Sul - Núcleo A": 5, "Rio Abaixo": 8, "Condomínios da BR-010": 8} and r["linhas_repetidas"] == 2, r)
 print(json.dumps(c.resumo(), ensure_ascii=False))
 print(f"{sum(feito)} de {len(feito)} verificações certas. Arquivos em {D}")
 sys.stdout.flush()

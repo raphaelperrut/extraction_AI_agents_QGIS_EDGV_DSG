@@ -17,7 +17,7 @@ Cada agente cuida de uma subfase da extração.
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
-| Topônimos | [0.1.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.0, em teste](reviewer/toponimos/LEIA-ME.md) |
+| Topônimos | [0.1.1, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.1, em teste](reviewer/toponimos/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -371,8 +371,9 @@ O agente reúne nomes de cartas antigas, do IBGE e do OpenStreetMap, confere o l
 | Achados só com o OpenStreetMap | não medido | 12 |
 
 - **A carta lida foi a própria carta oficial.** O teste mede a leitura, não a completude com uma carta antiga de verdade.
-- **O IBGE só foi testado com pontos simulados.**
-- Sem carta antiga nem IBGE, falta a maior parte dos nomes.
+- **O IBGE não substitui a carta antiga.** Nas oito folhas 1:25.000 de Palmas, o arquivo de localidades do Censo 2022 traz 11 lugares, contra 216 localidades e nomes locais do vetor oficial. Ele serve para o tipo do lugar e para a zona rural.
+- Sem carta antiga, falta a maior parte dos nomes.
+- A tabela não conta o IBGE, lido depois: nenhum lugar na folha do Jaú e 3 na de Luzimangues, um deles novo.
 
 ![Tabela com os atributos e a fonte dos 28 topônimos da folha do Jaú](docs/figuras/toponimos_executor_tabela.png)
 

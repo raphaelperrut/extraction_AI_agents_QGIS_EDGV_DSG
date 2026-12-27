@@ -5,6 +5,10 @@
   "valor": 1500,
   "fonte": "escolha: o mesmo nome em duas fontes a menos disto é o mesmo lugar"
  },
+ "mesmo_nome_longe_m": {
+  "valor": 3000,
+  "fonte": "escolha: nome igual ou parecido mais longe que mesmo_lugar_m, mas a menos disto, só gera aviso ao extrair. Em Luzimangues, o ponto do Censo 2022 para Canto Grande está a 2,5 km do setor"
+ },
  "longe_da_fonte_m": {
   "valor": 600,
   "fonte": "escolha: topônimo mais longe do que isto de todas as fontes que trazem o nome pede conferência (só o revisor usa)"
@@ -115,11 +119,14 @@
  ],
  "categorias": {
   "_leia": "Pedaço do texto da categoria na fonte (IBGE, FUNAI, prefeitura...) -> [classe, tipo]. Vale o primeiro que aparecer",
-  "capital federal": ["L", 3], "capital": ["L", 2], "cidade": ["L", 1], "vila": ["L", 4], "núcleo": ["L", 5], "nucleo": ["L", 5], "povoado": ["L", 6], "lugarejo": ["L", 7],
-  "aldeia": ["L", 9], "indígena": ["L", 9], "indigena": ["L", 9], "quilombola": ["L", 10], "bairro": ["L", 11], "assentamento": ["L", 8], "nome local": ["L", 8], "outros aglomerados": ["L", 7],
+  "capital federal": ["L", 3], "capital": ["L", 2], "cidade": ["L", 1], "distrito estadual": ["L", 4], "vila": ["L", 4], "agrovila": ["L", 5], "núcleo urbano": ["L", 8], "regiões administrativas": ["L", 8], "núcleo": ["L", 5], "nucleo": ["L", 5], "povoado": ["L", 6], "lugarejo": ["L", 7],
+  "aldeia": ["L", 9], "indígena": ["L", 9], "indigena": ["L", 9], "quilombola": ["L", 10], "bairro": ["L", 11], "assentamento": ["L", 8], "nome local": ["L", 8], "outros aglomerados": ["L", 7], "outras localidades": ["L", 8],
   "serra": ["R", 1], "morro": ["R", 2], "montanha": ["R", 3], "chapada": ["R", 4], "maciço": ["R", 5], "planalto": ["R", 6], "planície": ["R", 7], "península": ["R", 9], "ponta": ["R", 10], "cabo": ["R", 11], "praia": ["R", 12], "pico": ["R", 17]
  },
- "campos_de_nome": ["nm_localidade", "nm_loc", "nome_localidade", "nm_bairro", "nm_aglom", "nome_local", "nomelocal", "nomegeo", "nome_geografico", "toponimo", "topônimo", "nome", "name"],
- "campos_de_categoria": ["nm_categoria", "ds_categoria", "cat_localidade", "nm_categor", "categoria", "nm_nivel", "tipolocali", "tipolocalidade", "tipo_localidade", "tipoelemna", "termo_generico", "classe", "tipo"],
+ "campos_de_nome": ["nm_localidade", "nm_loc", "nome_localidade", "nm_bairro", "nm_aglom", "nome_local", "nomelocal", "nomegeo", "nome_geografico", "toponimo", "topônimo", "nome", "name", "identificador"],
+ "campos_de_categoria": ["ct_localidade", "nm_categoria", "ds_categoria", "cat_localidade", "nm_categor", "categoria", "nm_nivel", "tipolocali", "tipolocalidade", "tipo_localidade", "tipoelemna", "termo_generico", "classe", "tipo"],
+ "campos_de_subcategoria": ["sct_localidade"],
+ "categorias_so_de_lugar": ["outras localidades", "núcleo urbano", "regiões administrativas"],
+ "ordem_das_categorias": [3, 2, 1, 9, 10, 4, 6, 7, 5, 11, 8],
  "campos_de_populacao": ["populacao", "pop_total", "pop_2022", "pop", "v0001"]
 }
