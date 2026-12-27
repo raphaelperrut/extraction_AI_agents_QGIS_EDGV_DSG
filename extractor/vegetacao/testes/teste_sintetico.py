@@ -90,6 +90,11 @@ for z in (banco, os.path.join(D, "trabalho", "estado.json")):
     if os.path.exists(z):
         os.remove(z)
 v = Vegetacao(os.path.join(D, "trabalho"))
+assert "erro" in v.imagem_google(), "sem teste=True o Google não abre"
+P.addMapLayer(QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20", "satelite", "wms"))
+assert "erro" in v.definir(imagem="satelite") and not v.est["imagem"], "nem aberto pelo operador"
+P.addMapLayer(QgsVectorLayer("LineString?crs=EPSG:4674", "osm_vias", "memory"))
+assert "erro" in v.definir(area=area, linhas={"R": ["osm_vias"]}) and v.est["camadas_limite"] is None, "geometria do OSM não fecha polígono"
 r = v.definir(imagem="imagem", area=area, bioma="cerrado")
 assert "erro" not in r, r
 r = v.criar_banco(banco)
@@ -196,11 +201,18 @@ f = QgsFeature()
 f.setGeometry(QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in quadro(100, 100, 1700, 590)]]))
 m.dataProvider().addFeatures([f])
 P.addMapLayer(m)
-r = v.inundacao_da_fonte("cheia", "mancha de teste 2026")
+assert "erro" in v.inundacao_da_fonte("cheia", "OSM 2026"), "geometria do OSM não é copiada"
+r = v.inundacao_da_fonte("cheia", "ANA 2026, teste")
+assert "erro" in v.gravar(), "contorno de fonte tem de ser conferido na imagem"
+v.conferir_tsi(r["novos"])
 u = v._tsi()
-assert len(u) == 1 and u[0]["fontes"] == ["Brejo/pântano", "mancha de teste 2026"] and not any(u[0]["g"].intersection(x).area() > 1 for x in v._agua), r
+assert len(u) == 1 and u[0]["fontes"] == ["Brejo/pântano", "ANA 2026, teste"] and not any(u[0]["g"].intersection(x).area() > 1 for x in v._agua), r
 assert k in r["faces_que_passaram_a_sim"] and len(r["ficam_nao_pela_regra_oficial"]) == 1 and v.gravar(salvar=True)["conferencia"]["ok"], r
 v.excluir_tsi(r["novos"], "teste")
+# atributo: oficial, depois carta antiga, depois não oficial; a imagem não entra na fila
+assert "erro" not in v.tipo([k], 195, "teste", fonte="IBGE 2023") and "erro" in v.tipo([k], 901, "teste", fonte="carta DSG 1980")
+assert "erro" not in v.tipo([k], 197, "teste") and "erro" not in v.tipo([k], 195, "teste", fonte="OSM 2026") and "erro" not in v.tipo([k], 198, "teste", fonte="carta DSG 1980")
+assert [v.ordem_da_fonte(x) for x in ("ANA 2024", "carta DSG 1980", "osm_vias", "banana", "imagem", "cosmo")] == [1, 2, 3, None, None, None]
 assert v.gravar(salvar=True)["conferencia"]["ok"] and c.featureCount() == 1
 
 # corretor: carrega do banco, troca um tipo, regrava, e a contagem não muda
@@ -215,6 +227,40 @@ m = {c: com.execute(f"select count(*) from {c}").fetchone()[0] for c in n}
 com.close()
 print("depois de regravar:", m)
 assert m == n and r["conferencia"]["ok"], r
+# rotinas finais: sem o DSGTools o agente avisa que não rodaram; com ele, acha e corrige o que foi estragado de propósito
+assert not r["rotinas_finais"]["rodou"] and "NÃO rodaram" in r["aviso"], r["rotinas_finais"]
+try:
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    from processing.core.Processing import Processing
+    from qgis.core import QgsApplication
+    Processing.initialize()
+    prov = DSGToolsProcessingAlgorithmProvider()
+    QgsApplication.processingRegistry().addProvider(prov)
+except ImportError:
+    print("DSGTools ausente: as rotinas finais só foram testadas no aviso.")
+else:
+    r = w.gravar(salvar=True)
+    assert r["rotinas_finais"]["ok"] and r["conferencia"]["ok"], r
+    c = P.mapLayersByName("cobter_vegetacao_a")[0]
+    areas = {f.id(): f.geometry().area() for f in c.getFeatures()}
+    c.startEditing()
+    ds = [x.geometry() for x in P.mapLayersByName("delimitador_vegetacao_l")[0].getFeatures()]
+    f, i, m = next((f, i, m) for f in c.getFeatures() for g in [f.geometry()] for i in range(3, g.constGet().nCoordinates())
+                   for m in [QgsGeometry.fromPointXY(QgsPointXY((g.vertexAt(i - 1).x() + g.vertexAt(i).x()) / 2, (g.vertexAt(i - 1).y() + g.vertexAt(i).y()) / 2))]
+                   if min(x.distance(m) for x in ds) < 1e-9)
+    g = f.geometry()
+    g.insertVertex(m.asPoint().x(), m.asPoint().y(), i)  # vértice que o delimitador não tem
+    g.insertVertex(g.vertexAt(1), 1)  # vértice duplicado
+    c.changeGeometry(f.id(), g)
+    r = w.rotinas_finais(corrigir=False)
+    assert not r["ok"] and r["geometria_invalida"]["depois"] and r["vertice_nao_compartilhado"]["depois"], r
+    r = w.rotinas_finais()
+    assert r["ok"] and r["geometria_invalida"]["feicoes_corrigidas"] == 1 and sum(r["vertice_nao_compartilhado"]["vertices_inseridos"].values()), r
+    assert all(abs(f.geometry().area() - areas[f.id()]) < 1e-9 * areas[f.id()] for f in c.getFeatures()), "a forma não pode mudar"
+    assert w.conferir()["ok"]
+    print("rotinas finais do DSGTools:", r)
+with open(os.path.join(D, "trabalho", "relatorio.md"), encoding="utf-8") as f:
+    assert "TESTE" not in f.read(), "imagem local não é teste"
 print("Teste concluído sem erro.")
 sys.stdout.flush()
 os._exit(0)

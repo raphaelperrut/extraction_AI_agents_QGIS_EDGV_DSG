@@ -299,7 +299,7 @@
   "195": "Cultura/lavoura sem discriminação de irrigação: alvo de fontes agrícolas indiferenciadas (WorldCover cropland), que não informam se há irrigação.",
   "196": "Cultura temporária (ciclo anual) conduzida sob irrigação artificial.",
   "197": "Cultura temporária (ciclo anual) de sequeiro, dependente só da chuva, sem irrigação.",
-  "198": "Pastagem cultivada: vegetação herbácea plantada e manejada para pecuária, distinta do campo natural (901). Alvo do MapBiomas 15 Pastagem e do OSM landuse=meadow; equivale a cultivo_predominante=24 na EDGV 3.0.",
+  "198": "Pastagem cultivada: vegetação herbácea plantada e manejada para pecuária, distinta do campo natural (901). Equivale a cultivo_predominante=24 na EDGV 3.0.",
   "201": "Manguezal: vegetação arbórea da zona entremarés litorânea, em solo salino e lodoso.",
   "301": "Vegetação de área permanentemente alagada ou encharcada (brejo, pântano, várzea úmida).",
   "401": "Restinga: vegetação sobre solo arenoso da planície costeira, atrás da praia.",

@@ -73,6 +73,7 @@ TIPOS = {
     "W08": ("visivel a preencher, vazio ou fora do domínio", False, {"T07"}, 1),
     "W09": ("Terreno sujeito a inundação com fonte cobre o polígono, e o centroide diz Não", False, {"T08"}, 1),
     "W10": ("Terreno sujeito a inundação fora de brejo, sem fonte", False, {"T09"}, 1),
+    "W12": ("Terreno sujeito a inundação copiado do OSM", False, {"T11"}, 1),
     "W11": ("Terreno sujeito a inundação com contorno que cruza a si mesmo", False, {"T06"}, 1),
 }
 CLASSE = {601: "mata", 602: "mata", 1296: "mata", 701: "aberta", 801: "aberta", 1200: "aberta"}   # o resto é liso
@@ -493,8 +494,8 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
                 ocupado.append(x["g"])
                 q = dentro(x["g"])
                 antes = f"{nome(x['v'])}, sem terreno"
-                ts.append(dict(g=QgsGeometry(x["g"]) if cod == "W09" else ponto(q).buffer(80 if cod == "W10" else 45, 12), vis=1, obs="fonte de teste" if cod == "W09" else "fonte de teste" if cod == "W06" else None))
-                if cod == "W10" and ts[-1]["g"].area() > .5 * x["g"].area():
+                ts.append(dict(g=QgsGeometry(x["g"]) if cod == "W09" else ponto(q).buffer(80 if cod in ("W10", "W12") else 45, 12), vis=1, obs="OSM 2026" if cod == "W12" else None if cod == "W10" else "fonte de teste"))
+                if cod in ("W10", "W12") and ts[-1]["g"].area() > .5 * x["g"].area():
                     V[x["c"][0]]["at"]["sujeito_inundacao"] = 1  # um erro só
                 depois = "terreno sujeito a inundação de " + dec(ts[-1]["g"].area() / 1e4, 2) + " ha"
                 umido = G.une([umido, ts[-1]["g"]])

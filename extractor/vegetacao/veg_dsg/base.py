@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -26,12 +27,18 @@ from .faces import comprimento, ponto_em
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
 GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
+WEB = re.compile(r"google|gstatic|virtualearth|bing\.com|arcgisonline|mapbox|tile\.openstreetmap|here\.com", re.I)  # mosaicos da internet: nunca na produção
 CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", O="#b0b0b0", L="#ff2fd0", G="#ff2020", T="#4d7dff")
 
 
 def leia(nome):
     with open(os.path.join(AQUI, "dados", nome), encoding="utf-8") as f:
         return json.load(f)
+
+
+def _acha(palavras, texto):
+    """Palavra inteira, em nome de camada, caminho ou texto de fonte: osm acha osm_vias e OSM 2026, não cosmo."""
+    return any(re.search(rf"(?<![a-zà-ú]){re.escape(p)}(?![a-zà-ú])", str(texto or ""), re.I) for p in palavras)
 
 
 def limpo(v):
@@ -173,15 +180,45 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
+    def ordem_da_fonte(self, texto):
+        """1 dado oficial, 2 carta antiga do Exército, 3 não oficial (OSM, Google Buildings...), None imagem, operador ou fonte que não se reconhece. Misturada, vale a pior."""
+        d = self.par["fontes"]["valor"]
+        return next((n for n, k in ((3, "nao_oficial"), (2, "carta"), (1, "oficial")) if _acha(d[k], texto)), None)
+
+    def _origem_da_camada(self, c):
+        """Ordem da fonte pelo nome da camada e do arquivo."""
+        return self.ordem_da_fonte(f"{c.name()} {os.path.basename(c.source().split('|')[0])}")
+
+    def _confere_imagem(self, c, teste=False):
+        """None se a imagem serve: raster aberto no QGIS, do disco ou por WMS/WMTS. Mosaico da internet só com teste=True."""
+        if not isinstance(c, QgsRasterLayer):
+            return dict(erro="A imagem tem de ser uma camada raster aberta no QGIS: arquivo local ou WMS.")
+        src = urllib.parse.unquote(c.source())
+        if WEB.search(src) and not teste:
+            return dict(erro="Imagem do Google ou de outro mosaico da internet não serve para produção. Abra no QGIS a ortoimagem local ou o WMS e use essa camada. Só em teste: definir(..., teste=True).")
+        if "type=xyz" in src and not teste:
+            return dict(erro="Camada XYZ não serve para produção: use a ortoimagem local ou um WMS. Só em teste: definir(..., teste=True).")
+
+    def _usa_imagem(self, ref, teste):
+        """Troca a imagem de trabalho. Devolve o erro, se houver."""
+        c = self._camada(ref)
+        e = self._confere_imagem(c, teste)
+        if not e:
+            src = urllib.parse.unquote(c.source())
+            self.est.update(imagem=c.id(), teste=bool(WEB.search(src) or "type=xyz" in src))
+        return e
+
+    def imagem_google(self, teste=False):
+        """Google Satellite, só para teste e demonstração. Na produção, a imagem é a ortoimagem local ou o WMS aberto no QGIS."""
+        if not teste:
+            return dict(erro="O Google Satellite não entra na produção. Peça ao operador a ortoimagem local ou o WMS. Para um teste: imagem_google(teste=True).")
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
+        self.est.update(imagem=c.id(), teste=True)
         self._grava_estado()
-        return dict(camada=c.id())
+        return dict(camada=c.id(), aviso="Modo de teste: o resultado não serve para produção.")
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""

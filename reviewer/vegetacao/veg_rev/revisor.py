@@ -61,16 +61,19 @@ class Revisor(Checagens, Comum):
         return self.f[k]["g"]
 
     # ============================================================ preparo
-    def definir(self, banco="delimitador_vegetacao_l", imagem=None, area=None, linhas=None, subfase_id=None, bioma=None):
+    def definir(self, banco="delimitador_vegetacao_l", imagem=None, area=None, linhas=None, subfase_id=None, bioma=None, teste=False):
         """Diz o que revisar.
 
         banco: camada de delimitador (ou centroide) do banco; a outra e as de revisão, do mesmo banco, entram sozinhas.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela" (aí ponta na beirada não é erro).
         linhas: nomes das camadas que fecham os polígonos, se não forem as da EDGV Topo. Exemplo: {"R": ["minhas_vias"]}.
+        imagem: a ortoimagem local ou o WMS abertos no QGIS; teste=True aceita mosaico da internet, só para experimentar.
         bioma: cerrado, mata_atlantica, caatinga, amazonia, pampa ou pantanal. Serve para estranhar tipo que não é dali.
         """
         if bioma is not None and bioma not in self.par["biomas"]["valor"]:
             return dict(erro="Bioma desconhecido.", biomas=list(self.par["biomas"]["valor"]))
+        if imagem and (e := self._usa_imagem(imagem, teste or self.est.get("teste"))):
+            return e
         ref = self._camada(banco)
         ogr = ref.providerType() == "ogr"
         fonte = (lambda c: c.source().split("|")[0]) if ogr else (lambda c: re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source()))
@@ -95,8 +98,6 @@ class Revisor(Checagens, Comum):
         self.est.update(camadas=cams, fonte=fonte(ref), modelo="2.0" if "geocodigo" in nomes else "1.4", revisao={})
         if bioma is not None:
             self.est["bioma"] = bioma
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
         if subfase_id is not None:
             self.est["subfase"] = int(subfase_id)
         if linhas is not None:
@@ -193,6 +194,10 @@ class Revisor(Checagens, Comum):
         falta = [n for x in "RFHA" for n in self.par["linhas"][x][:1] if not self._camadas_de(x)]
         if falta or not lim:
             s["aviso_linhas"] = f"Camadas que fecham os polígonos não abertas: {', '.join(falta)}. Se existem no banco e têm feições nesta área, abra-as: sem elas aparecem erros falsos."
+        if (osm := self._limites_de_osm()):
+            s["aviso_fonte"] = f"Limites de fonte não oficial: {', '.join(osm)}. A geometria do OSM e parecidos não pode ser copiada; avise o operador."
+        if self.est.get("teste"):
+            s["aviso_teste"] = "Imagem da internet: só teste, não serve para produção."
         if not self.est["bioma"]:
             s["aviso_bioma"] = "Bioma não informado: a checagem de tipo que não é da região fica de fora."
         if self.est["camadas"] and TSI not in self.est["camadas"]:
@@ -473,6 +478,8 @@ class Revisor(Checagens, Comum):
 
         Regravar troca só as flags deste agente que o corretor ainda não tocou. Não mexe em flag de outra pessoa.
         """
+        if self.est["imagem"] and (e := self._confere_imagem(self._camada(self.est["imagem"]), self.est.get("teste"))):
+            return e
         s = self.situacao()
         pend = {k: s[k] for k in ("a_triar", "janelas_por_ver") if s[k]}
         falta = [x for x in ("regras", "imagem") if x not in self.est["feitas"]]
@@ -538,7 +545,7 @@ class Revisor(Checagens, Comum):
     def relatorio(self):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
-        t = ["# Relatório da revisão de vegetação", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
+        t = ["# Relatório da revisão de vegetação", ""] + (["**TESTE: imagem da internet. Esta revisão não serve para produção.**", ""] if self.est.get("teste") else []) + ([f"Atenção: {s['aviso_fonte']}", ""] if s.get("aviso_fonte") else []) + [ f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
              f'Delimitadores: {s["delimitadores"]}, {dec(s["km_delimitador"], 2)} km. Centroides: {s["centroides"]}. Terrenos sujeitos a inundação: {s["terrenos_sujeitos_a_inundacao"]}. Polígonos fechados pelas linhas: {s["faces"]}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
              "As camadas de vegetação não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]

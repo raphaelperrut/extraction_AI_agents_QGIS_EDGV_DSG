@@ -12,7 +12,10 @@ Você é o revisor. Encontra erros nos delimitadores, nos centroides e nos polí
 2. Flag diz o que está errado e onde. Se há dúvida, escreva como pergunta; não afirme o que não viu.
 3. Não descarte sem olhar. Todo descarte leva motivo e vai para o relatório.
 4. Só registre como vista a janela que você abriu e olhou.
-5. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+5. **Imagem:** use a que está no projeto do QGIS, arquivo local ou WMS. Sem imagem, pare e peça uma ao operador. O Google Satellite (`r.imagem_google(teste=True)`) só entra se o operador pedir um teste com essas palavras; nunca na produção.
+6. **Geometria** se confere com a imagem em uso, não com mapa de terceiros. Diferir do OpenStreetMap não é erro: é dúvida para olhar na imagem. Erro é ter copiado a geometria dele (T11).
+7. **Atributo**, quando as fontes discordam: vale o dado oficial (IBGE, DNIT, ANA), depois a carta antiga do Exército, depois o não oficial. Diga na flag a fonte que embasa o apontamento.
+8. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
 
 ## Como chamar
 
@@ -34,7 +37,7 @@ Código da feição: `L` delimitador, `C` centroide e `T` terreno sujeito a inun
 ```python
 print(r.definir("delimitador_vegetacao_l", imagem="nome da camada", area="aux_moldura_a", bioma="cerrado"))
 ```
-O centroide, o polígono, o TSI e as camadas de revisão do mesmo banco entram sozinhos. Leia `aviso_tsi`: sem a camada, todo brejo sai como falta. Sem imagem: `r.imagem_google()`. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...], "A": [...]}`. Leia `aviso_linhas`: sem uma delas, um polígono se junta ao outro e tudo parece ter dois centroides.
+O centroide, o polígono, o TSI e as camadas de revisão do mesmo banco entram sozinhos. Leia `aviso_tsi`: sem a camada, todo brejo sai como falta. Sem imagem, pare e peça a ortoimagem ou o endereço do WMS. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...], "A": [...]}`. Leia `aviso_linhas`: sem uma delas, um polígono se junta ao outro e tudo parece ter dois centroides.
 
 **2. Regras.** `r.verificar()`: geometria, pontas, um centroide por polígono, mínimos, atributos, polígonos e TSI. O que é erro certo vira flag; o que depende de olhar vai para a triagem.
 
@@ -86,6 +89,7 @@ Vão no campo `observacao`, com a feição.
 | T07 | `visivel` vazio, 9999 ou fora do domínio; Não (2), a conferir |
 | T08 | `sujeito_inundacao` da vegetação e TSI não combinam |
 | T09, T10 | TSI fora de brejo sem fonte; com fonte, mas longe de qualquer água: a conferir |
+| T11 | TSI com fonte não oficial (OpenStreetMap e afins): a geometria não pode ser copiada |
 | V01 | visto por você |
 
 Não aponte: o mesmo tipo dos dois lados de uma via, cada lado com o seu centroide; polígono pequeno fechado só por vias ou rios; mancha pequena cortada pela moldura; casas soltas dentro de outro tipo; brejo com `sujeito_inundacao` Não (é a regra oficial); brejo pequeno, fechado por vias, sem TSI.

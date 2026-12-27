@@ -14,7 +14,7 @@ Cada agente cuida de uma subfase da extração.
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
-| Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
+| Vegetação | [0.3.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.3.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
@@ -272,7 +272,7 @@ O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculo
 
 Testes em duas cidades:
 
-- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia, a hidrografia e a área edificada extraídas pelos agentes deste repositório.
+- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia, a hidrografia e a área edificada extraídas por versões anteriores dos agentes deste repositório. Nelas, as linhas de via e de ferrovia que fecham parte dos polígonos ainda partiam do OpenStreetMap.
 - **Palmas/TO**, duas áreas, com 19,76 km² no total. Esses limites vieram da carta oficial 1:25.000, por isso aqui só entram as tabelas e um recorte sem linhas dela.
 
 #### Executor
@@ -295,6 +295,15 @@ Onde há brejo ou pântano, o agente cria também o polígono de **terreno sujei
 
 ![Tabela com os atributos e os hectares dos quatro terrenos sujeitos a inundação de Palmas](docs/figuras/vegetacao_executor_tabela_tsi_palmas.jpg)
 
+**Conferência final com o DSGTools, em Palmas.** Cada par mostra quantos pontos as rotinas acusaram e quantos sobraram na vegetação depois da correção. Os hectares por tipo não mudaram.
+
+| | Área norte, 10,92 km² | Área sul, 8,84 km² |
+|---|---|---|
+| Geometria inválida | 5 e 0 | 2 e 0 |
+| Vértice não compartilhado | 3.710 e 0 | 402 e 0 |
+
+Na área norte restaram 2 pontos entre camadas de outras subfases, que o relatório lista.
+
 #### Revisor
 
 **Campo Grande.** O revisor achou os 22 erros inseridos de propósito. O número é otimista, porque ele já conhecia a área e a lista de erros.
@@ -307,13 +316,13 @@ Onde há brejo ou pântano, o agente cria também o polígono de **terreno sujei
 
 ![Tabela com as 78 flags das duas áreas de Palmas](docs/figuras/vegetacao_revisor_tabela_flags_palmas.png)
 
-**Terreno sujeito a inundação.** Num teste à parte, também em Palmas, o revisor achou os 42 erros inseridos:
+**Terreno sujeito a inundação.** Num teste à parte, também em Palmas, o revisor 0.3.0 achou os 46 erros inseridos:
 
 | | Área sul | Área norte | Total |
 |---|---|---|---|
-| Erros inseridos | 33 | 9 | 42 |
-| Achados | 33 | 9 | 42 |
-| Flags criadas | 40 | 9 | 49 |
+| Erros inseridos | 36 | 10 | 46 |
+| Achados | 36 | 10 | 46 |
+| Flags criadas | 49 | 12 | 61 |
 
 São erros que uma regra pega, e o mesmo autor escreveu o detector e a lista de erros. O teste não mede a várzea que só um olho treinado vê.
 

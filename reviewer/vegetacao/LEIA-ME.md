@@ -1,8 +1,10 @@
 # Agente revisor de Vegetação
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 26/12/2026. Em teste.
 
-**O que mudou da 0.1.0:** revisa também o **terreno sujeito a inundação** (TSI). Onde a vegetação é brejo ou pântano tem de haver um polígono de TSI por cima; os códigos novos são T01 a T10.
+**O que mudou da 0.2.0:** a imagem é só local ou WMS, com o Google Satellite restrito a teste; o código novo T11 acusa terreno sujeito a inundação copiado de fonte não oficial, como o OpenStreetMap; diferir do OpenStreetMap não é erro.
+
+**O que mudou na 0.2.0:** revisa também o **terreno sujeito a inundação** (TSI). Onde a vegetação é brejo ou pântano tem de haver um polígono de TSI por cima; os códigos novos são T01 a T10.
 
 Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia, a hidrografia e a área edificada e confere se cada um tem um centroide só, de um tipo só, além de pontas, mínimos, atributos, terreno sujeito a inundação e o que a imagem mostra. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -15,7 +17,7 @@ Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.00
 | `veg_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `veg_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
 | `testes/teste_sintetico.py` | teste sem internet; usa a pasta criada pelo teste do executor |
-| `testes/erros_de_teste.py` | insere 44 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
+| `testes/erros_de_teste.py` | insere 45 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
 
 ## Instalar
 
@@ -37,6 +39,15 @@ Abra no QGIS o projeto com a imagem, o banco, a moldura, as vias, a ferrovia, a 
 
 As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
 
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: sem o pedido de teste, o agente recusa, e o relatório registra "TESTE".
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: diferir dele não é erro, e ter copiado a geometria dele é.
+
+Este agente não altera feição nenhuma.
+
 ## Como a flag é preenchida
 
 | Campo | Conteúdo |
@@ -50,18 +61,18 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-### Terreno sujeito a inundação (0.2.0)
+### Terreno sujeito a inundação (0.3.0)
 
-Sete cópias dos bancos de Palmas/TO, com erros de TSI e de atributo ligados a ele em lugares sorteados: brejo sem TSI, TSI que não acompanha o brejo, repetido, partido, pequeno, por cima da água, com laço, `visivel` errado, sem fonte, `sujeito_inundacao` que não combina.
+Sete cópias dos bancos de Palmas/TO, com erros de TSI e de atributo ligados a ele em lugares sorteados: brejo sem TSI, TSI que não acompanha o brejo, repetido, partido, pequeno, por cima da água, com laço, `visivel` errado, sem fonte, copiado do OpenStreetMap, `sujeito_inundacao` que não combina.
 
 | | Área sul, 5 cópias | Área norte, 2 cópias | Total |
 |---|---|---|---|
-| Erros inseridos | 33 | 9 | 42 |
-| Achados | 33 | 9 | 42 |
-| Flags criadas | 40 | 9 | 49 |
+| Erros inseridos | 36 | 10 | 46 |
+| Achados | 36 | 10 | 46 |
+| Flags criadas | 49 | 12 | 61 |
 | Camadas alteradas | não | não | |
 
-São erros que uma regra pega; não medem a várzea que só um olho treinado vê. Nos bancos sem erro, nenhuma flag de TSI. O executor, como corretor, leu as 12 flags de uma cópia, e o banco voltou aos mesmos polígonos e hectares do original. As demais checagens deram o mesmo resultado da 0.1.0 nas cópias antigas.
+São erros que uma regra pega; não medem a várzea que só um olho treinado vê. Nos bancos sem erro, nenhuma flag de TSI. O executor, como corretor, leu as 14 flags de uma cópia, e o banco voltou aos mesmos polígonos e hectares do original. As demais checagens deram o mesmo resultado da 0.2.0 nas cópias antigas. As 15 flags a mais são efeito dos erros inseridos, quase todas perguntas sobre a distância da água.
 
 ### Vegetação (0.1.0)
 
@@ -94,4 +105,4 @@ Cópias dos bancos de duas áreas de Palmas/TO, extraídas pelo agente executor,
 
 - EDGV Topo 2.0 v1.1.0 e Topo 1.4.7 (`dsgoficial/modelagens`, Apache 2.0); regras de atributação e fluxo de `dsgoficial/configuracoes_producao` (MIT, 1º Centro de Geoinformação); mínimos da ET-ADGV 3.0. Escolhas nossas em `veg_rev/dados/parametros.json`.
 - Este código: GPL 3 (`LICENSE`).
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só para teste e exemplo; na produção, use ortoimagem local ou WMS.
