@@ -45,6 +45,10 @@
     "valor": 0.1,
     "fonte": "DSGTools, modelo Angulos_de_construcao_incorretos: 90 graus com tolerância de 0,1, medidos no sistema da camada"
   },
+  "vertice_perto_m": {
+    "valor": 0.1,
+    "fonte": "escolha: conferência final. Vértice a menos disto da borda vizinha é o mesmo lugar e passa a ser compartilhado"
+  },
   "fonte_perto_m": {
     "valor": 60,
     "fonte": "escolha: distância em que uma edificação já extraída responde por um ponto de fonte externa"

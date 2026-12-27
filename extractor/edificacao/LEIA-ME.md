@@ -1,6 +1,6 @@
 # Agente extrator de Edificação
 
-Versão 0.1.0, 26/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Edificação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele consulta a **área edificada** do banco e muda de regra conforme o lugar:
 
@@ -24,6 +24,16 @@ A Figura 1 da ET-ADGV lista as classes que definem a área construída. Desse qu
 
 A edificação genérica fica de fora dentro da mancha por duas razões: a ET-RDG 2025 (2.2.18) diz que em área densamente edificada as edificações em geral não são representadas, salvo as de referência; e em oito cartas 1:25.000 oficiais que consultamos há 103 genéricas dentro da área edificada e 12.739 fora. Se a sua orientação for outra, troque `dentro_da_area_edificada` para `"todas"` em `parametros.json`.
 
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: o programa o recusa, a não ser com um pedido explícito de teste, que fica no relatório.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (CNEFE do IBGE, INEP, saúde e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+- **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam.
+
+Quando duas fontes discordam, o valor da mais forte fica e o relatório diz de onde veio cada um. O que só tem fonte não oficial sai numa lista à parte, para confirmar.
+
 ## Conteúdo
 
 | Arquivo | Para quê |
@@ -32,7 +42,7 @@ A edificação genérica fica de fora dentro da mancha por duas razões: a ET-RD
 | `AGENTS.md` | entrada para o Codex e outros |
 | `edificacao_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `edificacao_dsg/dados/` | atributos, domínios, regras oficiais, mínimos da norma e parâmetros |
-| `testes/teste_sintetico.py` | teste sem internet |
+| `testes/teste_sintetico.py` | teste sem internet; com o DSGTools ativo, testa também a conferência final |
 
 ## Instalar
 
@@ -43,7 +53,7 @@ A edificação genérica fica de fora dentro da mancha por duas razões: a ET-RD
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/edificacao` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado: o agente roda os algoritmos dele para conferir ângulos, repetições e geometria.
+5. Instale o **DSGTools** no QGIS. O agente trabalha sem ele, mas não dá o trabalho como pronto: a conferência final depende dele.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
@@ -58,14 +68,16 @@ No fluxo de produção, antes desta subfase vêm ferrovia, via de deslocamento, 
 
 As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz a contagem dentro e fora, a tabela de atributos, o que ficou de fora e o que é de outra subfase.
 
-**Tipo e nome precisam de fonte.** Sem camada sua, o agente consulta o OpenStreetMap, pela internet. O CNEFE do IBGE ou uma camada de escolas, saúde e órgãos públicos melhora muito o resultado: abra-a no projeto e diga o nome.
+**Tipo e nome precisam de fonte.** Abra no projeto o CNEFE do IBGE, camadas oficiais de escolas, saúde e órgãos públicos e a carta antiga da área, e diga os nomes. Sem nada disso o agente pergunta; se você confirmar que não há, ele registra e só então consulta o OpenStreetMap para as dúvidas.
+
+**Na conferência final** o agente pode inserir vértices na via, no rio ou na área edificada que a edificação cruza ou encosta. A forma não muda, o relatório diz quantos e onde, e a camada fica em edição para você salvar ou desfazer.
 
 ## Regras usadas
 
 - Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino.
 - ET-ADGV 3.0, Tabela 1 e Figura 1; ET-RDG 2025, 2.2.18.
 - Regras de atributação de `dsgoficial/configuracoes_producao` e os 90 graus com tolerância de 0,1 do DSGTools.
-- Escolhas nossas, em `edificacao_dsg/dados/parametros.json`: depósito nesta subfase (o fluxo não diz de quem é); cobertura de menos de 25 m² não é proposta; limiares de imagem; valores iniciais `situacao_fisica` construída e `material_construcao` desconhecido.
+- Escolhas nossas, em `edificacao_dsg/dados/parametros.json`: depósito nesta subfase (o fluxo não diz de quem é); cobertura de menos de 25 m² não é proposta; limiares de imagem; 10 cm (0,004 mm na carta) como distância em que dois vértices são o mesmo lugar na conferência final; valores iniciais `situacao_fisica` construída e `material_construcao` desconhecido.
 
 ## Resultado do teste
 
@@ -78,16 +90,20 @@ Oeste de Campo Grande/MS, 4,16 km² (1,51 km² de área edificada e 2,65 km² fo
 | Depósito, ponto | 4 | 11 | 15 |
 | Depósito, polígono | 3 | 0 | 3 |
 
-- 7 edificações com tipo especializado, 6 com nome, 4 com endereço, todas pelo OpenStreetMap; 18 depósitos com tipo, pela imagem.
+- 7 edificações com tipo especializado e 6 com nome. Não havia fonte oficial ao alcance (a BC250 do IBGE não tem edificação nessa área) nem carta antiga, então o nome e o tipo vieram de consulta ao OpenStreetMap, com o que a imagem mostra anotado em cada uma, e estão na lista para confirmar. 18 depósitos com tipo, pela imagem. Endereço ficou vazio: só entra de fonte oficial ou do operador.
 - O programa propôs 103 telhados; a IA aceitou 46 e fez outros 45 olhando a imagem. Ou seja: sem alguém olhando, falta metade.
-- 0 erro nas regras. DSGTools: 0 ângulo incorreto, 0 geometria repetida, 0 inválida.
+- 0 erro nas regras. DSGTools: 0 geometria repetida e 0 canto fora de 90 graus.
+- **Conferência final:** 0 geometria inválida e 6 vértices não compartilhados, onde três prédios cruzam o limite da área edificada. O agente inseriu os 6 nos prédios e 6 no limite; na segunda rodada, 0. Sobram dois efeitos das rotinas oficiais: a de ângulos aponta esses 6 vértices, que ficam no meio de lados retos (180 graus), e a de geometria inválida aponta 2 prédios que estão certos (falso alarme em graus; em metros passam).
+- **O que é da versão anterior:** os contornos e pontos são os da 0.1.0, já desenhados na imagem e não copiados do OpenStreetMap. Na 0.2.0 foram refeitos as fontes, os atributos, a gravação e a conferência final. O tempo e as duas linhas seguintes também são da 0.1.0.
 - **Tempo:** cerca de 9 minutos para 4,16 km² (2,1 min por km²), com a IA olhando. Fora disso, uns 4 minutos para baixar a imagem na primeira vez.
 - Como corretor, leu e fechou as 40 flags do teste do revisor e o banco voltou às 87 feições. Os pontos refeitos na imagem ficaram a no máximo 10 m da posição original.
 
 ## Limites
 
 - Rodou no QGIS 4.4.1 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude e numa área real só.
-- A leitura do CNEFE foi testada só com pontos simulados.
+- A leitura do CNEFE, das cartas antigas e a ordem entre as fontes foram testadas só com pontos simulados.
+- O conserto de vértice duplicado e de prédio encostado foi testado só com casos simulados: na área real não havia nenhum.
+- Para prédios, inserir vértice compartilhado no meio de um lado e exigir só cantos de 90 graus são regras oficiais que se contradizem. O agente segue a primeira e conta a segunda em separado.
 - Não houve comparação com carta oficial nem com campo: a completude foi conferida só na imagem, janela por janela.
 - Casa sob árvores e telhado escuro escapam ao programa e dependem de a IA olhar.
 - Dentro da área edificada, o que a fonte não traz não aparece. No teste o OpenStreetMap não tinha nenhum templo na área; pode haver.
@@ -97,5 +113,5 @@ Oeste de Campo Grande/MS, 4,16 km² (1,51 km² de área edificada e 2,65 km² fo
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação e fluxo: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
-- Tipos, nomes e endereços do OpenStreetMap: © colaboradores do OpenStreetMap, ODbL.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- OpenStreetMap: só consulta. Os tipos e nomes confirmados com ele no teste: © colaboradores do OpenStreetMap, ODbL. Nenhuma geometria é copiada.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só para teste e exemplo; na produção o agente não a usa.

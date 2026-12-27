@@ -38,9 +38,10 @@ def limpa():
 
 
 def fontes(r):
-    """A fonte do teste: a escola, como viria do OSM."""
-    r.est["fontes"] = [dict(p=[740700.0, 7736330.0], nome="Escola Municipal Nova", tipo=518, classe="E", fonte="teste", ref="1", endereco=None, m2=None, texto="")]
-    r.est["fontes_lidas"], r._novos = ["teste"], []
+    """A fonte do teste: a escola, como viria do IBGE; uma fonte não oficial que discorda não pode gerar dúvida."""
+    r.est["fontes"] = [dict(p=[740700.0, 7736330.0], nome="Escola Municipal Nova", tipo=518, classe="E", fonte="IBGE", origem="oficial", ref="1", endereco=None, m2=None, texto=""),
+                         dict(p=[740705.0, 7736330.0], nome="Outro Nome", tipo=518, classe="E", fonte="OSM", origem="nao_oficial", ref="2", endereco=None, m2=None, texto="")]
+    r.est["fontes_lidas"], r._novos = ["IBGE", "OSM"], []
     r._ch_fontes()
     x = r._entra(r._codigos("F"))
     r._feito("fontes")
@@ -56,6 +57,16 @@ assert v["erros"] == 0 and v["a_confirmar"] == 0, (v, r.est["ap"])
 assert fontes(r)["a_confirmar"] == 0, r.est["ap"]
 m = r.medir()
 assert m["a_confirmar"] == 0, (m, r.est["ap"])
+# contorno copiado do OpenStreetMap é acusado; diferença para ele, não
+k = next(k for k, x in r.f.items() if x["forma"] == "a")
+r._osm_contornos, r._novos = [r.f[k]["pts"]], []
+r._ch_copia()
+assert [x["cod"] for x in r._novos] == ["F05"], r._novos
+r._osm_contornos, r._novos = [[[x + 1.5, y] for x, y in r.f[k]["pts"]]], []
+r._ch_copia()
+assert not r._novos
+r._osm_contornos = []
+assert "erro" in r.imagem_google() and "erro" in r.conferir_fontes() and "erro" in r.consultar_osm("")
 assert "erro" in r.gravar_flags(), "gravou sem olhar as janelas"
 r.marcar_vista(list(r.janelas()["centros"]))
 g = r.gravar_flags(salvar=True)

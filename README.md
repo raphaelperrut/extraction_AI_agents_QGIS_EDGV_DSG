@@ -15,7 +15,7 @@ Cada agente cuida de uma subfase da extração.
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
-| Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
+| Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
@@ -331,19 +331,21 @@ São 69 edificações e 18 depósitos. O programa propõe telhados pela cor, for
 
 ![Detalhe com a indústria e os tanques de tratamento em polígono e as edificações menores em ponto](docs/figuras/edificacao_executor_detalhe.jpg)
 
-O tipo, o nome e o endereço das edificações vieram do OpenStreetMap. O tipo da maior indústria foi interpretado também pela imagem e precisa de confirmação em campo.
+Não havia fonte oficial nem carta antiga para esta área. Por isso, o tipo de 7 edificações e o nome de 6 vieram de consulta ao OpenStreetMap, conferida na imagem, e saem na lista para confirmar em campo. O endereço ficou vazio, porque só entra de fonte oficial ou do operador. Os contornos foram desenhados sobre a imagem.
 
 ![Tabela com os atributos das 87 feições](docs/figuras/edificacao_executor_atributos.png)
 
+Na conferência final com o DSGTools não havia geometria inválida. Os 6 vértices não compartilhados, onde três prédios cruzam o limite da área edificada, foram inseridos, e a segunda rodada não achou nenhum. Duas ressalvas: a rotina de ângulos aponta esses vértices, que ficam no meio de lados retos, e a de geometria inválida dá 2 alarmes falsos quando o banco está em graus.
+
 #### Revisor
 
-O revisor achou os 38 erros inseridos de propósito numa cópia do banco: 21 que as regras alcançam e 17 que só a imagem ou a fonte mostram. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+O revisor achou os 38 erros inseridos de propósito numa cópia do banco: 21 que as regras alcançam e 17 que só a imagem ou a fonte mostram. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros. Na 0.2.0, as checagens rodaram de novo, com os mesmos casos, mas as decisões da IA são as da 0.1.0, repetidas.
 
 ![Flags do revisor de edificação, numeradas](docs/figuras/edificacao_revisor_flags.jpg)
 
 ![Tabela com as 40 flags, com a mesma numeração](docs/figuras/edificacao_revisor_tabela_flags.png)
 
-Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com os vetores.
+Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com os vetores. Este exemplo é da versão 0.1.0.
 
 ![Painel de recortes que a IA usa para conferir as suspeitas](docs/figuras/edificacao_revisor_triagem.jpg)
 
@@ -505,7 +507,7 @@ Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos d
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
-- Tipos, nomes e endereços das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
+- Tipos e nomes das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
 - Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
 - Limites: municípios e população do IBGE, unidades de conservação do ICMBio, publicação da ANA, e contribuidores do OpenStreetMap.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.

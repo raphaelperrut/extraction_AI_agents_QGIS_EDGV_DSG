@@ -25,6 +25,7 @@ from .geometria import comprimento, ponto_em
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
+PUBLICOS = ("google", "virtualearth", "bing.com", "arcgisonline", "openstreetmap", "mapbox", "maptiler", "yandex", "here.com", "tiles.stadiamaps")  # mapas da internet: só em teste
 GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
 CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", E="#30ff60", P="#ff50ff", D="#40c8ff", Q="#ffff30", N="#ffffff", O="#b0b0b0", L="#ff2fd0", G="#ff2020")
 
@@ -173,13 +174,25 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
+    def _usa_imagem(self, nome, teste=False):
+        """Aceita a imagem aberta no projeto (arquivo local ou WMS/WMTS). Mapa público da internet só com teste=True. Devolve o erro, ou None."""
+        c = self._camada(nome)
+        if not isinstance(c, QgsRasterLayer):
+            return dict(erro=f"{c.name()} não é imagem: abra a ortoimagem local ou o WMS da produção no QGIS.")
+        publico = next((h for h in PUBLICOS if h in urllib.parse.unquote(c.source()).lower()), None)
+        if publico and not teste:
+            return dict(erro=f"{c.name()} vem de {publico}, que não pode ser usado na produção. Use a imagem local ou o WMS abertos no QGIS. Só para teste ou exemplo: teste=True.")
+        self.est.update(imagem=c.id(), imagem_de_teste=publico)
+
+    def imagem_google(self, teste=False):
+        """Google Satellite, SÓ para teste ou exemplo. Na produção, use a imagem local ou o WMS abertos no QGIS."""
+        if not teste:
+            return dict(erro="Google Satellite não entra na produção. Abra no QGIS a imagem local ou o WMS e informe em definir(imagem=...). Só para teste ou exemplo: imagem_google(teste=True).")
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
+        self.est.update(imagem=c.id(), imagem_de_teste="google")
         self._grava_estado()
         return dict(camada=c.id())
 

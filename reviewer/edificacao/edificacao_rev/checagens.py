@@ -2,17 +2,10 @@
 """Checagens do revisor de edificação. Cada uma só anota em self._novos; quem grava as flags é revisor.py."""
 import collections
 import math
-import re
-import unicodedata
 
 from . import geometria as G
-from .comum import QUADRO, dec
+from .comum import QUADRO, RANK, _simples, dec
 from .geometria import poligono, ponto
-
-
-def _simples(s):
-    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", " ", s).strip()
 
 
 class Checagens:
@@ -99,31 +92,57 @@ class Checagens:
 
     # ============================================================== fontes
     def _ch_fontes(self):
-        """Tipo e nome contra as fontes. Fonte não é verdade: tudo é para conferir."""
-        raio, usados = self.par["fonte_perto_m"]["valor"], set()
+        """Tipo e nome contra as fontes, da mais forte para a mais fraca: oficial, carta antiga, não oficial. Tudo é para conferir.
+
+        O que uma fonte mais forte já apoia não é posto em dúvida por outra mais fraca.
+        """
+        raio, usados, certo = self.par["fonte_perto_m"]["valor"], set(), set()
         com_tipo = [k for k, x in self.f.items() if x["at"].get("tipo") not in (0, None, 9999) or x["at"].get("nome")]
-        for s in self.est["fontes"]:
+        for s in sorted(self.est["fontes"], key=lambda s: RANK.get(s.get("origem"), 4)):
             p, dono = ponto(s["p"]), f"{self._nome_tipo(s['classe'], s['tipo'])}{', ' + s['nome'] if s['nome'] else ''}"
+            so_duvida = " (fonte não oficial: é só dúvida, olhar a imagem)" if s.get("origem") == "nao_oficial" else ""
             r = raio + (math.sqrt(s["m2"]) / 2 if s["m2"] else 0)  # fonte mapeada pelo terreno: o prédio pode estar longe do centro
             perto = sorted((self.f[k]["g"].distance(p), k) for k in com_tipo if self.f[k]["g"].distance(p) < r)
             tipo = [k for _, k in perto if self.f[k]["at"].get("tipo") == s["tipo"] and self.f[k]["classe"] == s["classe"]]
             nome = [k for _, k in perto if s["nome"] and _simples(self.f[k]["at"].get("nome")) == _simples(s["nome"])]
             if nome:
-                usados.add(nome[0])
-                if nome[0] not in tipo and s["tipo"] is not None:
-                    x = self.f[nome[0]]
-                    self._ap("F02", "conferir", nome[0], f"tipo: está {self._nome_tipo(x['classe'], x['at'].get('tipo'))}, e o {s['fonte']} indica {self._nome_tipo(s['classe'], s['tipo'])}", campo="tipo")
+                k = nome[0]
+                usados.add(k)
+                certo.add((k, "nome"))
+                if k in tipo or s["tipo"] is None:
+                    certo.add((k, "tipo"))
+                elif (k, "tipo") not in certo:
+                    x = self.f[k]
+                    self._ap("F02", "conferir", k, f"tipo: está {self._nome_tipo(x['classe'], x['at'].get('tipo'))}, e a fonte {s['fonte']} indica {self._nome_tipo(s['classe'], s['tipo'])}{so_duvida}", campo="tipo")
+                    certo.add((k, "tipo"))  # a mais forte já perguntou
             elif tipo:
-                usados.add(tipo[0])
-                if s["nome"]:
-                    n = self.f[tipo[0]]["at"].get("nome")
-                    self._ap("F03", "conferir", tipo[0], f"nome: está {n or 'vazio'}, e o {s['fonte']} traz {s['nome']}", campo="nome")
+                k = tipo[0]
+                usados.add(k)
+                certo.add((k, "tipo"))
+                if s["nome"] and (k, "nome") not in certo:
+                    self._ap("F03", "conferir", k, f"nome: está {self.f[k]['at'].get('nome') or 'vazio'}, e a fonte {s['fonte']} traz {s['nome']}{so_duvida}", campo="nome")
+                    certo.add((k, "nome"))
             else:
-                self._ap("F01", "conferir", s["p"], f"O {s['fonte']} indica {dono} aqui, e não há edificação com esse tipo por perto")
+                self._ap("F01", "conferir", s["p"], f"A fonte {s['fonte']} indica {dono} aqui, e não há edificação com esse tipo por perto{so_duvida}")
         for k in com_tipo:
             if k not in usados and self.f[k]["classe"] == "E" and self.est["fontes_lidas"]:
                 x = self.f[k]
                 self._ap("F04", "conferir", k, f"tipo: {self._nome_tipo(x['classe'], x['at'].get('tipo'))}{' (' + x['at']['nome'] + ')' if x['at'].get('nome') else ''} sem apoio em nenhuma fonte consultada; confirmar pela imagem", campo="tipo")
+        self._ch_copia()
+
+    def _ch_copia(self):
+        """Geometria igual à do OpenStreetMap ou ao ponto de uma fonte: foi copiada, e não desenhada na imagem."""
+        for k, x in self.f.items():
+            if x["forma"] == "p":
+                s = next((s for s in self.est["fontes"] if math.dist(s["p"], x["pts"][0]) < .3), None)
+                if s:
+                    self._ap("F05", "conferir", k, f"Ponto igual ao da fonte {s['fonte']}: a posição tem de vir da imagem")
+            else:
+                for c in getattr(self, "_osm_contornos", []):
+                    g = poligono([c])
+                    if g.boundingBox().intersects(x["g"].boundingBox()) and x["g"].hausdorffDistance(g) < .5:
+                        self._ap("F05", "conferir", k, "Contorno igual ao do OpenStreetMap: a licença não permite copiar; redesenhar pela imagem")
+                        break
 
     # ============================================================== imagem
     def _ch_imagem(self):

@@ -16,6 +16,13 @@ A regra conferida: **fora** da área edificada, todas as edificações; **dentro
 4. Só registre como vista a janela que você abriu e olhou.
 5. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
 
+## Imagem e fontes
+
+- **Imagem:** a que está no projeto do QGIS, arquivo local ou WMS. Se não houver, **pare e peça uma ao operador**. Google e outros mapas públicos são recusados; `teste=True` os aceita, só quando o operador pede um teste ou exemplo, e o relatório registra.
+- **Geometria:** a referência é a imagem em uso, nunca o contorno de outra fonte.
+- **Atributos**, em ordem: 1) dado oficial; 2) carta antiga do Exército, que o operador fornece; 3) dado não oficial. Se o banco segue a fonte mais forte, discordar da mais fraca não é erro, e o programa não aponta.
+- **OpenStreetMap:** só para tirar dúvida. Diferença para ele não é erro: olhe a imagem e só vire flag o que a imagem confirmar. Contorno ou ponto **igual** ao dele é erro (F05), porque a geometria não pode ser copiada.
+
 ## Como chamar
 
 Tudo passa pela ferramenta `execute_code` do servidor MCP do QGIS. As variáveis não persistem entre chamadas; a revisão fica gravada na pasta. Comece **toda** chamada assim:
@@ -36,11 +43,11 @@ Código da feição: `P` edificação ponto, `A` edificação polígono, `DP` e 
 ```python
 print(r.definir("constr_edificacao_p", imagem="nome da camada", area="aux_moldura_a"))
 ```
-As outras camadas do mesmo banco entram sozinhas. Sem imagem: `r.imagem_google()`. Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
+As outras camadas do mesmo banco entram sozinhas. Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
 
 **2. Regras.** `r.verificar()`: geometria, mínimos, regra da área edificada, sobreposição, via, água e atributos. O que é erro certo vira flag; o resto vai para a triagem.
 
-**3. Fontes.** `r.conferir_fontes()` compara tipo e nome com o OpenStreetMap; `r.conferir_fontes(camada="cnefe")`, com pontos abertos no projeto.
+**3. Fontes.** Primeiro as fortes, com as camadas abertas no projeto: `r.conferir_fontes("cnefe")`, `r.conferir_fontes("folha_antiga_edif", origem="carta")`. Se o operador disser que não há, `r.sem_fonte_oficial("motivo")`. Por último, para tirar dúvida: `r.consultar_osm("os nomes das escolas batem?")`.
 
 **4. Imagem.** `r.medir()` procura telhado sem edificação, edificação sem telhado, fora do lugar, contorno que não bate. Um a dois minutos em 4 km². **É só suspeita**, e a maioria não é erro: no teste, 43 de 43 num banco certo.
 
@@ -75,11 +82,14 @@ Vão no campo `observacao`, com a feição.
 | A01, A02 | vazio, 9999 ou fora do domínio; contra a regra oficial |
 | A03 | valor incomum, a conferir |
 | F01 | a fonte indica escola, saúde, indústria... e não há edificação assim por perto |
-| F02, F03 | tipo ou nome diferente do da fonte |
+| F02, F03 | tipo ou nome diferente do da fonte mais forte que fala dele |
 | F04 | tipo sem apoio em nenhuma fonte consultada |
+| F05 | ponto ou contorno igual ao da fonte: geometria copiada, tem de ser desenhada na imagem |
 | I01, I02 | telhado sem edificação; edificação sem telhado |
 | I03, I05 | fora do lugar; contorno ou tamanho que não bate |
 | I04 | ponto em telhado de 625 m² ou mais |
 | V01 | visto por você |
+
+Você não roda as rotinas finais do DSGTools (geometria inválida e vértice não compartilhado): são do extrator. Vértice no meio de um lado reto é o compartilhado com a feição vizinha, não é erro.
 
 Não aponte: casa ou comércio comum sem edificação dentro da área edificada; campo, pátio, subestação e outras classes de outras subfases; prédio secundário de um conjunto sem tipo.

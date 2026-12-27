@@ -18,7 +18,7 @@ from qgis.PyQt.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPen, QPoly
 
 from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
-from .comum import DE_QUEM, Comum, dec
+from .comum import DE_QUEM, ORIGEM, Comum, dec
 from .geometria import comprimento, linha, poligono, ponto_em
 
 MARCA = "edificacao_rev"
@@ -61,12 +61,13 @@ class Revisor(Checagens, Comum):
         return self.f[k]["g"]
 
     # ============================================================ preparo
-    def definir(self, banco="constr_edificacao_p", imagem=None, area=None, area_edificada=None, sem_area_edificada=None, linhas=None, subfase_id=None):
+    def definir(self, banco="constr_edificacao_p", imagem=None, area=None, area_edificada=None, sem_area_edificada=None, linhas=None, subfase_id=None, teste=False):
         """Diz o que revisar.
 
         banco: camada de edificação do banco; as outras e as de revisão, do mesmo banco, entram sozinhas.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela".
         area_edificada: camada de polígonos da área edificada, se não for cobter_area_edificada_a. sem_area_edificada: motivo, dito pelo operador, para revisar sem ela.
+        imagem: aberta no QGIS, arquivo local ou WMS/WMTS. Mapa público da internet (Google e outros) é recusado; teste=True aceita, só para teste ou exemplo.
         linhas: vias, ferrovias e drenagem com outro nome. Exemplo: {"R": ["minhas_vias"]}.
         """
         ref = self._camada(banco)
@@ -92,7 +93,8 @@ class Revisor(Checagens, Comum):
             self.est.update(ap=[], prox=1, vistas={}, feitas=[])
         self.est.update(camadas=cams, fonte=fonte(ref), modelo="2.0" if "geocodigo" in nomes else "1.4", revisao={})
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            if r := self._usa_imagem(imagem, teste):
+                return r
         if area_edificada:
             self.est["area_edificada"] = self._camada(area_edificada).id()
         if sem_area_edificada:
@@ -229,10 +231,19 @@ class Revisor(Checagens, Comum):
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), **r)
 
-    def conferir_fontes(self, camada=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
-        """Compara tipos e nomes com o OpenStreetMap ou, com camada, com pontos abertos no projeto (o CNEFE do IBGE é reconhecido sozinho). Chame uma vez por fonte. Tudo vai para a triagem."""
-        rot = rotulo or ("OSM" if camada is None else self._camada(camada).name())
-        novos = self._osm() if camada is None else self._da_camada(camada, rot, campo_tipo, campo_nome, mapa)
+    def conferir_fontes(self, camada=None, origem=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
+        """Compara tipos e nomes com uma camada aberta no projeto (o CNEFE do IBGE é reconhecido sozinho). origem: "oficial", "carta" (carta antiga do Exército) ou "nao_oficial". Chame uma vez por fonte. Onde elas discordam vale a mais forte, nessa ordem. Tudo vai para a triagem."""
+        rot, novos = self._le_fonte(camada, rotulo, origem, campo_tipo, campo_nome, mapa)
+        return self._compara(rot, novos) if rot else novos
+
+    def consultar_osm(self, duvida):
+        """OpenStreetMap, só para tirar dúvida, depois das fontes oficiais e das cartas antigas. duvida: o que você quer saber. Também acusa contorno ou ponto copiado dele."""
+        if r := self._pode_osm(duvida):
+            return r
+        self._guardar("consultar_osm", duvida=duvida)
+        return self._compara("OSM", self._osm())
+
+    def _compara(self, rot, novos):
         self.est["fontes"] = [x for x in self.est["fontes"] if x["fonte"] != rot] + novos
         if rot not in self.est["fontes_lidas"]:
             self.est["fontes_lidas"].append(rot)
@@ -506,9 +517,9 @@ class Revisor(Checagens, Comum):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
         t = ["# Relatório da revisão de edificação", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km², dos quais {dec(s["edificada_km2"], 2)} km² de área edificada.',
-             f'Edificações: {s["edificacoes"]}. Depósitos: {s["depositos"]}. Pontos: {s["pontos"]}; polígonos: {s["poligonos"]}; dentro da área edificada: {s["dentro_da_area_edificada"]}. Fontes consultadas: {", ".join(s["fontes_lidas"]) or "nenhuma"}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
+             f'Edificações: {s["edificacoes"]}. Depósitos: {s["depositos"]}. Pontos: {s["pontos"]}; polígonos: {s["poligonos"]}; dentro da área edificada: {s["dentro_da_area_edificada"]}. Fontes consultadas: {", ".join(f"{f} ({ORIGEM.get(self._origem(f), '?')})" for f in s["fontes_lidas"]) or "nenhuma"}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
-             "As camadas de edificação não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
+             "As camadas de edificação não foram alteradas pelo revisor.", *([f'**Imagem de teste ({self.est["imagem_de_teste"]}): revisão só para teste ou exemplo.**'] if self.est.get("imagem_de_teste") else []), *([f'Sem dado oficial nem carta antiga: {self.est["sem_oficial"]}.'] if self.est.get("sem_oficial") else []), "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
 
         def como(x):
             return "visto na imagem" if x["origem"] == "olho" else "regra" if x["grav"] == "erro" else "indicado por regra, conferido na imagem" if x["sit"] == "flag" else "regra, sem conferência"
