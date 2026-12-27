@@ -10,7 +10,7 @@ import numpy as np
 from . import geometria as G
 from . import imagem as V
 from .base import matriz
-from .comum import ENERGIA, INFRA, MINERAL, NO_DA_REDE, OCUPACAO, dec, geom, meio
+from .comum import ENERGIA, INFRA, MINERAL, NO_DA_REDE, OCUPACAO, ORDEM, dec, geom, meio
 from .geometria import linha, poligono, ponto
 
 PONTUAIS = {(ENERGIA, 1401), (ENERGIA, 1701), (INFRA, 1201), (INFRA, 1301)}
@@ -90,8 +90,10 @@ class Checagens:
         ind = G.indice(nos)
         for k, x in self.f.items():
             if x["classe"] == ENERGIA and x["forma"] == "l" and x["at"].get("tipo") == 303 and any(n.distance(x["g"]) < 1 for n in nos):
-                for q in x["pts"]:
+                for i, q in enumerate(x["pts"]):
                     g = ponto(q)
+                    if 0 < i < len(x["pts"]) - 1 and linha([x["pts"][i - 1], x["pts"][i + 1]]).distance(g) < .5:  # vértice inserido num cruzamento, sem mudar o rumo: não é torre
+                        continue
                     if self._dentro(q) and self._borda(q) > 5 and not any(nos[i].distance(g) < 30 for i in ind.intersects(g.boundingBox().buffered(30))):
                         self._ap("E04", "conferir", list(q), "Vértice da linha de transmissão sem torre", [k])
 
@@ -117,12 +119,18 @@ class Checagens:
         return out
 
     def _ch_fontes(self):
-        """Presença, posição, tipo e nome contra as fontes. Fonte não é verdade: tudo é para conferir."""
-        usados, com_fonte = set(), set()
+        """Presença, posição, tipo e nome contra as fontes, da maior para a menor prioridade. Fonte não é verdade: tudo é para conferir, e na posição quem manda é a imagem."""
+        usados, com_fonte, dono = set(), set(), {}
+
+        def vale(k, fonte):  # só a fonte de maior prioridade que fala da feição a questiona
+            return dono.setdefault(k, ORDEM[self._origem(fonte)]) >= ORDEM[self._origem(fonte)]
         gs = {k: x["g"] if x["forma"] != "a" or x["g"].isGeosValid() else x["g"].makeValid() for k, x in self.f.items()}
-        for s in self.est["fontes"]:
+        for s in sorted(self.est["fontes"], key=lambda s: ORDEM[self._origem(s["fonte"])]):
             cl, t, nome = s["classe"], s["tipo"], s["at"].get("nome")
-            com_fonte.add((cl, t))
+            so_duvida = self._origem(s["fonte"]) == "nao_oficial"
+            traz = f"Dúvida, olhar na imagem: {s['fonte']}, não oficial, traz" if so_duvida else f"{s['fonte']} traz"
+            if not so_duvida:
+                com_fonte.add((cl, t))
             rot = f"{self._nome_tipo(cl, t)}{', ' + nome if nome else ''}"
             for f, q in self._da_fonte(s):
                 g = geom(f, q)
@@ -139,35 +147,41 @@ class Checagens:
                                 outro = [k for _, k in perto if self.f[k]["forma"] == "l" and k not in {k for _, k in igual}]
                                 if outro and not linhas:
                                     usados.add(outro[0])
-                                    self._ap("S02", "conferir", outro[0], f"tipo: está {self._nt(outro[0])}, e o {s['fonte']} indica {self._nome_tipo(cl, t)}", campo="tipo")
+                                    if so_duvida or not vale(outro[0], s["fonte"]):
+                                        break
+                                    self._ap("S02", "conferir", outro[0], f"tipo: está {self._nt(outro[0])}, e {s['fonte']} indica {self._nome_tipo(cl, t)}", campo="tipo")
                                     break
-                                self._ap("S01", "conferir", p, f"O {s['fonte']} traz {rot} aqui, e o banco não tem" + (" esse trecho ou o tem fora do lugar" if linhas else ""), forma="l")
+                                self._ap("S01", "conferir", p, f"{traz} {rot} aqui, e o banco não tem" + (" esse trecho ou o tem fora do lugar" if linhas else ""), forma="l")
                     continue
                 if igual:
                     d, k = igual[0]
                     if nome:
                         k = next((j for _, j in igual if _simples(self.f[j]["at"].get("nome")) == _simples(nome)), k)
                     usados.update(j for e, j in igual if e < 3 or j == k)
+                    if so_duvida or not vale(k, s["fonte"]):
+                        continue
                     x = self.f[k]
                     if f == "a" and x["forma"] == "a":
                         i = gs[k].intersection(g).area() / gs[k].combine(g).area()
                         if i < .5:
-                            self._ap("S05", "conferir", k, f"Contorno ou posição não bate com o {s['fonte']}: {i * 100:.0f}% em comum")
+                            self._ap("S05", "conferir", k, f"Contorno ou posição não bate com {s['fonte']}: {i * 100:.0f}% em comum. Vale o que a imagem mostra")
                     elif d > (4 if (cl, t) in PONTUAIS else 15):
-                        self._ap("S05", "conferir", k, f"{self._nt(k)} a {d:.0f} m do lugar indicado pelo {s['fonte']}")
+                        self._ap("S05", "conferir", k, f"{self._nt(k)} a {d:.0f} m do lugar indicado por {s['fonte']}. Vale o que a imagem mostra")
                     if nome and _simples(x["at"].get("nome")) != _simples(nome):
-                        self._ap("S03", "conferir", k, f"nome: está {x['at'].get('nome') or 'vazio'}, e o {s['fonte']} traz {nome}", campo="nome")
+                        self._ap("S03", "conferir", k, f"nome: está {x['at'].get('nome') or 'vazio'}, e {s['fonte']} traz {nome}", campo="nome")
                     continue
                 outro = [k for d, k in perto if self.f[k]["forma"] != "l" and d < 5 and (cl, self.f[k]["at"].get("tipo")) not in PONTUAIS - {(cl, t)} or (cl, t) in PONTUAIS and self.f[k]["forma"] == "p" and d < 5]
                 if outro:
                     usados.add(outro[0])
-                    self._ap("S02", "conferir", outro[0], f"tipo: está {self._nt(outro[0])}, e o {s['fonte']} indica {self._nome_tipo(cl, t)}", campo="tipo")
+                    if so_duvida or not vale(outro[0], s["fonte"]):
+                        continue
+                    self._ap("S02", "conferir", outro[0], f"tipo: está {self._nt(outro[0])}, e {s['fonte']} indica {self._nome_tipo(cl, t)}", campo="tipo")
                 else:
-                    self._ap("S01", "conferir", q[0] if f == "p" else q, f"O {s['fonte']} traz {rot} aqui, e o banco não tem", forma=f)
+                    self._ap("S01", "conferir", q[0] if f == "p" else q, f"{traz} {rot} aqui, e o banco não tem", forma=f)
         for k, x in self.f.items():
             t = x["at"].get("tipo")
             r = self._regra(x["classe"], t) or {}
-            if k not in usados and self.est["fontes_lidas"] and (r.get("so_fonte") or x["at"].get("nome") or (x["classe"], t) in com_fonte & PONTUAIS):
+            if k not in usados and any(self._origem(n) != "nao_oficial" for n in self.est["fontes_lidas"]) and (r.get("so_fonte") or x["at"].get("nome") or (x["classe"], t) in com_fonte & PONTUAIS):
                 self._ap("S04", "conferir", k, f"tipo: {self._nt(k)}{' (' + x['at']['nome'] + ')' if x['at'].get('nome') else ''} sem apoio em nenhuma fonte consultada; confirmar pela imagem", campo="tipo")
 
     # ============================================================== imagem

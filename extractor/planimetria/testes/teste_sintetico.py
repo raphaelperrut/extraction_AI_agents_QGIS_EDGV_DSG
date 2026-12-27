@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Teste sem internet: terreno simulado de 3 x 3 km com campo, mina, linha de transmissão, subestação, pista, rio e área edificada.
 
-Rode no Python do QGIS. Para guardar os arquivos (o teste do revisor usa), passe uma pasta: teste_sintetico.py <pasta>
+Rode no Python do QGIS. Com o DSGTools instalado, testa também as rotinas finais; se ele não estiver na pasta de complementos, diga onde em DSGTOOLS=<pasta que contém DsgTools>. Para guardar os arquivos (o teste do revisor usa), passe uma pasta: teste_sintetico.py <pasta>
 """
 import json
 import math
@@ -82,9 +82,29 @@ def ret(x):
     return [U((cx + i * a / 2, cy + j * b / 2)) for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
+DSG = bool(os.environ.get("DSGTOOLS"))
+if DSG:
+    from qgis import processing  # noqa: F401
+    sys.path[:0] = [os.environ["DSGTOOLS"]] + [os.path.join(p, "plugins") for p in sys.path if p.endswith("python")]
+    from processing.core.Processing import Processing
+    Processing.initialize()
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    prov = DSGToolsProcessingAlgorithmProvider()
+    QgsApplication.processingRegistry().addProvider(prov)
+
 e = Planimetria(os.path.join(D, "trabalho"))
 e.criar_banco(os.path.join(D, "banco.gpkg"))
 s = e.definir(imagem="imagem", area=area, mde="mde")
+g = QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20", "satelite", "wms")
+o = QgsRasterLayer("type=xyz&url=https://exemplo.org/{z}/{x}/{y}.png&zmin=0&zmax=20", "mapa", "wms")
+P.addMapLayers([g, o])
+imagem = e.est["imagem"]
+assert "Google" in e.definir(imagem="satelite")["erro"] and "XYZ" in e.definir(imagem="mapa")["erro"] and e.est["imagem"] == imagem, "imagem proibida"
+assert "teste" in e.definir(imagem="satelite", teste=True) and not e._imagem_proibida()
+e.est["teste"] = False
+assert "Google" in e.gravar()["erro"]
+e.definir(imagem="imagem")
+P.removeMapLayers([g.id(), o.id()])
 assert s["prerequisitos"]["faltam"] == ["ferrovia", "drenagem", "edificacao"], s
 assert len(s["grupos_sem_resposta"]) == len(e.par["grupos"]) and e.catalogo("subesta")
 
@@ -139,11 +159,54 @@ m.dataProvider().addFeatures(fs)
 P.addMapLayer(m)
 r = e.fontes(camada="aneel", classe="I", campo_tipo="cod", mapa={"T": 1201}, campo_nome="nome")
 assert r["por_resolver"] == 2, r
+assert "Olhe antes" in e.usar_fonte("F1")["erro"] and e.ver_fontes()["quadros"] == ["F1", "F2"]
 assert e.usar_fonte("F1")["novas"] == 1 and e.usar_fonte("F2")["novas"] == 1
 v = e.validar()
 assert v["resumo"].get("H01") == 1, v                                                 # torre dentro do rio
 e.excluir([k for k, x in e.est["fe"].items() if x["pts"][0][0] > X0 + 2600], "dentro do rio")
 assert e._do_osm(dict(power="substation", voltage="500000"))[1] == 1801 and e._do_osm(dict(man_made="tower")) is None and e._do_osm(dict(leisure="pitch", sport="tennis"))[1] == 207
+
+# 4b. prioridade dos atributos: oficial, carta, não oficial; geometria de não oficial não entra
+
+
+def camada(nome, pts, valor):
+    c = QgsVectorLayer("Polygon?crs=EPSG:31981&field=nome:string", nome, "memory")
+    f = QgsFeature(c.fields())
+    f.setGeometry(QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in pts]]))
+    f.setAttributes([valor])
+    c.dataProvider().addFeatures([f])
+    P.addMapLayer(c)
+
+
+NOVO = ((1300, 2600), 100, 64)
+for n, d, v in (("carta_1984", 3, "Campo da Carta"), ("cadastro", 2, "Campo Oficial"), ("osm_pitch", 1, "Campo do Mapa Livre")):
+    camada(n, [[a + d, b + d] for a, b in ret(NOVO)], v)
+assert "erro" in e.fontes(camada="cadastro", classe="O", tipo=201) and "erro" in e.fontes(camada="osm_pitch", classe="O", tipo=201, origem="oficial"), "origem"
+k = next(k for k, x in e.est["fe"].items() if x["at"].get("tipo") == 201)
+r = e.fontes(camada="osm_pitch", classe="O", tipo=201, campo_nome="nome", origem="nao_oficial")
+f = r["fontes"][0]["id"]
+e.ver_fontes()
+assert "não se copia" in e.usar_fonte(f)["erro"]
+assert "só referência" in e.usar_fonte(f, pontos=[[a + 1, b + 1] for a, b in ret(NOVO)], reto=False)["nao_entraram"][f], "cópia do OSM passou"
+assert "só referência" in e.desenhar("O", 201, [[a + 1, b + 1] for a, b in ret(NOVO)], reto=False)["erro"], "cópia do OSM passou"
+novo = e.desenhar("O", 201, ret(NOVO))["id"]
+x = e.est["fe"][novo[1:]]
+assert e.est["fontes"][f[1:]]["sit"] == f"já no trabalho: {novo}" and x["at"]["nome"] is None, "nome do OSM não entra sozinho"
+assert e.atributos(novo, fonte="OSM", nome="Campo do Mapa Livre")["alteradas"] == 1
+e.fontes(camada="carta_1984", classe="O", tipo=201, campo_nome="nome")
+assert x["at"]["nome"] == "Campo da Carta", x
+assert "mais prioridade" in e.atributos(novo, fonte="OSM", nome="Outro")["erro"]
+e.fontes(camada="cadastro", classe="O", tipo=201, campo_nome="nome", origem="oficial")
+assert x["at"]["nome"] == "Campo Oficial" and x["de"]["nome"] == "cadastro" and len(e.est["divergencias"]) == 2, (x, e.est["divergencias"])
+assert "erro" in e.atributos(novo, fonte="carta_1984", nome="X") and e.atributos(novo, fonte="operador", nome="Campo Oficial")["alteradas"] == 1
+assert "erro" in e.consultar_osm("oi", centro=U((1, 1))), "consulta sem dúvida"
+
+# 4c. vértice repetido e linha que cruza polígono sem vértice comum, para as rotinas finais
+if DSG:
+    r = e.desenhar("A", 27, [U((1300, 2500)), U((1310, 2700))], reto=False)
+    assert "id" in r, r
+    e.justificar(r["id"], "C01", "terreno simulado")
+    x["pts"].insert(1, [x["pts"][0][0] + .002, x["pts"][0][1]])
 
 # 5. gravar só com tudo respondido; regravar não mexe
 v = e.validar()
@@ -153,6 +216,13 @@ e.declarar(e._sem_resposta(), "terreno simulado")
 e.marcar_vista(list(e.janelas()["centros"]))
 g = e.gravar(salvar=True)
 assert g["conferencia"]["ok"], g
+print("DSGTools:", g["dsgtools"])
+if DSG:
+    d = g["dsgtools"]
+    assert d["achados"].get("vértice não compartilhado", 0) >= 2 and d["corrigidos"].get("vértice não compartilhado", 0) >= 2 and not d["por_resolver"], d
+    assert not any(math.dist(a, b) < .01 for a, b in zip(x["pts"], x["pts"][1:])), "vértice repetido ficou"
+else:
+    assert "erro" in g["dsgtools"]
 n = g["conferencia"]["total"]
 assert e.gravar(salvar=True)["o_que_mudou"] == {"sem mudança": n}
 

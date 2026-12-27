@@ -16,8 +16,8 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 from . import geometria as G
 from .base import GEO, caixa_texto, leia, limpo
-from .comum import ANTROPICO, ENERGIA, MINERAL, NO_DA_REDE, NOME_FORMA, OCUPACAO, POUSO, SUBESTACAO, TIPO, VERTICAL, Comum, dec, geom, grande, meio, r1
-from .geometria import linha, poligono, ponto
+from .comum import ANTROPICO, ENERGIA, MINERAL, NAO_OFICIAL, NO_DA_REDE, NOME_FORMA, NOME_ORIGEM, OCUPACAO, ORDEM, POUSO, SUBESTACAO, TIPO, VERTICAL, Comum, dec, geom, grande, meio, r1
+from .geometria import linha, partes_area, poligono, ponto
 
 # valor inicial do que só serve à edição da carta, e do que a imagem não diz
 INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, exibir_linha_rotulo=2, tipo_produto=0, forma_extracao=5, revestimento=0, uso_pista=0, posicao_relativa=0, simb_ponto=2,
@@ -31,7 +31,7 @@ class Planimetria(Comum):
     Códigos: uma letra por classe e um número (O12 ocupação do solo, X mineral, E energia, I infraestrutura, P pista de pouso, D duto, H hidrovia, N fisiográfico, A corte e aterro,
     C cerca e muro, U área de uso, V obstáculo vertical); Q é proposta do programa; F é feição de uma fonte externa.
     """
-    TRABALHO = ("fe", "prox", "prop", "fontes", "justificados", "anotacoes", "fora", "apaga", "declarados", "abaixo")
+    TRABALHO = ("fe", "prox", "prop", "fontes", "justificados", "anotacoes", "fora", "apaga", "declarados", "abaixo", "divergencias")
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
@@ -39,7 +39,7 @@ class Planimetria(Comum):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_planimetria.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, mde=None, destino={}, modelo="2.0", camadas_limite=None, sem_prerequisitos=None, vistas={}, registro=[], fe={}, prox=1, prop={}, fontes={}, fontes_lidas=[],
-                        justificados=[], anotacoes=[], fora=[], apaga=[], declarados={}, abaixo=[], inicio=None, ja_havia=0)
+                        justificados=[], anotacoes=[], fora=[], apaga=[], declarados={}, abaixo=[], inicio=None, ja_havia=0, teste=False, origens={}, consultas={}, divergencias=[], fontes_olhadas=[], sem_fontes=None)
         if os.path.exists(self._arq("estado.json")):
             with open(self._arq("estado.json"), encoding="utf-8") as f:
                 self.est.update(json.load(f))
@@ -133,17 +133,22 @@ class Planimetria(Comum):
             return c.source().split("|")[0]
         return re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source())
 
-    def definir(self, imagem=None, area=None, banco=None, linhas=None, mde=None, sem_prerequisitos=None):
+    def definir(self, imagem=None, area=None, banco=None, linhas=None, mde=None, sem_prerequisitos=None, sem_fontes=None, teste=False):
         """Diz com que imagem, área e banco trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da camada aberta no projeto: ortoimagem local ou serviço WMS. Google Satellite é recusado; teste=True o aceita, só para teste que o operador pediu, e o relatório sai marcado. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: qualquer camada de planimetria do banco de destino (por exemplo infra_elemento_energia_p); as outras são achadas pelo nome.
         O que outro agente já gravou nessas camadas (dutos, pista de pouso, comporta...) é lido e aproveitado, para não repetir.
         linhas: camadas com outro nome: {"R": vias, "F": ferrovia, "H": drenagem, "agua": massa d'água, "area_edificada": ..., "edificacao": ...}, cada uma uma lista.
         mde: camada raster de elevação, para a altitude do obstáculo vertical. sem_prerequisitos: motivo, dito pelo operador, para trabalhar sem as vias.
+        sem_fontes: motivo, dito pelo operador, para trabalhar sem nenhum dado oficial nem carta antiga aberta no projeto.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            e = self._usa_imagem(imagem, teste)
+            if e:
+                return dict(erro=e)
+        if sem_fontes:
+            self.est["sem_fontes"] = sem_fontes
         if mde:
             self.est["mde"] = self._camada(mde).id()
         if area is not None:
@@ -186,6 +191,10 @@ class Planimetria(Comum):
         falta = [n for n in self._camadas() if self.est["destino"] and n not in self.est["destino"]]
         if falta:
             d["camadas_que_o_banco_nao_tem"] = falta
+        if self._imagem_proibida():
+            d["erro_imagem"] = "A imagem é do Google, que não se usa em produção: chame definir(imagem=...) com a ortoimagem local ou o WMS."
+        elif self._imagem_google():
+            d["teste"] = "Imagem do Google: este trabalho é só teste, não é produção."
         if self.est["area"]:
             j, p = self.janelas(), self.prerequisitos()
             d.update(prerequisitos=p, janelas=j["total"], janelas_por_ver=j["por_ver"], feicoes=len(self.est["fe"]), ja_estavam_no_banco=self.est["ja_havia"], por_grupo=self._por_grupo(), grupos_sem_resposta=self._sem_resposta(),
@@ -342,6 +351,9 @@ class Planimetria(Comum):
             if f == "a" and reto is not False and r.get("reto") and len(partes) == 1 and (reto or len(q) == 4 and G.desvio(q) < 12):
                 q = self._reto(q, self._crs_destino(cam))
             g = geom(f, q)
+            if origem != "fonte" and self._copia(f, q, self._referencias()):
+                erros.append("Geometria igual à de dado não oficial (OpenStreetMap ou semelhante). Ele é só referência: desenhe pela imagem.")
+                continue
             dup = [k for k, x in self.est["fe"].items() if x["classe"] == classe and x["at"].get("tipo") == tipo and x["forma"] == f and
                    (self._g(x).distance(g) < (1 if tipo == 1401 else self.par["repetida_m"]["valor"]) if f == "p" else self._parecidas(self._g(x), g, f))]
             if dup:
@@ -365,6 +377,8 @@ class Planimetria(Comum):
                 self._liga(k)
             if classe == ENERGIA and f == "a" and tipo in SUBESTACAO:  # regra oficial: subestação em polígono leva o ponto dentro
                 ids += self._ponto_da_subestacao(k, fonte, origem)
+        for i in ids:
+            self._consulta_fontes(i[1:])
         if not ids:
             return dict(erro=erros[0])
         x = self.est["fe"][ids[0][1:]]
@@ -512,6 +526,8 @@ class Planimetria(Comum):
         cam = f"{v['classe']}_{f}"
         if f == "a" and reto is not False and r.get("reto") and (reto or len(q) == 4 and G.desvio(q) < 12):
             q = self._reto(q, self._crs_destino(cam))
+        if self._copia(f, q, self._referencias()):
+            return dict(erro="Geometria igual à de dado não oficial (OpenStreetMap ou semelhante). Ele é só referência: desenhe pela imagem.")
         velho = v["pts"][0] if v["forma"] == "p" else None
         if f != v["forma"]:
             ini = self._iniciais(v["classe"], f, v["at"].get("tipo"), geom(f, q))
@@ -547,11 +563,23 @@ class Planimetria(Comum):
         return dict(excluidas=len(ns), restam=len(self.est["fe"]))
 
     # =========================================================== atributos
-    def atributos(self, ids, fonte="", **valores):
-        """Muda atributos (tipo, nome, situacao_fisica, tipo_produto...). fonte é obrigatória: de onde você soube. nome="" apaga o nome."""
+    def atributos(self, ids, fonte="", origem=None, mesmo_assim=None, **valores):
+        """Muda atributos (tipo, nome, situacao_fisica, tipo_produto...). fonte é obrigatória: de onde você soube. nome="" apaga o nome.
+
+        Prioridade: operador, dado oficial (IBGE, DNIT, ANA, ANEEL...), carta antiga do Exército, dado não oficial (OSM...), imagem. Valor de fonte melhor não é trocado por um de fonte pior, a não ser com o motivo em mesmo_assim.
+        origem: 'oficial', 'carta' ou 'nao_oficial', quando o nome da fonte não deixa claro.
+        """
         ns, ruim = self._pega(ids)
         if ruim or not fonte or not valores:
-            return ruim or dict(erro="Diga a fonte ('imagem', 'OSM', 'operador', carta...) e os valores.")
+            return ruim or dict(erro="Diga a fonte ('imagem', 'operador', 'IBGE', 'carta MI 1644-1'...) e os valores.")
+        e = self._registra_origem(fonte, origem)
+        if e:
+            return dict(erro=e)
+        if not mesmo_assim:
+            presos = {self._rot(k): f'{a}: vale {self.est["fe"][k]["at"].get(a)}, de {self.est["fe"][k]["de"][a]} ({NOME_ORIGEM[self._origem(self.est["fe"][k]["de"][a])]})' for k in ns for a, v in valores.items()
+                      if self._ordem_de(self.est["fe"][k], a) < ORDEM[self._origem(fonte)] and self.est["fe"][k]["at"].get(a) not in (None, v)}
+            if presos:
+                return dict(erro=f"{fonte} ({NOME_ORIGEM[self._origem(fonte)]}) não troca valor de fonte com mais prioridade. Se tiver certeza, diga o motivo em mesmo_assim.", presos=presos)
         for k in ns:
             x = self.est["fe"][k]
             cam = {a["nome"]: a for a in self._atributos(f"{x['classe']}_{x['forma']}")}
@@ -565,7 +593,7 @@ class Planimetria(Comum):
                 x["at"][a] = grande(v) if a == "nome" else v
                 x["de"][a] = fonte
             x["mudou"] = True
-        self._guardar("atributos", ids=[self._rot(k) for k in ns], fonte=fonte, **{f"at_{a}": v for a, v in valores.items()})
+        self._guardar("atributos", ids=[self._rot(k) for k in ns], fonte=fonte, mesmo_assim=mesmo_assim, **{f"at_{a}": v for a, v in valores.items()})
         e = [f"{self._rot(k)}: {t}" for k in ns for _, t, _ in self._erros_de_atributo(f'{self.est["fe"][k]["classe"]}_{self.est["fe"][k]["forma"]}', self.est["fe"][k]["at"])]
         return dict(alteradas=len(ns), **(dict(regras_a_conferir=sorted(set(e))[:12]) if e else {}))
 
@@ -596,22 +624,67 @@ class Planimetria(Comum):
         return x
 
     # ============================================================== fontes
-    def fontes(self, camada=None, classe=None, tipo=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None, atributos=None):
-        """Lê feições de planimetria de uma fonte e numera como F, com a geometria. Sem camada, busca no OpenStreetMap.
+    def _ordem_de(self, x, a):
+        """Prioridade da fonte que deu o atributo a da feição x. Valor inicial do programa perde de todos."""
+        f = x["de"].get(a)
+        return ORDEM.get(self._origem(f), 5) if f else 9
 
-        camada: aberta no projeto (linhas e subestações da ANEEL, processos da ANM, aeródromos da ANAC, dutos da ANP, sítios do IPHAN, carta antiga). Diga classe e tipo, ou campo_tipo com mapa={"valor": codigo}.
+    def _referencias(self):
+        """Geometria de dado não oficial já consultado: serve só para impedir a cópia."""
+        return [r for c in self.est["consultas"].values() for r in c["ref"]] + [(x["forma"], x["pts"]) for x in self.est["fontes"].values() if self._origem(x["fonte"]) == "nao_oficial"]
+
+    def _consulta_fontes(self, k):
+        """Feição nova: as fontes abertas que falam dela passam os atributos, pela ordem de prioridade."""
+        for x in self.est["fontes"].values():
+            if not x["sit"] and k in self._casadas(x):
+                x["sit"] = f"já no trabalho: {self._rot(k)}"
+                self._herda(k, x)
+
+    def _herda(self, k, s):
+        """Atributos da fonte s para a feição k. Vale a fonte de maior prioridade; a diferença fica anotada. Dado não oficial não passa sozinho."""
+        x, origem = self.est["fe"][k], self._origem(s["fonte"])
+        if origem == "nao_oficial":
+            return
+        cam = {a["nome"]: a for a in self._atributos(f"{x['classe']}_{x['forma']}")}
+        for a, v in dict(s["at"], tipo=s["tipo"]).items():
+            if a not in cam or v is None or v == x["at"].get(a) and self._ordem_de(x, a) <= ORDEM[origem]:
+                continue
+            nome = (cam[a].get("valores") or {}).get(str(v))
+            if cam[a].get("valores") and nome is None or str(nome).lower().startswith("desconhecid"):
+                continue
+            v, atual, do_banco = grande(v) if a == "nome" else v, x["at"].get(a), x["origem"] == "banco" and a not in x["de"]
+            troca = atual is None or not do_banco and ORDEM[origem] < self._ordem_de(x, a)
+            if atual not in (None, v) and (a in x["de"] or do_banco):
+                self.est["divergencias"].append(dict(id=self._rot(k), atributo=a, valeu=v if troca else atual, de=s["fonte"] if troca else x["de"].get(a, "banco"), perdeu=atual if troca else v, perdeu_de=x["de"].get(a, "banco") if troca else s["fonte"]))
+            if troca:
+                x["at"][a], x["de"][a], x["mudou"] = v, s["fonte"], x["mudou"] or atual != v
+
+    def fontes(self, camada, classe=None, tipo=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None, atributos=None, campos=None, origem=None):
+        """Lê feições de planimetria de uma camada aberta no projeto e numera como F.
+
+        origem: 'oficial' (ANEEL, ANM, ANAC, ANP, IPHAN, IBGE, DNIT, ANA...), 'carta' (carta antiga do Exército) ou 'nao_oficial' (OSM, Google Buildings...). É obrigatória quando o nome da camada não diz.
+        Nos atributos vale essa ordem, e a diferença entre fontes vai para o relatório. Na geometria vale a imagem. De dado não oficial não se aproveita geometria nem atributo automático: serve de referência para você desenhar.
+        Diga classe e tipo, ou campo_tipo com mapa={"valor": codigo}. campos: {"atributo": "campo"} ou {"atributo": ("campo", {"valor": codigo})}.
         O que está abaixo do mínimo, ou já está no trabalho, sai da lista sozinho, com o motivo. O resto precisa de decisão: usar_fonte() ou descartar_fonte().
         """
-        if camada is not None and not (c := self._classe(classe)):
+        if not (c := self._classe(classe)):
             return dict(erro="Diga a classe das feições dessa camada.", classes={v: k for k, v in self.par["letras"].items()})
+        cam = self._camada(camada)
+        rot = rotulo or cam.name()
+        if re.search(NAO_OFICIAL, f"{cam.name()} {cam.source()}", re.I) and origem != "nao_oficial":
+            return dict(erro="Esta camada parece ser do OpenStreetMap ou de outro dado não oficial: use origem='nao_oficial'.")
+        e = self._registra_origem(rot, origem)
+        if e:
+            return dict(erro=e)
         self._antes()
-        rot = rotulo or ("OSM" if camada is None else self._camada(camada).name())
-        lidas = self._osm() if camada is None else self._da_camada(camada, rot, c, tipo, campo_tipo, campo_nome, mapa, atributos)
+        lidas = self._da_camada(cam, rot, c, tipo, campo_tipo, campo_nome, mapa, atributos, campos)
         vistos, n = {(x["fonte"], x["ref"]) for x in self.est["fontes"].values()}, 0
         for x in lidas:
             if (x["fonte"], x["ref"]) in vistos or not self._recorta(x["forma"], x["pts"]):
                 continue
             x["sit"] = self._ja_resolvida(x)
+            for k in self._casadas(x):
+                self._herda(k, x)
             self.est["fontes"][str(len(self.est["fontes"]) + 1)] = x
             n += 1
         if rot not in self.est["fontes_lidas"]:
@@ -631,17 +704,25 @@ class Planimetria(Comum):
             return "descartada: painel de telhado pequeno"
         if all(f[0] == "p" and r.get("ponto_na_area_edificada") == "so_com_nome" and self._na_edificada(ponto(f[1][0])) for f in fs) and not x["at"].get("nome"):
             return "descartada: menor que 1 mm² e sem nome, dentro da área edificada"
-        for f, q, _ in fs:
+        ja = self._casadas(x)
+        return f"já no trabalho: {self._rot(ja[0])}" if ja else None
+
+    def _casadas(self, x):
+        """Feições do trabalho que são a mesma coisa que a fonte x."""
+        out = []
+        for p in self._recorta(x["forma"], x["pts"]):
+            f, q, _ = self._forma(x["classe"], x["tipo"], x["forma"], p)
             if not f:
                 continue
             g = geom(f, q)
             for k, y in self.est["fe"].items():
-                if y["classe"] != x["classe"]:
+                if y["classe"] != x["classe"] or k in out:
                     continue
-                h = self._g(y)
-                if f == y["forma"] == "p" and x["tipo"] == y["at"].get("tipo") and h.distance(g) < self.par["repetida_m"]["valor"] or f == y["forma"] != "p" and self._parecidas(h, g, f) or f != y["forma"] and "l" not in (f, y["forma"]) and h.intersects(g) and x["tipo"] == y["at"].get("tipo"):
-                    return f"já no trabalho: {self._rot(k)}"
-        return None
+                h, t = self._g(y), y["at"].get("tipo")
+                igual = x["tipo"] == t or x["classe"] == ENERGIA and x["tipo"] in SUBESTACAO and t in SUBESTACAO
+                if f == y["forma"] == "p" and igual and h.distance(g) < self.par["repetida_m"]["valor"] or f == y["forma"] != "p" and self._parecidas(h, g, f) or f != y["forma"] and "l" not in (f, y["forma"]) and h.intersects(g) and igual:
+                    out.append(k)
+        return out
 
     def lista_fontes(self, todas=False, classe=None):
         """Fontes por resolver, com classe, tipo, forma, tamanho e nome sugeridos."""
@@ -657,14 +738,20 @@ class Planimetria(Comum):
         return dict(por_resolver=sum(ab.values()), por_tipo=dict(ab), resolvidas=dict(s), fontes=out if len(out) <= 60 or classe else out[:60], **(dict(nota="mostradas 60; filtre com lista_fontes(classe='E')") if len(out) > 60 and not classe else {}))
 
     def usar_fonte(self, ids, pontos=None, vista=None, forma=None, tipo=None, classe=None, reto=None, **atributos):
-        """Leva fontes para o trabalho, com a geometria delas, depois de você olhar a posição na imagem. pontos refaz o traçado de uma (pixels, com vista); para fazer contorno de fonte que é linha, como pista de pouso larga, junte forma="a". tipo e atributos trocam a sugestão.
+        """Leva fontes para o trabalho, com os atributos delas. A geometria tem de casar com a imagem: veja antes em ver_fontes(). Se casa, use como está; se não casa, dê em pontos o traçado visto na imagem (pixels, com vista). tipo e atributos trocam a sugestão.
 
-        Torre e linha do OpenStreetMap entram juntas: use a faixa inteira, "F10-F60", e confira com ver_feicoes().
+        Fonte não oficial só entra com pontos: a geometria e os atributos dela não são copiados. Contorno de fonte que é linha, como pista de pouso larga: junte forma="a". Para linha e torres juntas, use a faixa inteira, "F10-F60".
         """
         ns = self._numeros(ids)
         ruim = [k for k in ns if k not in self.est["fontes"] or self.est["fontes"][k]["sit"]]
         if ruim or pontos and len(ns) > 1:
             return dict(erro="Fonte inexistente ou já resolvida; ou pontos para mais de uma.", fontes=ruim)
+        nof = [f"F{k}" for k in ns if self._origem(self.est["fontes"][k]["fonte"]) == "nao_oficial"]
+        if nof and not pontos:
+            return dict(erro="Geometria de dado não oficial não se copia. Desenhe pela imagem: usar_fonte('F..', pontos=[...], vista='...').", fontes=nof)
+        cegas = [f"F{k}" for k in ns if not pontos and k not in self.est["fontes_olhadas"]]
+        if cegas:
+            return dict(erro="Olhe antes em ver_fontes() se a posição casa com a imagem.", fontes=cegas[:40])
         novas, nao = [], {}
         ns.sort(key=lambda k: "lpa".index(self.est["fontes"][k]["forma"]))  # linha antes da torre, torre antes da subestação: a ligação sai certa
         for k in ns:
@@ -674,7 +761,10 @@ class Planimetria(Comum):
             c, t = self._classe(classe) if classe else x["classe"], x["tipo"] if tipo is None else tipo
             if not pontos and f != "p" and len(p) > 4 and t not in (302, 303):
                 p = self._limpa(p, f)
-            r = self._entra(c, t, f, p, x["fonte"] if not pontos else f"{x['fonte']} e imagem", "fonte", f"F{k}", {**x["at"], **atributos}, reto, registra=not novas)
+            livre = self._origem(x["fonte"]) != "nao_oficial"
+            x["sit"] = "em uso"  # para não casar consigo mesma
+            r = self._entra(c, t, f, p, x["fonte"] if livre else "imagem", "fonte" if not pontos else "desenho", f"F{k}" if livre else f"visto na imagem; {x['fonte']} só como referência (F{k})", {**(x["at"] if livre else {}), **atributos}, reto, registra=not novas)
+            x["sit"] = None
             if "erro" in r:
                 nao[f"F{k}"] = r["erro"]
                 if r["erro"].startswith("Já existe"):
@@ -756,7 +846,10 @@ class Planimetria(Comum):
     def ver_fontes(self, ids=None, pagina=1, colunas=5, linhas=4, px=270):
         """Folha com as fontes por resolver."""
         l = self._numeros(ids) if ids else [k for k, x in self.est["fontes"].items() if x["sit"] is None]
-        return self._folha([(f"F{k}", x, self._nome_tipo(x["classe"], x["tipo"])) for k in l if (x := self.est["fontes"].get(k))], "fontes", pagina, colunas, linhas, px)
+        r = self._folha([(f"F{k}", x, self._nome_tipo(x["classe"], x["tipo"])) for k in l if (x := self.est["fontes"].get(k))], "fontes", pagina, colunas, linhas, px)
+        self.est["fontes_olhadas"] = list(dict.fromkeys(self.est["fontes_olhadas"] + [q[1:] for q in r.get("quadros", [])]))
+        self._grava_estado()
+        return r
 
     def ver_feicoes(self, ids=None, pagina=1, colunas=5, linhas=4, px=270, limpa=False):
         """Folha com as feições do trabalho, uma por quadro: posição, contorno e tipo. limpa=True só marca com uma cruz fina ao lado, para ver a torre embaixo."""
@@ -844,14 +937,31 @@ class Planimetria(Comum):
     def gravar(self, mesmo_com_pendencias=False, salvar=False):
         """Põe as feições nas camadas da planimetria. Deixa em edição, para o operador conferir e salvar.
 
-        Regravar só mexe no que mudou. Feição que já estava no banco e você não tocou fica como estava, com todos os atributos.
+        No fim roda as rotinas do DSGTools e corrige o que elas acham; veja rotinas_dsgtools(). Regravar só mexe no que mudou. Feição que já estava no banco e você não tocou fica como estava, com todos os atributos.
         """
+        if self._imagem_proibida():
+            return dict(erro="A imagem é do Google, que não se usa em produção: refaça a conferência com a ortoimagem local ou o WMS.")
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         v, s = self.validar(), self.situacao()
-        pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], grupos_sem_resposta=s["grupos_sem_resposta"], fontes_nao_consultadas=not self.est["fontes_lidas"]).items() if x}
+        pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], grupos_sem_resposta=s["grupos_sem_resposta"], fontes_nao_consultadas=not self.est["fontes_lidas"] and not self.est["sem_fontes"]).items() if x}
         if pend and not mesmo_com_pendencias:
             return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+        w = self._escreve()
+        if "erro" in w:
+            return w
+        rot = self.rotinas_dsgtools()
+        por, cont = collections.Counter(f"{x['classe']}_{x['forma']}" for x in self.est["fe"].values()), w["cont"]
+        if salvar:
+            for n in self.est["destino"]:
+                c = self._camada(self.est["destino"][n])
+                if c.isEditable() and not c.commitChanges():
+                    return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
+        self._guardar("gravar", feicoes=dict(por), salvo=salvar, pendencias=pend)
+        return dict(feicoes=dict(sorted(por.items())), o_que_mudou={k: v for k, v in cont.items() if v}, salvo=salvar, pendencias=pend, dsgtools=rot, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+
+    def _escreve(self):
+        """Leva para as camadas o que mudou no trabalho, em edição."""
         por = collections.defaultdict(list)
         for x in self.est["fe"].values():
             por[f"{x['classe']}_{x['forma']}"].append(x)
@@ -914,16 +1024,168 @@ class Planimetria(Comum):
         for x in self.est["fe"].values():
             x.update(mudou=False, geom_igual=True)
         self.est["apaga"] = []
-        if salvar:
-            for n in self.est["destino"]:
-                c = self._camada(self.est["destino"][n])
-                if c.isEditable() and not c.commitChanges():
-                    return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
-        self._guardar("gravar", feicoes={n: len(l) for n, l in por.items()}, salvo=salvar, pendencias=pend)
-        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou={k: v for k, v in cont.items() if v}, salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(cont=cont)
 
-    def conferir(self, dsgtools=False):
-        """Relê o banco e compara com o trabalho: quantidade, mínimos, regras e atributos. dsgtools=True roda os algoritmos oficiais, se o complemento estiver instalado."""
+    def rotinas_dsgtools(self):
+        """As duas verificações finais do DSGTools, só nas feições de planimetria da área de trabalho, com a correção do que elas acham.
+
+        1. Geometria inválida e vértice duplicado: tira o vértice repetido e refaz o contorno inválido.
+        2. Vértice não compartilhado, em cruzamento e em borda comum: insere o vértice que falta, no mesmo lugar nas duas feições.
+        Corrige, regrava e roda de novo, até cinco vezes. O que restar vem em por_resolver, com a posição: olhe e resolva com corrigir(). Chamada por gravar(); as camadas ficam em edição.
+        """
+        from qgis.core import QgsApplication
+        reg = QgsApplication.processingRegistry()
+        falta = [a for a in ("identifyandfixinvalidgeometries", "identifyduplicatedvertexesalgorithm", "identifyunsharedvertexonintersectionsalgorithm", "identifyunsharedvertexonsharededgesalgorithm") if not reg.algorithmById("dsgtools:" + a)]
+        if falta:
+            self.est["dsgtools"] = dict(erro="O DSGTools não está instalado ou ativo neste QGIS. As rotinas finais são obrigatórias: instale o complemento e chame gravar() de novo.")
+            self._grava_estado()
+            return self.est["dsgtools"]
+        achados, corrigidos, ja = {}, collections.Counter(), set()
+        for volta in range(6):
+            ap = self._roda_dsgtools()
+            for t, _, _ in ap:
+                if t not in ja and t != "arredondamento":
+                    achados[t] = sum(z[0] == t for z in ap)
+            ja |= {t for t, _, _ in ap}
+            if not ap or volta == 5:
+                break
+            c = self._corrige_dsgtools(ap)
+            if not sum(c.values()):
+                break
+            corrigidos.update(c)
+            w = self._escreve()
+            if "erro" in w:
+                return w
+        falso = [z for z in ap if z[0] == "geometria inválida" and z[1] and all(self._g(self.est["fe"][k]).isGeosValid() and not self._g(self.est["fe"][k]).validateGeometry() for k in z[1])]
+        ap = [("arredondamento", ks, q) if (t, ks, q) in falso else (t, ks, q) for t, ks, q in ap]  # certo em metros: laço que só o validador vê em graus
+        resta = [dict(problema=t, feicao=[self._rot(k) for k in ks], centro=r1(p)) for t, ks, p in ap if t != "arredondamento"]
+        self.est["dsgtools"] = dict(achados=dict(achados), corrigidos=dict(corrigidos), por_resolver=resta, so_arredondamento=sum(t == "arredondamento" for t, _, _ in ap), feicoes=len(self.est["fe"]))
+        self._guardar("rotinas_dsgtools", achados=dict(achados), corrigidos=dict(corrigidos), por_resolver=len(resta))
+        return self.est["dsgtools"]
+
+    def _roda_dsgtools(self):
+        """[(problema, [feições], ponto em metros)] dos algoritmos do DSGTools, só nas feições do trabalho."""
+        import processing
+        cams, por_fid = {}, {}
+        for k, x in self.est["fe"].items():
+            n = f"{x['classe']}_{x['forma']}"
+            c = self._camada(self.est["destino"][n])
+            fid = self._acha_no_banco(c, x["db"]) if x["db"] else None
+            if fid is not None:
+                cams[n] = c
+                por_fid[n, fid] = k
+        out, g = [], {k: self._g(x) for k, x in self.est["fe"].items()}
+        for n, c in cams.items():  # cópia temporária só com as feições da área: o que é de outra área não entra na conta
+            m = QgsVectorLayer(f"{dict(p='MultiPoint', l='MultiLineString', a='MultiPolygon')[n[-1]]}?crs={c.crs().authid()}&field=nome:string", n, "memory")
+            fs = []
+            for fid in (f for z, f in por_fid if z == n):
+                f = QgsFeature(m.fields())
+                h = QgsGeometry(c.getFeature(fid).geometry())
+                h.convertToMultiType()
+                f.setGeometry(h)
+                fs.append(f)
+            m.dataProvider().addFeatures(fs)
+            cams[n] = m
+
+        def roda(alg, **p):
+            r = processing.run(f"dsgtools:{alg}", dict(p, SELECTED=False, FLAGS="memory:"))["FLAGS"]
+            t = self._tr(r.crs(), self.est["crs"])
+            for f in r.getFeatures():
+                q = QgsGeometry(f.geometry())
+                q.transform(t)
+                yield (q.asMultiPoint()[0] if q.isMultipart() else q.asPoint())
+        for n, c in cams.items():
+            meus = [k for (m, _), k in por_fid.items() if m == n]
+            for alg, nome in (("identifyandfixinvalidgeometries", "geometria inválida"), ("identifyduplicatedvertexesalgorithm", "vértice duplicado")):
+                if n.endswith("_p"):
+                    continue
+                for q in roda(alg, INPUT=c, **(dict(IGNORE_CLOSED=False, TYPE=False) if "invalid" in alg else {})):
+                    out.append((nome, [k for k in meus if g[k].distance(ponto((q.x(), q.y()))) < .01], (q.x(), q.y())))
+        if out:  # a rotina de vértices para se receber geometria inválida: primeiro corrige isto
+            return out
+        pl = {s: [c for n, c in cams.items() if n.endswith("_" + s)] for s in "pla"}
+        if pl["l"] or pl["a"]:
+            raio = 1e-7 if (pl["l"] + pl["a"])[0].crs().isGeographic() else .01  # 1 cm: mais longe que isso não é borda comum
+            pts = list(roda("identifyunsharedvertexonintersectionsalgorithm", INPUT_POINTS=pl["p"], INPUT_LINES=pl["l"], INPUT_POLYGONS=pl["a"]))
+            pts += list(roda("identifyunsharedvertexonsharededgesalgorithm", INPUT_LINES=pl["l"], INPUT_POLYGONS=pl["a"], SEARCH_RADIUS=raio))
+            for q in pts:
+                p = (q.x(), q.y())
+                ks = [k for k, h in g.items() if self.est["fe"][k]["forma"] != "p" and self._contorno(h).distance(ponto(p)) < .03]
+                tem = [k for k in ks if min(math.dist(p, v) for a in self._aneis(self.est["fe"][k]) for v in a) < 1e-4]
+                out.append(("arredondamento" if ks and len(tem) == len(ks) else "vértice não compartilhado", ks, p))
+        return out
+
+    @staticmethod
+    def _aneis(x):
+        return [x["pts"]] + list(x.get("furos") or [])
+
+    @staticmethod
+    def _contorno(g):
+        return QgsGeometry(g.constGet().boundary()) if g.type().value == 2 else g
+
+    def _corrige_dsgtools(self, ap):
+        """Corrige no trabalho o que as rotinas acharam. Só mexe nas feições apontadas."""
+        c = collections.Counter()
+        for t, ks, p in ap:
+            for k in ks:
+                x, feito = self.est["fe"][k], False
+                if t == "vértice não compartilhado":
+                    for a in self._aneis(x):
+                        h = linha(a + a[:1]) if x["forma"] == "a" else linha(a)
+                        if h.distance(ponto(p)) < .03 and min(math.dist(p, v) for v in a) >= 1e-4:
+                            i = min(range(len(a)), key=lambda j: math.dist(p, a[j]))
+                            if math.dist(p, a[i]) < .05:  # já há vértice, a menos de 5 cm: encosta, porque dois tão juntos viram ponta inválida
+                                a[i] = list(p)
+                            else:
+                                a.insert(h.closestSegmentWithContext(QgsPointXY(*p))[2], list(p))
+                            feito = True
+                elif t != "arredondamento":
+                    fecha = x["forma"] == "a"
+                    for a in self._aneis(x):
+                        q = [v for i, v in enumerate(a) if (i or fecha) and math.dist(v, a[i - 1]) >= .05 or not i and not fecha]
+                        if len(q) != len(a) and len(q) >= (3 if fecha else 2):
+                            a[:] = q
+                            feito = True
+                    if fecha and not self._g(x).isGeosValid():
+                        ps = [z for z in partes_area(self._g(x).makeValid())]
+                        ps.sort(key=lambda z: -poligono(z).area())
+                        if ps and sum(poligono(z).area() for z in ps[1:]) < .05 * poligono(ps[0]).area():  # sobra pequena: fica a parte principal; senão, decide quem olha
+                            x["pts"], x["furos"] = [list(v) for v in ps[0][0][:-1]], [[list(v) for v in z[:-1]] for z in ps[0][1:]]
+                            feito = True
+                    if not feito and self._encurta(k, p):
+                        feito = True
+                if feito:
+                    x.update(mudou=True, geom_igual=False)
+                    c[t] += 1
+        return c
+
+    def _encurta(self, k, p):
+        """Lado curto perto do apontamento: em graus, o validador do QGIS o toma por laço, embora o contorno esteja certo. Sai o vértice alinhado que não é de mais ninguém; se não há, uma das pontas de um lado de menos de 1 m."""
+        x = self.est["fe"][k]
+        fecha = x["forma"] == "a"
+        outras = [self._contorno(self._g(y)) for m, y in self.est["fe"].items() if m != k]
+        for a in self._aneis(x):
+            for j in range(0 if fecha else 1, len(a) if fecha else len(a) - 1):
+                v, u, w = a[j], a[j - 1], a[(j + 1) % len(a)]
+                if len(a) > (4 if fecha else 2) and math.dist(v, p) < 5 and linha([u, w]).distance(ponto(v)) < .05 and all(o.distance(ponto(v)) > .05 for o in outras):
+                    del a[j]
+                    return True
+            lados = [(math.dist(a[i - 1], a[i]), i) for i in range(0 if fecha else 1, len(a)) if linha([a[i - 1], a[i]]).distance(ponto(p)) < 1]
+            if not lados or min(lados)[0] >= 1 or len(a) <= (4 if fecha else 2):
+                continue
+            i = min(lados)[1]
+            pontas = [j % len(a) for j in (i - 1, i) if fecha or 0 < j < len(a) - 1]
+
+            def custo(j):
+                de_outra = any(math.dist(a[j], v) < .05 for m, y in self.est["fe"].items() if m != k and y["forma"] != "p" for b in self._aneis(y) for v in b)
+                return de_outra, poligono([[a[j - 1], a[j], a[(j + 1) % len(a)]]]).area()
+            if pontas:
+                del a[min(pontas, key=custo)]
+                return True
+        return False
+
+    def conferir(self):
+        """Relê o banco e compara com o trabalho: quantidade, mínimos, regras e atributos."""
         r, xs, ruins = {}, {}, collections.Counter()
         for n, i in self.est["destino"].items():
             l = [x for x in self._le(n, self._camada(i)) if x["g"] is not None]
@@ -936,29 +1198,7 @@ class Planimetria(Comum):
         ruins["regra_espacial"] = sum(a[1] == "erro" for a in self._espaciais(xs))
         out = dict(no_banco=r, total=sum(r.values()), no_trabalho=len(self.est["fe"]), **ruins)
         out["ok"] = out["total"] == out["no_trabalho"] and not any(ruins.values())
-        if dsgtools:
-            try:
-                out["dsgtools"] = self._dsgtools()
-            except Exception as x:  # o algoritmo oficial para na primeira geometria inválida
-                out["dsgtools"] = f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300]}"
         return out
-
-    def _dsgtools(self):
-        from qgis.core import QgsApplication
-        if not QgsApplication.processingRegistry().algorithmById("dsgtools:identifyduplicatedgeometries"):
-            return "O DSGTools não está instalado ou ativo neste QGIS."
-        import processing
-        out = collections.Counter(geometrias_repetidas=0, geometrias_invalidas=0)
-        for n, i in self.est["destino"].items():
-            c = self._camada(i)
-            if not c.featureCount():
-                continue
-            d = dict(INPUT=c, SELECTED=False, FLAGS="memory:")
-            out["geometrias_repetidas"] += processing.run("dsgtools:identifyduplicatedgeometries", d)["FLAGS"].featureCount()
-            if not n.endswith("_p"):
-                out["geometrias_invalidas"] += processing.run("dsgtools:identifyandfixinvalidgeometries", dict(d, IGNORE_CLOSED=False, TYPE=False))["FLAGS"].featureCount()
-            out["camadas"] += 1
-        return dict(out)
 
     # ============================================================= corretor
     def _traz(self):
@@ -1069,7 +1309,9 @@ class Planimetria(Comum):
         t = ["# Relatório da extração de planimetria", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', "",
              "## Área e pré-requisitos", "", f'- Área: {dec(r["area_km2"], 2)} km², dos quais {dec(r["edificada_km2"], 2)} km² de área edificada.',
              "- Camadas anteriores no fluxo que não estavam abertas: " + (", ".join(p["faltam"]) or "nenhuma") + (f' ({self.est["sem_prerequisitos"]})' if self.est["sem_prerequisitos"] else "") + ".",
-             f'- Já estavam no banco e foram aproveitadas: {self.est["ja_havia"]}.', f'- Fontes: {", ".join(self.est["fontes_lidas"]) or "nenhuma"}.',
+             f'- Já estavam no banco e foram aproveitadas: {self.est["ja_havia"]}.', "- Fontes: " + (", ".join(f'{n} ({NOME_ORIGEM.get(self._origem(n), "origem não informada")})' for n in self.est["fontes_lidas"]) or f'nenhuma ({self.est["sem_fontes"] or "sem motivo informado"})') + ".",
+             f'- Imagem: {self._nome_imagem()}.',
+             "- Prioridade dos atributos: operador, dado oficial, carta antiga do Exército, dado não oficial, imagem. A geometria segue a imagem.",
              f'- Tempo do primeiro ao último passo, sem pausas de mais de 15 minutos: {dec(r["minutos"])} min para {dec(r["area_km2"], 2)} km² ({dec(r["minutos_por_km2"] or 0, 2)} min por km²).',
              "", "## Resultado por grupo", "", "| Grupo | Feições | Observação |", "|---|---|---|"]
         g = self._por_grupo()
@@ -1079,6 +1321,9 @@ class Planimetria(Comum):
         t += [f'| {x["id"]} | {x["camada"]} | {x["tipo"]} | {x["nome"] or "-"} | {x["medida"]} | {x["outros"]} | {x["fonte"]} |' for x in self.ficha()]
         t += ["", "## Atributos", "", "| Camada | Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|---|"]
         t += [f'| {x["camada"]} | {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
+        t += ["", "## Fontes que discordam", ""] + ([f'- {x["id"]}, {x["atributo"]}: valeu {x["valeu"]} ({x["de"]}); {x["perdeu_de"]} dizia {x["perdeu"]}.' for x in self.est["divergencias"]] or ["Nenhuma diferença."])
+        t += ["", "## Consultas ao OpenStreetMap", "", "Só para tirar dúvida. Nenhuma geometria foi copiada: o que entrou foi desenhado sobre a imagem.", ""]
+        t += [f'- {n}. Em {c["centro"]}, {c["lado"]:.0f} m: {c["duvida"]} Resposta: {", ".join(c["achou"]) or "nada ali"}.' for n, c in self.est["consultas"].items()] or ["Nenhuma."]
         t += ["", "## O que ficou de fora", ""]
         t += [f"- {n} proposta(s) recusada(s): {m}." for m, n in r["recusadas"].items()] + [f'- {x["id"]}, {x["tipo"]}, excluída em {x["p"]}: {x["motivo"]}.' for x in self.est["fora"]] + [f'- Em {x["p"]}: {x["motivo"]}' for x in self.est["abaixo"]]
         f = collections.Counter((self._nome_tipo(x["classe"], x["tipo"]), x["sit"].split(": ", 1)[1]) for x in self.est["fontes"].values() if x["sit"] and x["sit"].startswith("descartada"))
@@ -1086,6 +1331,15 @@ class Planimetria(Comum):
         t += ["", "## Visto e deixado para outra subfase", ""] + ([f'- {x["classe"]} em {x["p"]}: {x["descricao"]}' for x in self.est["anotacoes"]] or ["Nada anotado."])
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["codigo"]}: {x["descricao"]} ({", ".join(x["ids"])}, {x["centro"]})' for x in v["exemplos"]]
         t += [f'- Justificado, {x["id"]}, {x["tipo"]}: {x["motivo"]}' for x in self.est["justificados"]]
+        d = self.est.get("dsgtools")
+        t += ["", "## Rotinas finais do DSGTools", ""]
+        if not d or "erro" in d:
+            t += [d["erro"] if d else "Ainda não rodadas: saem de gravar()."]
+        else:
+            junta = lambda y: ", ".join(f"{k}: {n}" for k, n in y.items() if k != "arredondamento") or "nada"  # noqa: E731
+            t += [f'Nas {d["feicoes"]} feições da área: geometria inválida, vértice duplicado e vértice não compartilhado (cruzamento e borda comum).', "", f'- Achado: {junta(d["achados"])}.', f'- Corrigido, por feição: {junta(d["corrigidos"])}.', f'- Por resolver: {len(d["por_resolver"])}.']
+            t += [f'  - {y["problema"]} em {y["centro"]}: {", ".join(y["feicao"])}.' for y in d["por_resolver"]]
+            t += [f'- {d["so_arredondamento"]} apontamento(s) sem erro de fato: vértice que já existe nas duas feições, ou contorno certo que o validador do QGIS toma por laço em coordenadas geográficas, por ter lados curtos. O DSGTools continua mostrando esses pontos.'] if d["so_arredondamento"] else []
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {x}" for k, x in self.est["vistas"].items() if x != "conferida"] or ["Nenhuma."])
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={str(z)[:120]}" for k, z in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as h:

@@ -18,7 +18,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
 
 from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
-from .comum import NOME_FORMA, Comum, dec, meio, r1
+from .comum import Comum, NAO_OFICIAL, NOME_FORMA, NOME_ORIGEM, dec, meio, r1
 from .geometria import comprimento, linha, poligono, ponto_em
 
 MARCA = "plan_rev"
@@ -36,7 +36,7 @@ class Revisor(Checagens, Comum):
         os.makedirs(self.pasta, exist_ok=True)
         self.par, self.modelos = leia("parametros.json"), leia("modelo_planimetria.json")
         self.escala = escala or self.par["escala_padrao"]
-        self.est = dict(area=None, crs=None, imagem=None, camadas={}, camadas_limite=None, fonte=None, mde=None, sem_prerequisitos=None, revisao={}, modelo="2.0", sombra=None, fontes=[], fontes_lidas=[], subfase=None, impressao=None, ap=[], prox=1,
+        self.est = dict(area=None, crs=None, imagem=None, camadas={}, camadas_limite=None, fonte=None, mde=None, sem_prerequisitos=None, revisao={}, modelo="2.0", sombra=None, fontes=[], fontes_lidas=[], teste=False, origens={}, consultas={}, sem_fontes=None, subfase=None, impressao=None, ap=[], prox=1,
                         vistas={}, registro=[], feitas=[], olhadas=[])
         self.f, self.sem_geometria, self._novos = {}, {}, []
         if os.path.exists(self._arq(self.ESTADO)):
@@ -56,14 +56,23 @@ class Revisor(Checagens, Comum):
         return f"{self._letra(cam[:-2])}{cam[-1]}{fid}"
 
     # ============================================================ preparo
-    def definir(self, banco="infra_elemento_energia_p", imagem=None, area=None, linhas=None, sem_prerequisitos=None, subfase_id=None):
+    def definir(self, banco="infra_elemento_energia_p", imagem=None, area=None, linhas=None, sem_prerequisitos=None, subfase_id=None, sem_fontes=None, teste=False):
         """Diz o que revisar.
 
         banco: qualquer camada de planimetria do banco; as outras e as de revisão, do mesmo banco, entram sozinhas.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela".
+        imagem: camada aberta no projeto: ortoimagem local ou serviço WMS. Google Satellite é recusado; teste=True o aceita, só para teste que o operador pediu, e o relatório sai marcado.
+        sem_fontes: motivo, dito pelo operador, para revisar sem nenhum dado oficial nem carta antiga aberta no projeto.
         linhas: camadas com outro nome: {"R": vias, "F": ferrovia, "H": drenagem, "agua": massa d'água, "area_edificada": ..., "edificacao": ...}, cada uma uma lista.
         sem_prerequisitos: motivo, dito pelo operador, para revisar sem as camadas anteriores do fluxo.
         """
+        if imagem:
+            e = self._usa_imagem(imagem, teste)
+            if e:
+                return dict(erro=e)
+        if sem_fontes:
+            self.est["sem_fontes"] = sem_fontes
+            self._feito("fontes")
         ref = self._camada(banco)
         ogr = ref.providerType() == "ogr"
         fonte = (lambda c: c.source().split("|")[0]) if ogr else (lambda c: re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source()))
@@ -82,10 +91,8 @@ class Revisor(Checagens, Comum):
         if not cams:
             return dict(erro="Essa camada não é de um banco com camadas de planimetria da EDGV Topo.")
         if self.est["fonte"] not in (None, fonte(ref)):  # outro banco: outra revisão
-            self.est.update(ap=[], prox=1, vistas={}, feitas=[], olhadas=[])
+            self.est.update(ap=[], prox=1, vistas={}, feitas=["fontes"] if sem_fontes else [], olhadas=[])
         self.est.update(camadas=cams, fonte=fonte(ref), modelo=modelo, revisao={})
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
         if sem_prerequisitos:
             self.est["sem_prerequisitos"] = sem_prerequisitos
         if subfase_id is not None:
@@ -162,6 +169,8 @@ class Revisor(Checagens, Comum):
                  descartados=sum(x["sit"] == "descartado" for x in ap), janelas=j["total"], janelas_por_ver=j["por_ver"], feicoes_por_ver=sum(k not in self.est["olhadas"] for k in self.f), checagens_feitas=self.est["feitas"])
         if p["faltam"] and not self.est["sem_prerequisitos"]:
             s["aviso_camadas"] = f"Não abertas: {', '.join(p['faltam'])}. Se existem no banco e têm feições nesta área, abra-as: sem elas ficam de fora as checagens de via por cima, água, ferrovia e edificação."
+        if self._imagem_google():
+            s["erro_imagem" if self._imagem_proibida() else "teste"] = "A imagem é do Google, que não se usa em produção." + ("" if self._imagem_proibida() else " Esta revisão é só teste.")
         if len(self.est["revisao"]) < 3:
             s["aviso"] = "Faltam camadas aux_revisao no projeto e no banco; veja criar_camadas_revisao(caminho)."
         if self.est["camadas"] and not self.f:
@@ -218,15 +227,23 @@ class Revisor(Checagens, Comum):
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), **r)
 
-    def conferir_fontes(self, camada=None, classe=None, tipo=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
-        """Compara com o OpenStreetMap ou, com camada, com uma camada aberta no projeto: ANEEL, ANM, ANAC, ANP, IPHAN, carta antiga. Chame uma vez por fonte. Tudo vai para a triagem.
+    def conferir_fontes(self, camada, classe=None, tipo=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None, origem=None):
+        """Compara com uma camada aberta no projeto. Chame uma vez por fonte, em qualquer ordem. Tudo vai para a triagem.
 
-        Com camada, diga classe e tipo, ou campo_tipo com mapa={"valor": codigo}, como no executor.
+        origem: 'oficial' (ANEEL, ANM, ANAC, ANP, IPHAN, IBGE, DNIT, ANA...), 'carta' (carta antiga do Exército) ou 'nao_oficial'. Onde duas fontes falam da mesma feição, só vale a de maior prioridade.
+        Dado não oficial só levanta a dúvida de que falta algo; nunca diz que um atributo ou uma posição está errado. Para o OpenStreetMap, use consultar_osm() no lugar da dúvida.
+        Diga classe e tipo, ou campo_tipo com mapa={"valor": codigo}, como no executor.
         """
-        if camada is not None and not (c := self._classe(classe)):
+        if not (c := self._classe(classe)):
             return dict(erro="Diga a classe das feições dessa camada.", classes={v: k for k, v in self.par["letras"].items()})
-        rot = rotulo or ("OSM" if camada is None else self._camada(camada).name())
-        novos = self._osm() if camada is None else self._da_camada(camada, rot, c, tipo, campo_tipo, campo_nome, mapa)
+        cam = self._camada(camada)
+        rot = rotulo or cam.name()
+        if re.search(NAO_OFICIAL, f"{cam.name()} {cam.source()}", re.I) and origem != "nao_oficial":
+            return dict(erro="Esta camada parece ser do OpenStreetMap ou de outro dado não oficial: use origem='nao_oficial'.")
+        e = self._registra_origem(rot, origem)
+        if e:
+            return dict(erro=e)
+        novos = self._da_camada(cam, rot, c, tipo, campo_tipo, campo_nome, mapa)
         self.est["fontes"] = [x for x in self.est["fontes"] if x["fonte"] != rot] + novos
         if rot not in self.est["fontes_lidas"]:
             self.est["fontes_lidas"].append(rot)
@@ -236,6 +253,24 @@ class Revisor(Checagens, Comum):
         self._feito("fontes")
         self._guardar("conferir_fontes", fonte=rot, feicoes=len(novos), **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes_da_fonte=len(novos), **r)
+
+    def conferir_copia(self):
+        """Procura no banco geometria copiada do OpenStreetMap, vértice por vértice, que a licença dele não deixa ficar na base. Lê o OpenStreetMap da área só para comparar; não guarda nada dele."""
+        try:
+            l = self._osm(self._area().boundingBox())
+        except RuntimeError as e:
+            return dict(erro=f"O OpenStreetMap não respondeu: {e}")
+        self._novos = []
+        por = collections.defaultdict(list)
+        for x in l:
+            por[x["classe"]].append((x["forma"], x["pts"]))
+        for k, x in self.f.items():
+            if self._copia(x["forma"], x["pts"], por[x["classe"]]):
+                self._ap("K01", "conferir", k, f"{self._nt(k)}: geometria igual à do OpenStreetMap. Redesenhar pela imagem, por causa da licença")
+        r = self._entra({"K01"})
+        self._feito("cópia")
+        self._guardar("conferir_copia", iguais=r["a_confirmar"])
+        return dict(iguais=r["a_confirmar"], feicoes=len(self.f))
 
     def medir(self):
         """Compara com a imagem: campo, painel solar e solo escavado que parecem faltar, e os do banco que não aparecem ou estão fora do lugar. Tudo vai para a triagem.
@@ -475,6 +510,8 @@ class Revisor(Checagens, Comum):
 
         Regravar troca só as flags deste agente que o corretor ainda não tocou. Não mexe em flag de outra pessoa.
         """
+        if self._imagem_proibida():
+            return dict(erro="A imagem é do Google, que não se usa em produção: refaça a conferência com a ortoimagem local ou o WMS.")
         s = self.situacao()
         pend = {k: s[k] for k in ("a_triar", "janelas_por_ver", "feicoes_por_ver") if s[k]}
         falta = [x for x in ("regras", "fontes", "imagem") if x not in self.est["feitas"]]
@@ -541,7 +578,8 @@ class Revisor(Checagens, Comum):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
         t = ["# Relatório da revisão de planimetria", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km², dos quais {dec(s["edificada_km2"], 2)} km² de área edificada.',
-             f'Feições: {s["feicoes"]} (' + ", ".join(f"{self.par['grupos'].get(k, k)}: {n}" for k, n in s["por_grupo"].items()) + f'). Fontes consultadas: {", ".join(s["fontes_lidas"]) or "nenhuma"}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}. Feições olhadas uma a uma: {s["feicoes"] - s["feicoes_por_ver"]}.',
+             f'Feições: {s["feicoes"]} (' + ", ".join(f"{self.par['grupos'].get(k, k)}: {n}" for k, n in s["por_grupo"].items()) + f'). Fontes consultadas: {", ".join(f"{n} ({NOME_ORIGEM.get(self._origem(n), '-')})" for n in s["fontes_lidas"]) or "nenhuma (" + (self.est["sem_fontes"] or "sem motivo informado") + ")"}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}. Feições olhadas uma a uma: {s["feicoes"] - s["feicoes_por_ver"]}.',
+             f'Imagem: {self._nome_imagem()}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
              "As camadas de planimetria não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
 
@@ -555,6 +593,8 @@ class Revisor(Checagens, Comum):
         t += ["", "Código da feição: letra da classe (O ocupação do solo, X mineral, E energia, I infraestrutura, P pista de pouso, D duto, H hidrovia, N fisiográfico, A corte e aterro, C cerca e muro, U área de uso, V obstáculo vertical), p, l ou a, e o fid.",
               "Erros de atributo da mesma feição ficam juntos num ponto só na camada.", "", "## Indicações descartadas", ""]
         t += [f'- {x["cod"]}, {", ".join(x["fs"][:4]) or "-"}: {x["desc"]}. Motivo: {x["motivo"]}' for x in fora] or ["Nenhuma."]
+        t += ["", "## Consultas ao OpenStreetMap", "", "Só para tirar dúvida; nenhuma flag sai de diferença com ele.", ""]
+        t += [f'- {n}. Em {c["centro"]}, {c["lado"]:.0f} m: {c["duvida"]} Resposta: {", ".join(c["achou"]) or "nada ali"}.' for n, c in self.est["consultas"].items()] or ["Nenhuma."]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferida"] or ["Nenhuma."])
         with open(self._arq("relatorio_revisao.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")

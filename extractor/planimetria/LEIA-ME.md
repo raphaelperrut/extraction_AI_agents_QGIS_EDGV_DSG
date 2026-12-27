@@ -1,8 +1,8 @@
 # Agente executor de Planimetria
 
-Versão 0.1.0, 27/12/2026. Em teste.
+Versão 0.2.0, 27/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Planimetria** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele ajusta à imagem o que as fontes trazem e desenha o que nenhuma fonte tem.
+Agente de IA que faz a subfase **Planimetria** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele desenha pela imagem e tira os atributos das fontes que o operador abrir.
 
 O programa procura campo, painel solar e solo escavado por cor, textura, forma e borda, com limiares escritos num arquivo, sem aprendizado de máquina nem redes neurais. Um modelo que enxerga imagens (Claude, Codex ou outro) olha, decide e completa.
 
@@ -67,6 +67,14 @@ Ponto não tem tamanho mínimo na norma. Campo e quadra em ponto, dentro da áre
 
 **De outras subfases:** edificação e depósito; ponte, bueiro, vau e passagem em nível; viaduto e túnel; barragem, lagoa e demais feições de água; localidade e nomes de relevo; terreno sujeito a inundação e cultivo; ponto cotado e curvas; limites legais. O agente anota o que viu e isso sai no relatório.
 
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: o programa o recusa, a não ser num teste declarado, que o relatório registra.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA, ANEEL, ANM, ANAC e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap e o Google Buildings.
+- **OpenStreetMap:** só para consulta, para tirar dúvida, por causa da licença. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem. Desenho com vértices iguais aos de fonte não oficial é recusado.
+- **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam. Repete até zerar, e o relatório traz o que foi achado e corrigido.
+
 ## Conteúdo
 
 | Arquivo | Para quê |
@@ -86,7 +94,7 @@ Ponto não tem tamanho mínimo na norma. Campo e quadra em ponto, dentro da áre
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/planimetria` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado: o agente roda os algoritmos dele para conferir ângulos, repetições e geometria.
+5. **Instale e ative o DSGTools** (testado com o 5.5.0). As duas rotinas finais são dele; sem ele o agente avisa que o trabalho não está pronto.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
@@ -102,48 +110,44 @@ Abra no QGIS a imagem, o banco, a moldura e o que já foi feito antes no fluxo (
 
 As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz a contagem por grupo, a tabela de atributos e o que ficou de fora.
 
-Sem camada sua, o agente consulta o OpenStreetMap. Linhas da ANEEL, processos da ANM, aeródromos da ANAC, dutos da ANP e sítios do IPHAN melhoram muito o resultado: abra-os no projeto e diga o nome.
+Abra também as fontes que tiver e diga o nome e a origem delas: linhas da ANEEL, processos da ANM, aeródromos da ANAC, dutos da ANP, sítios do IPHAN, torres da ANATEL, cartas antigas. Sem elas o agente trabalha só com a imagem, e quase nada sai com nome.
 
 ## Resultado dos testes
 
-QGIS 4.4.1 em Linux, imagem Google Satellite.
+Medidos com esta versão, só pela imagem: sem dado oficial, sem carta antiga e sem copiar nada do OpenStreetMap. QGIS 4.4.1 em Linux, DSGTools 5.5.0, imagem Google Satellite (teste).
 
 | Área | km² | Feições | Tempo |
 |---|---|---|---|
-| Oeste de Campo Grande/MS | 4,16 | 28 | 3,7 min |
-| Luzimangues/TO, às cegas | 15,72 | 73 | 8,1 min |
-| Norte de Palmas/TO, às cegas | 15,73 | 24 | 7,7 min |
+| Oeste de Campo Grande/MS | 4,16 | 29 | cerca de 6 min |
+| Leste de Palmas/TO | 9,17 | 49 | cerca de 12 min |
 
-O tempo vai do primeiro ao último passo da extração, com a IA olhando; correções posteriores não contam.
+O tempo é o que o relatório registra entre os passos, sem pausas longas. Não conta toda a leitura prévia das janelas, então é estimativa por baixo.
 
-Nas duas áreas de Palmas o agente trabalhou sem ver a planimetria da carta oficial, que depois serviu de gabarito:
+Em Palmas o agente trabalhou sem ver a planimetria da carta oficial, que depois serviu de gabarito. Sabíamos de antemão quantas feições a carta tinha na região, mas não onde estavam.
 
-| Feição | Na carta | Achadas |
-|---|---|---|
-| Linha de energia | 4 | 4 |
-| Torre de energia | 46 | 46 |
-| Subestação | 1 | 1 |
-| Geração solar | 12 | 10 |
-| Extração mineral | 2 | 2 |
-| Pista de pouso | 1 | 1 |
-| Campo e quadra | 5 | 3 |
-| Pista de competição | 4 | 2 |
-| Torre de comunicação | 9 | 1 |
-| Corte e aterro | 3 | 0 |
+| Feição | Na carta | Achadas às cegas | Depois de comparar e completar |
+|---|---|---|---|
+| Linha de energia | 2 | 2 | 2 |
+| Torre de energia | 26 | 11 | 26 |
+| Subestação | 1 | 1 | 1 |
+| Campo e quadra | 3 | 2 | 2 |
+| Torre de comunicação | 1 | 0 | 0 |
 
-- O agente trouxe também 11 píeres, 7 usinas solares, 4 campos e uma extração mineral que a carta não tem. Vimos todos na imagem, mas ninguém conferiu em campo.
-- Um pátio de 5.196 m² da carta ficou de fora por estar abaixo do mínimo.
-- A revisão feita depois achou em Luzimangues mais dois campos e um píer que o executor não tinha visto. O banco foi deixado como estava.
-- DSGTools: nenhuma geometria repetida nem inválida nas três áreas.
-- Como corretor, em Campo Grande, o agente leu e fechou 48 flags. As posições corrigidas vieram do banco original: o teste prova o mecanismo, não a pontaria.
+- **As 15 torres que faltaram** estão no trecho da linha ao norte da subestação e ao lado dela: o agente seguiu a linha só para o sul. Foram desenhadas pela imagem depois da comparação, e o roteiro passou a mandar seguir cada saída nos dois sentidos. Essa regra ainda não foi provada em outra área.
+- O campo que faltou não aparece na imagem: no lugar há uma quadra coberta. A torre de comunicação é uma sombra num quintal, que o agente não viu.
+- O agente trouxe também 13 campos e quadras, uma pista de atletismo e uma passarela que a carta não tem. Vimos todos na imagem, mas ninguém conferiu em campo.
+- **DSGTools**, nas duas áreas: 6 vértices não compartilhados e 2 geometrias inválidas em Palmas, 1 vértice em Campo Grande. Os vértices e uma das inválidas foram corrigidos. A outra é um apontamento na subestação: em metros o contorno está certo, mas o validador do QGIS toma por laço, em graus, um canto de lados curtos.
+
+**Versão anterior (0.1.0), que aproveitava geometria do OpenStreetMap:** em Luzimangues e no norte de Palmas (31,45 km²), torre de energia 46 de 46, linha 4 de 4, geração solar 10 de 12, campo e quadra 3 de 5, extração mineral 2 de 2, pista de pouso 1 de 1, pista de competição 2 de 4, torre de comunicação 1 de 9, corte e aterro 0 de 3. Esses números não valem para esta versão, que não copia nada.
 
 ## Limites
 
-- **Sai mal sem fonte:** torre de comunicação (1 de 9), corte e aterro (0 de 3), vaquejada. Na imagem de cima elas quase não aparecem. Use ANATEL, DECEA, carta antiga ou campo.
-- Torre e linha de energia vieram quase todas do OpenStreetMap. Onde ele não tiver, dependem de a IA seguir a faixa.
-- Cemitério, duto, escarpa, duna, farol, eclusa, molhe, cerca, obstáculo vertical e outros não apareceram nas áreas reais: só passaram por dados simulados ou nem isso.
-- A busca automática erra muito: em Campo Grande serviu 1 de 21 propostas. É lembrete, não extração.
-- Os limiares de painel solar foram ajustados olhando as próprias áreas de Palmas.
+- **Sai mal sem fonte:** torre de comunicação, corte e aterro, vaquejada. Na imagem de cima quase não aparecem. Use ANATEL, DECEA, carta antiga ou campo.
+- Nome quase sempre depende de fonte: nos dois testes, nenhuma feição saiu com nome.
+- Dado oficial e carta antiga só foram testados com camadas simuladas; WMS, com um servidor local de teste.
+- Cemitério, extração mineral, pista de pouso, duto, escarpa, farol, eclusa, cerca, obstáculo vertical e outros não apareceram nas áreas desta versão.
+- A busca automática erra muito: serviram 3 de 297 propostas. É lembrete, não extração.
+- O programa reconhece o Google pelo endereço da camada. Um arquivo local exportado de lá passa: cabe ao operador não usar.
 - Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG.
 
 ## Regras usadas
@@ -156,5 +160,5 @@ Nas duas áreas de Palmas o agente trabalhou sem ver a planimetria da carta ofic
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação e fluxo: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
-- Feições, tipos e nomes do OpenStreetMap: © colaboradores do OpenStreetMap, ODbL.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- O pacote não traz nenhum dado do OpenStreetMap (© colaboradores do OpenStreetMap, ODbL), e o agente não grava geometria dele. Ele só é lido, na hora, em consulta de dúvida e para recusar cópia.
+- Google Satellite: só em teste e exemplo. Os termos do Google restringem digitalizar a partir das imagens.

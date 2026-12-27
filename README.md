@@ -18,7 +18,7 @@ Cada agente cuida de uma subfase da extração.
 | Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
-| Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
+| Planimetria | [0.2.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.2.0, em teste](reviewer/planimetria/LEIA-ME.md) |
 | Limite especial e legal, com área sem dados | [0.2.0, em teste](extractor/limites/LEIA-ME.md) | [0.2.0, em teste](reviewer/limites/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
@@ -438,50 +438,51 @@ O revisor achou 61 dos 64 erros inseridos de propósito. Para os três perdidos,
 
 ### Planimetria
 
-Testes no oeste de Campo Grande/MS, 4,16 km², e em duas áreas do Tocantins, em Luzimangues e no norte de Palmas, com 15,7 km² cada. As figuras são de Campo Grande.
+Testes no oeste de Campo Grande/MS, 4,16 km², e no leste de Palmas/TO, 9,17 km². A versão 0.2.0 trabalhou só pela imagem: sem dado oficial, sem carta antiga e sem copiar nada do OpenStreetMap.
 
 #### Executor
 
-O agente extrai campos, quadras e pistas de competição, pátios, cemitérios, extração mineral, energia, comunicação, pistas de pouso, atracadouros, dutos, cortes e aterros, elementos fisiográficos e outras feições da planimetria. Ajusta à imagem o que as fontes trazem e desenha o que falta nelas.
+O agente extrai campos, quadras e pistas de competição, pátios, cemitérios, extração mineral, energia, comunicação, pistas de pouso, atracadouros, dutos, cortes e aterros, elementos fisiográficos e outras feições da planimetria. Desenha pela imagem e tira os atributos das fontes que o operador abrir no projeto.
 
-![Campos, pátio, linhas e torres de energia extraídos no oeste de Campo Grande](docs/figuras/planimetria_executor_mapa.jpg)
+**Campo Grande.** São 29 feições. Sem fonte, nenhuma saiu com nome.
 
-![Tabela com os atributos das 28 feições](docs/figuras/planimetria_executor_tabela.png)
+![Campos, pátio, subestação, linhas e torres de energia extraídos no oeste de Campo Grande](docs/figuras/planimetria_executor_mapa.jpg)
 
-Nas duas áreas do Tocantins, o agente trabalhou sem ver a planimetria da carta oficial, que depois serviu de gabarito:
+![Tabela com os atributos das 29 feições](docs/figuras/planimetria_executor_tabela.png)
 
-| Feição | Na carta | Achadas |
-|---|---|---|
-| Linha de energia | 4 | 4 |
-| Torre de energia | 46 | 46 |
-| Subestação | 1 | 1 |
-| Geração solar | 12 | 10 |
-| Extração mineral | 2 | 2 |
-| Pista de pouso | 1 | 1 |
-| Campo e quadra | 5 | 3 |
-| Pista de competição | 4 | 2 |
-| Torre de comunicação | 9 | 1 |
-| Corte e aterro | 3 | 0 |
+**Palmas.** O agente trabalhou sem ver a planimetria da carta oficial, que depois serviu de gabarito:
 
-- **Torre de comunicação, corte e aterro saem mal sem fonte.** Na imagem de cima, eles quase não aparecem.
-- As linhas e torres de energia vieram quase todas do OpenStreetMap.
-- Cemitério, duto, escarpa, duna, farol, eclusa e outras feições não apareceram nas áreas reais. Só passaram por dados simulados, ou nem isso.
+| Feição | Na carta | Achadas às cegas | Depois de comparar e completar |
+|---|---|---|---|
+| Linha de energia | 2 | 2 | 2 |
+| Torre de energia | 26 | 11 | 26 |
+| Subestação | 1 | 1 | 1 |
+| Campo e quadra | 3 | 2 | 2 |
+| Torre de comunicação | 1 | 0 | 0 |
+
+O mapa mostra as 49 feições do agente, já com as torres desenhadas depois da comparação.
+
+![Campos, quadras, subestação, linhas e torres de energia extraídos no leste de Palmas](docs/figuras/planimetria_executor_mapa_palmas.jpg)
+
+- **O agente achou só 11 das 26 torres às cegas,** porque seguiu a linha para um lado só. O roteiro passou a mandar seguir os dois sentidos, mas essa regra ainda não foi provada em outra área.
+- **Torre de comunicação, corte e aterro saem mal sem fonte.** Na imagem de cima, eles quase não aparecem. Use dados da ANATEL, carta antiga ou campo.
+- Cemitério, extração mineral, pista de pouso, duto, farol, eclusa e outras feições não apareceram nas áreas desta versão.
+- Na conferência final com o DSGTools, sobrou 1 apontamento, na subestação de Palmas: o validador vê um laço em graus que em metros não existe.
 
 #### Revisor
 
-| Ordem | Área | Erros inseridos | Achados |
+| Área | Erros inseridos | Achados | Flags |
 |---|---|---|---|
-| 1 | Luzimangues/TO | 54 | 46 |
-| 2 | Oeste de Campo Grande | 40 | 38 |
-| 3 | Norte de Palmas | 35 | 35 |
+| Oeste de Campo Grande | 40 | 40 | 52 |
+| Leste de Palmas | 44 | 44 | 55 |
 
-- **Os testes 1 e 2 serviram para ajustar o programa.** Só o teste 3 usa a versão publicada.
-- **Campo que falta é o ponto fraco:** o revisor perdeu os dois campos inteiros apagados. O teste 3 não tinha esse erro.
-- O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+O número é otimista: o mesmo agente tinha acabado de extrair as duas áreas, e o mesmo autor escreveu o detector e a lista de erros. Na versão 0.1.0, os campos inteiros apagados escaparam, e eles seguem pedindo atenção.
+
+O revisor também aponta geometria copiada do OpenStreetMap, para ser redesenhada pela imagem.
 
 ![Flags do revisor de planimetria no oeste de Campo Grande](docs/figuras/planimetria_revisor_flags.jpg)
 
-![Tabela com as 48 flags](docs/figuras/planimetria_revisor_tabela_flags.png)
+![Tabela com as 52 flags](docs/figuras/planimetria_revisor_tabela_flags.png)
 
 ### Limite especial e legal, com área sem dados
 
@@ -528,7 +529,6 @@ O revisor achou 49 dos 55 erros inseridos de propósito, sem ver a lista: 18 de 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos e nomes das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
-- Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
 - Limites: municípios e população do IBGE, unidades de conservação do ICMBio, drenagem e publicação da ANA.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
