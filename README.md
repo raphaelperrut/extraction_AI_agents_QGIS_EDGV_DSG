@@ -2,14 +2,15 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria e de limites estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria e de limites e os dois orquestradores estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
-Cada agente cuida de uma subfase da extração.
+Cada agente especializado cuida de uma subfase da extração. Para quem trabalha com o SAP, os orquestradores são a porta de entrada: recebem a tarefa e chamam o especializado certo.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
+| **Orquestrador** (todas, pela fila do SAP) | [0.1.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.1.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
 | Via de deslocamento | [0.3.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
@@ -28,6 +29,24 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 1. **Executor** (`extractor`): desenha as feições sobre a imagem, com apoio das fontes disponíveis, e preenche os atributos.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
+
+## Orquestradores
+
+Os orquestradores trabalham na fila do SAP (Sistema de Apoio à Produção), cada um com perfil próprio. O de extração faz execução e correção; o de revisão só cria flags.
+
+1. **Atualiza os agentes.** Consulta as releases deste repositório e baixa para a própria pasta só os especializados que faltam ou estão mais antigos.
+2. **Recebe a tarefa** do SAP e escolhe o especializado pela subfase e pela etapa.
+3. **Faz a tarefa** pelo roteiro do especializado, confere as pendências e finaliza.
+4. **Pede a próxima** e escolhe de novo: mantém o agente ou troca.
+
+Leia antes de usar:
+
+- **Por padrão, finaliza no SAP sem perguntar, e finalizar não tem volta.** Para aprovar cada tarefa antes, peça o modo acompanhado.
+- Foram testados com um servidor SAP de verdade, mas com projeto, fila e tarefas de teste. O trabalho de extração foi simulado.
+- Não foram testados no Windows nem no SAP da DSG. Comece pelo modo acompanhado e com uma unidade de trabalho de teste.
+- O workflow oficial de via de deslocamento para no passo 22 até ser acertado no SAP. O conserto está no [`LEIA-ME.md`](extractor/orquestrador/LEIA-ME.md).
+
+Quem não usa o SAP pode chamar cada especializado diretamente.
 
 ## Imagem e fontes
 
@@ -541,6 +560,8 @@ O revisor achou 49 dos 55 erros inseridos de propósito, sem ver a lista: 18 de 
 
 ## Começar
 
+Com o SAP, comece por um orquestrador, que baixa os especializados sozinho. Sem o SAP, comece pelo especializado da subfase.
+
 Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/extraction_AI_agents_QGIS_EDGV_DSG/releases), descompacte e siga o `LEIA-ME.md` que vem nele. Não use o "Source code" da release, que traz o repositório inteiro.
 
 ## Do que você vai precisar
@@ -549,6 +570,7 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem com licença para esse uso, já carregada no projeto do QGIS: arquivo local ou WMS. Não use o Google Satellite em produção.
+- Para os orquestradores: os complementos SAP_Operador e DSGTools e um usuário no SAP com perfil próprio para cada um.
 - As cartas antigas do Exército da área, se houver, também carregadas no projeto.
 
 A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.md` da pasta dele.
@@ -556,8 +578,8 @@ A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.
 ## Organização
 
 ```
-extractor/      agentes que extraem e corrigem feições, uma pasta por subfase
-reviewer/       agentes que revisam a extração, uma pasta por subfase
+extractor/      orquestrador de extração e agentes que extraem e corrigem feições, uma pasta por subfase
+reviewer/       orquestrador de revisão e agentes que revisam a extração, uma pasta por subfase
 docs/figuras/   figuras deste README
 empacotar.py    gera em dist/ um zip para cada agente
 ```
