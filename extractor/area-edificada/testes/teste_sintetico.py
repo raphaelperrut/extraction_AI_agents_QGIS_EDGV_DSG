@@ -16,8 +16,18 @@ from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordina
                        QgsVectorLayer)
 app = QgsApplication([], False)
 app.initQgis()
+try:                                                    # com o DSGTools à mão, o teste roda também as duas rotinas finais
+    from processing.core.Processing import Processing
+    Processing.initialize()
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    dsg = DSGToolsProcessingAlgorithmProvider()
+    TEM = QgsApplication.processingRegistry().addProvider(dsg)
+except Exception as x:
+    TEM = False
+    print("sem DSGTools:", x)
 from edif_dsg import Edificada  # noqa: E402
 from edif_dsg import faces as G  # noqa: E402
+from edif_dsg.base import GOOGLE, eh_osm, tipo_imagem  # noqa: E402
 D = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
 os.makedirs(D, exist_ok=True)
 X0, Y0, L, R = 740000.0, 7736000.0, 1200, 0.5          # EPSG:31981, 1,2 x 1,2 km
@@ -102,8 +112,36 @@ b = t.transformBoundingBox(r.extent().buffered(-30))
 area = [b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum()]
 with open(os.path.join(D, "area.json"), "w") as f:
     json.dump(area, f)
+# imagem: Google e quadros da internet só com o teste dito; nada de misturar com a de produção
+assert "erro" in e.imagem_google() and e.est["imagem"] is None
+xyz = QgsRasterLayer("type=xyz&url=https://exemplo.invalid/{z}/{x}/{y}.png&zmin=0&zmax=19", "quadros", "wms")
+wms = QgsRasterLayer("crs=EPSG:4326&format=image/png&layers=a&styles=&url=https://exemplo.invalid/wms", "wms", "wms")
+assert tipo_imagem(xyz) == ("quadros XYZ da internet", False) and tipo_imagem(wms) == ("WMS", True) and tipo_imagem(r) == ("arquivo local", True)
+P.addMapLayer(xyz)
+assert "erro" in e.definir(imagem="quadros") and "erro" in e._usa_imagem(QgsRasterLayer(GOOGLE, "Imagem", "wms"))
 s = e.definir(imagem="imagem", area=area)
-assert "erro" not in s, s
+assert "erro" not in s and "aviso" not in s, s
+assert "erro" in e.definir(imagem="quadros", teste=True), "misturou imagem de teste com a de produção"
+
+
+def camada_pol(nome, caixas, campo="nome"):
+    """Camada em memória com retângulos [x0, y0, x1, y1], em metros a partir do canto da área."""
+    c = QgsVectorLayer(f"Polygon?crs=EPSG:31981&field={campo}:string", nome, "memory")
+    for b in caixas:
+        q = QgsFeature(c.fields())
+        q.setGeometry(q_(X0 + b[0], Y0 + b[1], X0 + b[2], Y0 + b[3]))
+        c.dataProvider().addFeature(q)
+    c.updateExtents()
+    P.addMapLayer(c)
+    return c
+
+
+# OpenStreetMap não serve de limite, com qualquer nome de camada
+osm = QgsVectorLayer("LineString?crs=EPSG:31981&field=osm_id:string", "ruas", "memory")
+P.addMapLayer(osm)
+assert eh_osm(osm) and not eh_osm(P.mapLayersByName("infra_via_deslocamento_l")[0])
+assert "erro" in e.definir(linhas={"R": ["ruas"]})
+e.definir(linhas=dict())
 q = e.linhas()
 assert not q["quase_ligadas"] and not q["camadas_que_faltam"], q
 s = e.sugerir()
@@ -130,7 +168,23 @@ assert e.validar()["erros"] == 0
 e.marcar_vista(list(e.janelas()["centros"]))
 g = e.gravar(salvar=True)
 print("gravar:", g["feicoes"], g["vertices_postos"], g["conferencia"])
-q = g["conferencia"]
+z = g["rotinas_dsgtools"]
+if TEM:
+    print("rotinas do DSGTools:", z)
+    assert z["ok"], z
+    d_ = P.mapLayersByName("cobter_area_edificada_a")[0]   # estraga o polígono gravado: repete um vértice e tira outro, que era compartilhado
+    f = next(d_.getFeatures())
+    h = QgsGeometry(f.geometry())
+    p = h.vertexAt(2)
+    h.insertVertex(p.x(), p.y(), 2)
+    h.deleteVertex(6)
+    assert d_.startEditing() and d_.changeGeometry(f.id(), h)
+    z = e.rotinas_dsgtools()
+    assert z["achados"]["geometrias_invalidas"] == 1 and z["achados"]["vertices_nao_compartilhados"] and z["ok"], z
+    assert d_.commitChanges()
+else:
+    assert "erro" in z, z
+q = e.conferir()
 assert q["ok"] and q["poligonos"] == q["centroides"] == 1 and q["faces_unidas"] == 17 and not q["furos_m2"] and not g["pontas_sem_vertice"]
 DEL, CEN, POL = "delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a"
 
@@ -182,16 +236,34 @@ a.backup(b)                                             # o teste do revisor usa
 a.close()
 b.close()
 assert cc.startEditing() and cc.addFeature(longe) and cc.commitChanges()
+# fontes do atributo: a mais forte vale, em qualquer ordem de chamada, e a divergência fica escrita
+camada_pol("favelas_oficial", [(300, 300, 400, 390)])
+camada_pol("favelas_carta", [(300, 300, 400, 390), (400, 300, 500, 390)])
+camada_pol("favelas_osm", [(300, 300, 400, 390), (500, 300, 600, 390)], "osm_id")
+FT = dict(oficial=("favelas_oficial", "IBGE simulado", "oficial"), carta=("favelas_carta", "carta simulada", "carta"), osm=("favelas_osm", "OSM simulado", "nao_oficial"))
+for i, ordem in enumerate((("oficial", "carta", "osm"), ("osm", "carta", "oficial"), ("carta", "oficial", "osm"))):
+    z = corretor(f"fontes{i}")
+    assert "erro" in z.precario_da_fonte("favelas_osm", "x", "oficial") and "erro" in z.edificada([1], precario=1)
+    for n in ordem:
+        assert "erro" not in z.precario_da_fonte(*FT[n])
+    sim = [x for x in z._faces().values() if x.get("precario") == 1]
+    assert len(sim) == 1 and "IBGE simulado (dado oficial)" == sim[0]["fonte_precario"], (ordem, sim)
+    assert len(z.est["divergencias"]) == 2 and "carta simulada" in str(z.est["divergencias"]), (ordem, z.est["divergencias"])
+    k = next(k for k, x in z._faces().items() if x.get("precario") == 1)
+    assert z.edificada([k], precario=2, fonte="OSM", tipo="nao_oficial")["divergencias"] and z._faces()[k]["precario"] == 1
+    assert "divergencias" in z.edificada([k], precario=2, fonte="operador", tipo="operador") and z._faces()[k]["precario"] == 2
+    z.relatorio()
+print("fontes: oficial, carta antiga e não oficial, nas três ordens de chamada")
 # atributo diferente não une: a quadra de assentamento precário fica separada, com o centroide dela
 k = next(k for k, x in c._faces().items() if x["v"] is True and x["m2"] > 5000)
-c.edificada([k], precario=1, motivo="simulado", fonte="simulado")
+c.edificada([k], precario=1, motivo="simulado", fonte="simulado", tipo="operador")
 r = c.gravar(mesmo_com_pendencias=True, salvar=True)
 n = r["conferencia"]
 print("com uma quadra precária:", r["feicoes"], n)
 assert n["ok"] and n["poligonos"] == n["centroides"] >= 2 and n["area_ha"] == q["area_ha"], n
 c = corretor("corretor4")
 k = next(k for k, x in c._faces().items() if x.get("precario") == 1)
-c.edificada([k], precario=2, motivo="simulado", fonte="simulado")
+c.edificada([k], precario=2, motivo="simulado", fonte="simulado", tipo="operador")
 r = c.gravar(mesmo_com_pendencias=True, salvar=True)
 assert r["conferencia"]["ok"] and conta() == {DEL: 1, CEN: 2, POL: 1}, (conta(), r)
 print("regravado no modo corretor, unido e por quadra, sem repetir feição:", conta())

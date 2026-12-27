@@ -393,14 +393,14 @@ class Checagens:
                 k = next((k for k in y["c"] if str(self.f[k]["at"].get("assentamento_precario")) == "1"), None)
                 viz = [z for z in self._pol if z is not y and z["g"].distance(y["g"]) < .1]
                 if k and any(str((self.f[z["c"][0]]["at"] if z["c"] else z["at"]).get("assentamento_precario")) != "1" for z in viz):
-                    self._ap("A03", "conferir", self.f[k]["p"], [k], "assentamento_precario: Sim (1), mas a área vizinha não é. Qual é a fonte?", campo="assentamento_precario")
+                    self._ap("A03", "conferir", self.f[k]["p"], [k], "assentamento_precario: Sim (1), mas a área vizinha não é. Qual é a fonte: dado oficial, carta antiga ou outra?", campo="assentamento_precario")
             return
         sim = [x for x in fs if any(str(self.f[k]["at"].get("assentamento_precario")) == "1" for k in x["c"])]
         for x in sim:
             viz = [y for y in fs if y is not x and y["c"] and y["g"].distance(x["g"]) < .1]
             if viz and all(str(self.f[y["c"][0]]["at"].get("assentamento_precario")) == "2" for y in viz):
                 k = x["c"][0]
-                self._ap("A03", "conferir", self.f[k]["p"], [k], "assentamento_precario: Sim (1), mas todos os polígonos vizinhos têm Não (2). Qual é a fonte?", campo="assentamento_precario")
+                self._ap("A03", "conferir", self.f[k]["p"], [k], "assentamento_precario: Sim (1), mas todos os polígonos vizinhos têm Não (2). Qual é a fonte: dado oficial, carta antiga ou outra?", campo="assentamento_precario")
 
     # ========================================================== imagem
     def _ch_imagem(self):

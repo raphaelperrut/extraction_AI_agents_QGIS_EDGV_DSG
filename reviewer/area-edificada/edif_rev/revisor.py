@@ -16,7 +16,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF, Qt
 from qgis.PyQt.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPath, QPen, QPolygonF
 
-from .base import GEO, caixa_texto, leia, limpo
+from .base import FONTES, GEO, NOME_FONTE, caixa_texto, eh_osm, leia, limpo
 from .checagens import Checagens
 from .comum import Comum, dec
 from .faces import comprimento, linha, partes_area, partes_linha, poligono, ponto_em
@@ -38,7 +38,7 @@ class Revisor(Checagens, Comum):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_edificada.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, camadas={}, camadas_limite=None, fonte=None, revisao={}, modelo="2.0", moldura=True, subfase=None, impressao=None, ap=[], prox=1,
-                        vistas={}, registro=[], feitas=[])
+                        vistas={}, registro=[], feitas=[], imagens=[])
         self.f, self.sem_geometria, self._novos, self._fs = {}, [], [], None
         if os.path.exists(self._arq(self.ESTADO)):
             with open(self._arq(self.ESTADO), encoding="utf-8") as f:
@@ -61,10 +61,11 @@ class Revisor(Checagens, Comum):
         return self.f[k]["g"]
 
     # ============================================================ preparo
-    def definir(self, banco="delimitador_area_edificada_l", imagem=None, area=None, linhas=None, subfase_id=None):
+    def definir(self, banco="delimitador_area_edificada_l", imagem=None, area=None, linhas=None, subfase_id=None, teste=False):
         """Diz o que revisar.
 
         banco: camada de delimitador (ou centroide) do banco; a outra e as de revisão, do mesmo banco, entram sozinhas.
+        imagem: arquivo local ou WMS aberto no projeto. teste: só com True aceita imagem que não é de produção.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela" (aí ponta na beirada não é erro).
         linhas: nomes das camadas que fecham os polígonos, se não forem as da EDGV Topo. Exemplo: {"R": ["minhas_vias"]}.
         """
@@ -90,12 +91,17 @@ class Revisor(Checagens, Comum):
         if self.est["fonte"] not in (None, fonte(ref)):  # outro banco: outra revisão
             self.est.update(ap=[], prox=1, vistas={}, feitas=[])
         self.est.update(camadas=cams, fonte=fonte(ref), modelo="1.4" if "nome" in nomes else "2.0", revisao={})
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+        if imagem and (r := self._usa_imagem(self._camada(imagem), teste)):
+            return r
         if subfase_id is not None:
             self.est["subfase"] = int(subfase_id)
         if linhas is not None:
             self.est["camadas_limite"] = linhas
+        try:
+            for x in "RFHO":
+                self._camadas_de(x)
+        except ValueError as x:
+            return dict(erro=str(x))
         if area is not None:
             if not self._le_area(area):
                 return dict(erro="Área vazia.")
@@ -244,6 +250,35 @@ class Revisor(Checagens, Comum):
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), centroide="um por área unida" if self.unidas else "um por quadra", poligono=self._poligono_do_banco(), **r)
 
+    def conferir_fontes(self, fontes):
+        """Compara assentamento_precario com camadas de referência. fontes: [(camada, nome da fonte, tipo)].
+
+        tipo: "oficial" (IBGE, prefeitura), "carta" (carta antiga do Exército) ou "nao_oficial". Para cada quadra vale a fonte mais forte que chega à área.
+        A diferença vai para a triagem: a fonte pode ser velha, e a data da imagem conta.
+        """
+        for c, n, t in fontes:
+            if t not in FONTES or t == "operador" or not n:
+                return dict(erro="Diga, para cada camada, a fonte e o tipo: \"oficial\", \"carta\" ou \"nao_oficial\".")
+            if eh_osm(self._camada(c)) and t != "nao_oficial":
+                return dict(erro=f"{self._camada(c).name()} vem do OpenStreetMap: tipo=\"nao_oficial\".")
+        fs, visto, difere, self._novos = self._faces(), set(), collections.defaultdict(list), []
+        gs = {i: x["g"] for i, x in enumerate(fs) if x["c"]}
+        for c, n, t in sorted(fontes, key=lambda x: FONTES[x[2]]):
+            for i, parte in self._cobertura(c, gs).items():
+                k = fs[i]["c"][0]
+                tem = str(self.f[k]["at"].get("assentamento_precario")) == "1"
+                if i in visto or (t == "nao_oficial" and parte <= .5):  # o que falta em dado não oficial não prova nada
+                    continue
+                visto.add(i)
+                if tem != (parte > .5):
+                    difere[k, tem, n, t].append(fs[i]["g"])
+        for (k, tem, n, t), l in difere.items():  # um apontamento por centroide, na maior quadra que discorda
+            p = max(l, key=lambda g: g.area()).pointOnSurface().asPoint()
+            self._ap("F01", "conferir", (p.x(), p.y()), [k], f"assentamento_precario: {'Sim (1)' if tem else 'Não (2)'}, mas {n} ({NOME_FONTE[t]}) {'não ' if tem else ''}traz assentamento precário aqui (quadras: {len(l)}). Qual é a fonte do valor?", campo="assentamento_precario")
+        r = self._entra(["F01"])
+        self._guardar("conferir_fontes", fontes=[f"{n} ({NOME_FONTE[t]})" for _, n, t in fontes])
+        return r
+
     def medir(self):
         """Compara com o indício de construção na imagem: conjunto edificado de fora, vazio incluído, delimitador que corta casas. Tudo vai para a triagem."""
         self._novos = []
@@ -318,7 +353,7 @@ class Revisor(Checagens, Comum):
         tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
-        im = self._camada(self.est["imagem"])
+        im = self._imagem()
         for i, g in enumerate(lote):
             x, ox, oy = g[0], (i % colunas) * px * 2, (i // colunas) * px
             c, lado = self._centro(x), 260.0
@@ -408,7 +443,7 @@ class Revisor(Checagens, Comum):
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
         lado = lado or 800.0
-        q = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        q = self._render(centro[0], centro[1], lado, px, [self._imagem()])
         nome = f"vista_{janela or f'{centro[0]:.0f}_{centro[1]:.0f}_{lado:.0f}'}"
         if vetor:
             P = QPainter(q)
@@ -526,7 +561,7 @@ class Revisor(Checagens, Comum):
     def relatorio(self):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
-        t = ["# Relatório da revisão de área edificada", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
+        t = ["# Relatório da revisão de área edificada", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².', *self._texto_imagem(), "",
              f'Delimitadores: {s["delimitadores"]}, {dec(s["km_delimitador"], 2)} km. Centroides: {s["centroides"]}. Polígonos fechados pelas linhas: {s["faces"]}. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
              "As camadas de área edificada não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]

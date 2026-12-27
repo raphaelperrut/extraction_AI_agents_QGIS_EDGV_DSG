@@ -13,7 +13,7 @@ Cada agente cuida de uma subfase da extração.
 | Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
-| Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
@@ -228,7 +228,7 @@ Os erros foram inseridos de propósito. As flags estão em laranja.
 
 ### Área edificada
 
-Teste em 4,16 km² no oeste de Campo Grande/MS.
+Teste em 4,16 km² no oeste de Campo Grande/MS. As vias que servem de limite vieram do agente de vias 0.1.2, que ainda aproveitava linhas do OpenStreetMap; os delimitadores foram desenhados sobre a imagem.
 
 #### Executor
 
@@ -244,13 +244,15 @@ Avenida, alça ou canteiro sem construção não liga duas áreas: cada lado fec
 
 ![Tabela de atributos dos 3 centroides](docs/figuras/area-edificada_executor_tabela.png)
 
+Na conferência final, as rotinas do DSGTools apontaram 1 geometria inválida e 177 vértices não compartilhados. Depois da correção restaram 21 vértices, nenhum nas camadas de área edificada: 19 entre a via e a ferrovia, de outras subfases, e 2 na moldura.
+
 O executor também corrige as flags do revisor. Neste exemplo, a avenida e a mata estavam incluídas na área, e um delimitador tinha sido apagado.
 
 ![Área edificada antes e depois da correção pelo executor](docs/figuras/area-edificada_executor_correcao.jpg)
 
 #### Revisor
 
-O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculos). Em dois deles, o lugar estava certo, mas o código não era o previsto na lista de acertos. Sem esses dois, seriam 30.
+O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculos). Em dois deles, o lugar estava certo, mas o código não era o previsto na lista de acertos. Sem esses dois, seriam 30. Essa revisão é da versão 0.3.0; as regras e a leitura da imagem não mudaram na 0.4.0.
 
 ![Banco sem erros e banco com os erros inseridos e as flags do revisor de área edificada](docs/figuras/area-edificada_revisor_flags.jpg)
 
