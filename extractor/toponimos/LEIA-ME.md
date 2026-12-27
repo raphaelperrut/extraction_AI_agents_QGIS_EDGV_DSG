@@ -1,6 +1,8 @@
 # Agente executor de Topônimos
 
-Versão 0.1.0, 26/12/2026. Em teste.
+Versão 0.1.1, 26/12/2026. Em teste.
+
+Mudança em relação à 0.1.0: lê o arquivo real de localidades do Censo 2022 do IBGE. A 0.1.0 não achava a categoria, e cidade, vila e povoado entravam sem o tipo certo.
 
 Agente de IA que faz a subfase **Localidade + Elemento Fisiográfico (topônimos)** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Reúne nomes de **cartas antigas, IBGE e fontes abertas**, confere o lugar na imagem e preenche os atributos.
 
@@ -54,7 +56,7 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md` t
 ### As fontes fazem o resultado
 
 1. **Carta antiga**, raster georreferenciado. A IA lê quadro a quadro.
-2. **IBGE**: as Localidades do Brasil do Censo 2022 (com categoria), os bairros do Censo e o Banco de Nomes Geográficos do Brasil. Baixe no site do IBGE e abra no projeto como camada.
+2. **IBGE**: as [Localidades do Brasil do Censo 2022](https://geoftp.ibge.gov.br/organizacao_do_territorio/estrutura_territorial/localidades/Localidades_do_Brasil/2022/) (com categoria, sem população), os bairros do Censo e o Banco de Nomes Geográficos do Brasil. Baixe no site do IBGE e abra no projeto como camada.
 3. **OpenStreetMap**, que o agente consulta sozinho pela internet.
 4. O que houver: reambulação, FUNAI, INCRA, prefeitura.
 
@@ -82,12 +84,14 @@ Duas folhas 1:25.000 de Palmas/TO, 379 km² no total, QGIS 4.2.3 em Linux. A con
 - **A carta lida foi a própria carta oficial.** O teste mede a leitura, não a completude com uma carta antiga de verdade.
 - Folha do Jaú: os seis que faltaram (quatro praias, um condomínio e Bom Jesus do Jaú) estão no vetor, mas não aparecem impressos nos quadros lidos. O último o OpenStreetMap trazia, e o agente recusou por não ver povoado no ponto. Foi um erro, e o roteiro hoje manda deixar como nome local e avisar.
 - Folha de Luzimangues: os quatro que faltaram são duas praças e duas ilhas, lidas e deixadas para outras subfases. Nesta folha a leitura não foi às cegas: a lista do que faltava no teste só com OpenStreetMap já tinha sido vista.
+- **IBGE real** (Localidades do Brasil, Censo 2022): nenhum lugar na folha do Jaú e 3 na de Luzimangues. Um confirmou o tipo da vila de Luzimangues, um confirmou Capivara e um era novo, Canto Grande, um povoado de beira de estrada que não está no vetor oficial com esse nome naquele ponto. Com ele, a folha passa a 52 topônimos. Em oito folhas de Palmas, o arquivo traz 11 lugares, contra 216 localidades e nomes locais do vetor oficial: **serve para o tipo e para a zona rural, não substitui a carta antiga nem a reambulação**.
+- Leitura das categorias do IBGE conferida também em Boa Vista/RR, Brasília, Palmas e no Recôncavo Baiano: 626 lugares, com capital, cidade, vila, povoado, aldeia e quilombola.
 - **Tempo:** 1,8 min e 1,2 min, do primeiro ao último passo registrado, para cerca de 190 km² cada. Não conta baixar a imagem antes nem os acertos feitos no programa durante o teste.
 - Como corretor, fechou as 76 flags do teste do revisor e os bancos voltaram aos mesmos 28 e 51 topônimos, com os mesmos tipos.
 
 ## Limites
 
-- O IBGE não foi testado com dados reais: a rede do teste não chegava ao site. A leitura da camada foi testada com pontos simulados.
+- Os bairros do Censo e o Banco de Nomes Geográficos não foram testados. Regiões administrativas do Distrito Federal, "Núcleo Urbano" e "Outras Localidades" do IBGE entram como nome local, escolha nossa.
 - Nenhuma cidade ou capital no teste real; a regra da população foi testada só com dados simulados.
 - Morro, pico e o uso do MDT, nome de ilha e localidade em polígono: só com dados simulados.
 - Rodou com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. O DSGTools não foi rodado.

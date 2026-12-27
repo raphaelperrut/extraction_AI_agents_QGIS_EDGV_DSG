@@ -258,6 +258,8 @@ class Toponimos(Comum):
             par = [f"F{k} {y['nome']} ({y['fonte']}) a {math.dist(x['p'], y['p']):.0f} m" for k, y in self.est["fontes"].items() if k not in g and y["sit"] is None and self._casa(x, y) in ("parecido", "contido")]
             par += [f"F{k} {y['nome']} (outra vez na mesma fonte) a {math.dist(x['p'], y['p']):.0f} m" for k, y in self.est["fontes"].items() if k not in g and y["sit"] is None and self._casa(x, y) == "igual"]
             par += [f"T{k} {y['at']['nome']} a {math.dist(x['p'], self._meio(y)):.0f} m" for k, y in self.est["topo"].items() if self._casa(x, y) in ("parecido", "contido")]
+            longe = [(math.dist(x["p"], self._meio(y)), k, y["at"]["nome"]) for k, y in self.est["topo"].items() if y["classe"] == cl and N.igual(x["nome"], y["at"].get("nome"), self.par["genericos"])]
+            par += [f"T{k} {n} a {m:.0f} m: longe, mas pode ser o mesmo lugar com o ponto da fonte impreciso" for m, k, n in sorted(longe) if self._v("mesmo_lugar_m") < m < self._v("mesmo_nome_longe_m")]
             tipos = {(y["classe"], y["tipo"]) for y in fs}
             out.append({a: b for a, b in dict(id=f"F{g[0]}", nome=x["nome"], sugere=f'{CLASSE[cl]}: {self._nome_tipo(cl, ti) if cl != "O" else ti}', tipo=ti if cl != "O" else None, precisa_linha=(cl, ti) == ("R", SERRA) and not x["linha"] or None,
                                               fontes=[f'{y["fonte"]}{" (" + y["texto"] + ")" if y["texto"] and y["texto"] != "lido na carta" else ""}' for y in fs], tambem=[f"F{k}" for k in g[1:]], distancia_entre_fontes_m=round(max(math.dist(x["p"], y["p"]) for y in fs)) if len(fs) > 1 else None,

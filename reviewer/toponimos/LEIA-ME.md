@@ -1,6 +1,8 @@
 # Agente revisor de Topônimos
 
-Versão 0.1.0, 26/12/2026. Em teste.
+Versão 0.1.1, 26/12/2026. Em teste.
+
+Mudança em relação à 0.1.0: lê o arquivo real de localidades do Censo 2022 do IBGE, com a categoria.
 
 Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a escrita do nome, o tipo, a posição, a repetição, os atributos, o que falta e a concordância com carta antiga, IBGE e OpenStreetMap. Não usa aprendizado de máquina: um modelo que enxerga imagens lê a carta e decide, e o código em Python do QGIS compara e desenha.
 
@@ -71,7 +73,8 @@ Cópias dos bancos das duas folhas do teste do executor (379 km², 79 topônimos
 ## Limites
 
 - Sem carta antiga e sem IBGE, o revisor quase não vê nome que falta: o OpenStreetMap trouxe 12 dos 53 nomes de uma das folhas.
-- O IBGE foi testado só com pontos simulados.
+- Com o IBGE real (Censo 2022) na folha de Luzimangues, os 3 lugares do arquivo casaram com o banco sem gerar suspeita falsa. Os erros plantados foram testados sem o IBGE.
+- Leia a carta antiga junto. Só com o IBGE, quase todo topônimo da cidade aparece como "nenhuma fonte lida traz este nome", porque o arquivo tem poucos lugares.
 - Rodou no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG.
 
 ## Regras, licenças e créditos
