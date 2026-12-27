@@ -41,6 +41,15 @@ Todos os agentes, executores e revisores, seguem estas regras:
   3. dados não oficiais, como OpenStreetMap e Google Buildings.
 - **OpenStreetMap só para consulta.** Por causa da licença (ODbL), o agente o consulta apenas para tirar dúvidas. **Nenhuma geometria do OpenStreetMap é copiada.** Ela serve de referência visual, e o agente desenha a feição sobre a imagem.
 
+## Conferência final do executor
+
+Ao terminar, todo executor roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontam:
+
+1. **Geometrias inválidas**, com vértices duplicados e problemas parecidos.
+2. **Vértices não compartilhados.** O agente insere os que faltam.
+
+Os revisores não rodam essas rotinas, porque não modificam as feições.
+
 ## Exemplos
 
 ### Via de deslocamento
