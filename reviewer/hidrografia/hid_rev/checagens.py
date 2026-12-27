@@ -732,16 +732,12 @@ class Checagens:
                     self._ap("F04", "confirmar", T.alisa(q, 1), [], f"Vale no MDT com mata e sem trecho de drenagem, {L:.0f} m", tipo="l")
 
     # =============================================================== fonte
-    def _ch_ana(self, camada, campo):
+    def _ch_ana(self, camada, campo, fonte):
+        """Rio da fonte sem trecho. Os nomes que a fonte dá ficam guardados; quem compara é _ch_nomes, com todas as fontes."""
         D = self._de("D")
         L = [(p, n) for p, n, _ in self._linhas_fonte(camada, campo) if n]
         feitos, _ = self._nome_por_perto(L, {k: f["geom"][0] for k, f in D.items()}, 150.0)
-        for k, n in feitos.items():
-            tem = D[k]["at"].get("nome")
-            if tem and N.chave(tem) != N.chave(n):
-                self._ap("F02", "confirmar", self._meio(k), [k], f'nome: "{tem}"; na ANA é "{n}"', "nome")
-            elif not tem:
-                self._ap("F02", "confirmar", self._meio(k), [k], f'nome: vazio; na ANA é "{n}"', "nome")
+        self.est.setdefault("nomes_fontes", {})[fonte] = feitos
         dist, area = self.par["fonte_max_m"]["valor"], self._area()
         nossa = QgsGeometry.unaryUnion([linha(f["geom"][0]).buffer(dist, 6) for f in D.values()] + [self._geo(k).buffer(50, 6) for k in self._de("M")]) if D else QgsGeometry()
         for p, n, _ in self._linhas_fonte(camada, campo):
@@ -749,7 +745,18 @@ class Checagens:
             r = r.difference(nossa) if not nossa.isEmpty() else r
             for q in partes_linha(r):
                 if comprimento(q) > 250:
-                    self._ap("F01", "confirmar", q, [], f'Rio da ANA sem trecho de drenagem: {n or "sem nome"}, {comprimento(q):.0f} m', tipo="l")
+                    self._ap("F01", "confirmar", q, [], f'Rio da fonte ({fonte}) sem trecho de drenagem: {n or "sem nome"}, {comprimento(q):.0f} m', tipo="l")
+
+    def _ch_nomes(self):
+        """Nome do banco contra o da fonte de maior prioridade que nomeia o trecho: dado oficial, carta antiga, dado não oficial."""
+        fontes = sorted(self.est.get("nomes_fontes", {}).items(), key=lambda x: -N.nivel(x[0]))
+        for k, f in self._de("D").items():
+            ditos = [(q, d[k]) for q, d in fontes if k in d]
+            tem = f["at"].get("nome")
+            if not ditos or tem and N.chave(tem) == N.chave(ditos[0][1]):
+                continue
+            outros = [f'{q}: "{n}"' for q, n in ditos[1:] if N.chave(n) != N.chave(ditos[0][1])]
+            self._ap("F02", "confirmar", self._meio(k), [k], f'nome: ' + (f'"{tem}"' if tem else "vazio") + f'; na fonte {ditos[0][0]} é "{ditos[0][1]}"' + (f' (prioridade sobre {", ".join(outros)})' if outros else ""), "nome")
 
     def _ch_massas_ana(self, camada):
         c = self._camada(camada)

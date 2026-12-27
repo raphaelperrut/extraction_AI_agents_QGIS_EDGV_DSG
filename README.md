@@ -12,7 +12,7 @@ Cada agente cuida de uma subfase da extração.
 |---|---|---|
 | Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
-| Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
+| Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
@@ -210,9 +210,19 @@ O agente acha os vales no modelo digital de terreno (MDT) e leva a linha para a 
 
 ![Tabela de atributos das demais feições de Lajeado](docs/figuras/hidrografia_executor_tabela_outras_lajeado.png)
 
+**Conferência final com o DSGTools.** A extração acima é da versão 0.1; as rotinas rodaram com a 0.2.0. Cada par mostra quantos pontos elas acusaram e quantos sobraram depois da correção:
+
+| | Ribeirão Taquaruçu, 24,6 km² | Lajeado, 19,4 km² |
+|---|---|---|
+| Geometria inválida | 0 e 0 | 0 e 0 |
+| Vértice não compartilhado em interseção | 20 e 0 | 86 e 0 |
+| Vértice não compartilhado em segmento | 100 e 7 | 353 e 3 |
+
+Os 10 pontos que sobraram ficam para o agente redesenhar. A prioridade entre as fontes de nomes só foi testada com camadas simuladas.
+
 #### Revisor
 
-Os erros foram inseridos de propósito. As flags estão em laranja.
+Os erros foram inseridos de propósito. As flags estão em laranja. O teste é da versão 0.1.0; a 0.2.0 só mudou a comparação de nomes com as fontes.
 
 **Ribeirão Taquaruçu.** O revisor achou os 35 erros inseridos.
 

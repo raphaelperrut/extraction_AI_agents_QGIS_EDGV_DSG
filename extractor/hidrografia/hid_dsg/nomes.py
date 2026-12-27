@@ -43,6 +43,27 @@ def padrao(camada):
     return {a["nome"]: (fixo.get(a["nome"], A_PREENCHER) if a["obrigatorio"] else None) for a in camada["atributos"]}
 
 
+OFICIAL = {"ana", "bho", "bho2017", "snirh", "ibge", "bcim", "bc250", "bc100", "bc25", "dnit", "snv", "oficial"}
+SEM_NIVEL = {"imagem", "mdt", "regra", "padrao", "decisao", "calculada", "banco"}
+
+
+def nivel(fonte):
+    """Prioridade da fonte de um atributo: 4 operador, 3 dado oficial, 2 carta antiga do Exército, 1 dado não oficial, 0 o que não é fonte de dados (imagem, MDT, regra).
+
+    Fonte que não se reconhece conta como não oficial.
+    """
+    t = re.findall(r"[a-z0-9]+", "".join(x for x in unicodedata.normalize("NFD", str(fonte or "").lower()) if not unicodedata.combining(x)))
+    if not t or t[0] in SEM_NIVEL and not {"ibge", "ana", "dnit"} & set(t):
+        return 0
+    if t[0] == "operador":
+        return 4
+    if "nao" in t or "osm" in t or "openstreetmap" in t:
+        return 1
+    if {"carta", "cartas"} & set(t) and "ibge" not in t:
+        return 2
+    return 3 if OFICIAL & set(t) else 1
+
+
 def chave(n):
     """Nome sem acento, espaço nem caixa, para comparar."""
     return "".join(x for x in unicodedata.normalize("NFD", str(n or "").lower()) if x.isalnum())

@@ -15,10 +15,11 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QMetaType, QRectF
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen
 
+from . import dsgtools as R
 from . import imagem as V
 from . import nomes as N
 from . import relevo as T
-from .base import GEO, Tarefa, busca, caixa_texto, imagem_de, leia, limpo, matriz
+from .base import GEO, SO_CONSULTA, Tarefa, busca, caixa_texto, e_osm, imagem_de, leia, limpo, matriz
 from .insumos import ANA, ANA_MASSAS, CLASSES, COM_FLUXO, TIPO, Insumos, area_de, dec, linha, partes_area, partes_linha, poligono
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
 
@@ -44,7 +45,7 @@ class Hidro(Insumos, Tarefa):
         self.est = dict(area=None, crs=None, imagem=None, destino={}, modelo="2.0", vistas={}, registro=[], excluidas=[], exclui_ids={}, justificados={},
                         mdt=None, fontes={})
         self.rede, self.fe, self.cn, self.prox = Rede(), {}, [], 1
-        self._g = None
+        self._g, self._mantidos = None, []
         if os.path.exists(self._arq("estado.json")):
             with open(self._arq("estado.json"), encoding="utf-8") as f:
                 self.est.update(json.load(f))
@@ -152,14 +153,16 @@ class Hidro(Insumos, Tarefa):
         self._guardar("criar_banco", caminho=caminho, modelo=f'{m["modelo"]} {m["versao"]}')
         return dict(caminho=caminho, modelo=f'{m["modelo"]} {m["versao"]}', camadas=[p[0] for p in planos])
 
-    def definir(self, imagem=None, area=None, banco=None):
+    def definir(self, imagem=None, area=None, banco=None, teste=False):
         """Diz com que imagem, área e banco trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da camada, arquivo local ou WMS. O Google Satellite é recusado, salvo com teste=True, a pedido do operador. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: nome de uma camada qualquer do banco de destino; as de hidrografia abertas no projeto e do mesmo banco são achadas pelo nome.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            erro = self._usa_imagem(imagem, teste)
+            if erro:
+                return erro
         if area is not None and not self._le_area(area):
             return dict(erro="Área vazia.")
         if banco:
@@ -183,7 +186,8 @@ class Hidro(Insumos, Tarefa):
         return dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self.est["imagem"], mdt=self.est["mdt"],
                     trechos=len(self.rede.arestas), km=round(sum(comprimento(self.rede.pts(e)) for e in self.rede.arestas) / 1000, 2),
                     outras=dict(collections.Counter(f["letra"] for f in self.fe.values())), curvas=len(self.cn), janelas=j.get("total"), janelas_por_ver=j.get("por_ver"),
-                    por_preencher=len(self._faltando()), camadas_destino=len(self.est["destino"]))
+                    por_preencher=len(self._faltando()), camadas_destino=len(self.est["destino"]),
+                    **(dict(aviso=self._aviso_teste()) if self._aviso_teste() else {}))
 
     # ================================================= imagem e caminho
     def _custo(self, l0, l1, c0, c1):
@@ -708,7 +712,12 @@ class Hidro(Insumos, Tarefa):
         return None
 
     # ============================================================ atributos
-    def _atribui(self, k, novos, fonte):
+    def _atribui(self, k, novos, fonte, lote=False):
+        """Grava os valores respeitando a prioridade: dado oficial, carta antiga do Exército, dado não oficial.
+
+        Valor de fonte mais forte fica, e a divergência vai para o relatório. Vazio limpa em qualquer caso. lote=True (nomes de
+        uma camada inteira): valor do banco, de origem desconhecida, só cede a dado oficial, e entre fontes iguais fica a primeira.
+        """
         d, r = {a["nome"]: a for a in self._def(k)["atributos"]}, self._item(k)
         for n, v in novos.items():
             if n == "observacao":
@@ -723,11 +732,37 @@ class Hidro(Insumos, Tarefa):
             if n == "observacao":
                 r["observacao"] = v
                 continue
-            r["at"][n], r["fonte"][n] = N.nome_proprio(v) if n == "nome" else v, fonte
+            v = N.nome_proprio(v) if n == "nome" else v
+            tem, de = r["at"].get(n), r["fonte"].get(n)
+            if v is not None and tem is not None and de and str(tem) != str(v):
+                a, b = N.nivel(de), N.nivel(fonte)
+                if lote and de == "banco":
+                    a = 2.5
+                fica = a > b and (n == "nome" or b > 0) or lote and a == b and de != fonte
+                mesmo = n == "nome" and N.chave(tem) == N.chave(v)
+                if not mesmo and (fica or a > 0):
+                    x = dict(id=k, atributo=n, ficou=tem if fica else v, fonte=de if fica else fonte, preterido=v if fica else tem, fonte_preterida=fonte if fica else de)
+                    d = self.est.setdefault("divergencias", [])
+                    if x not in d:
+                        d.append(x)
+                    if fica:
+                        self._mantidos.append(x)
+                if fica:
+                    continue
+            r["at"][n], r["fonte"][n] = v, fonte
         return None
 
+    def divergencias(self):
+        """Atributos em que as fontes discordam, com o que ficou pela ordem de prioridade."""
+        return [x for x in self.est.get("divergencias", []) if self._item(x["id"]) and str(self._item(x["id"])["at"].get(x["atributo"])) == str(x["ficou"])]
+
     def atribuir(self, ids, fonte="imagem", **atributos):
-        """Preenche atributos. fonte: "imagem", "ana", "carta antiga", "mdt", "pesquisa"... É o que o relatório vai citar."""
+        """Preenche atributos. fonte: "imagem", "mdt", "ana", "ibge", "dnit", "carta antiga", "osm", "pesquisa", "operador"... É o que o relatório vai citar.
+
+        Prioridade: dado oficial (ANA, IBGE, DNIT), carta antiga do Exército, dado não oficial. Valor de fonte mais forte não é trocado:
+        volta em "mantidos". "operador" vale mais que todas; use só quando o operador decidiu.
+        """
+        self._mantidos = []
         ids = ids if isinstance(ids, (list, tuple, set)) else [ids]
         for k in ids:
             if self._item(k) is None:
@@ -736,7 +771,7 @@ class Hidro(Insumos, Tarefa):
             if r:
                 return r
         self._guardar("atribuir", ids=list(ids), atributos=atributos, fonte=fonte)
-        return dict(feicoes=len(ids))
+        return dict(feicoes=len(ids), **(dict(mantidos=self._mantidos, aviso="Ficou o valor da fonte de maior prioridade.") if self._mantidos else {}))
 
     def justificar(self, ids, motivo):
         """Registra por que uma pendência da validação fica como está (ilha sem nome em nenhuma fonte, por exemplo)."""
@@ -815,11 +850,21 @@ class Hidro(Insumos, Tarefa):
         cont = collections.Counter(str(limpo(f[campo]) or "sem nome") for f in c.getFeatures()) if campo else {}
         return dict(camada=c.id(), feicoes=c.featureCount(), campo_nome=campo, nomes=dict(cont.most_common(40)), campos=n, proximo="nomes_da_fonte(camada, campo)")
 
-    def nomes_da_fonte(self, camada, campo, fonte="ana", distancia=150.0):
+    def nomes_da_fonte(self, camada, campo, fonte=None, distancia=150.0):
         """Passa o nome do rio para os trechos que correm junto da linha da fonte. A geometria da fonte não é copiada: ela é de escala menor.
 
-        Serve para a ANA e para vetores de carta antiga. Carta antiga em imagem: olhe com ver(base="camada") e use atribuir(nome=...).
+        fonte: "ana", "ibge", "carta antiga"...; só pode faltar se a camada for a da ANA. A ordem das chamadas não importa: vale a
+        prioridade das fontes, e o que diverge volta em "divergencias". Camada do OpenStreetMap é recusada. Carta antiga em imagem: olhe com ver(base="camada") e use atribuir(nome=...).
         """
+        c = self._camada(camada)
+        if e_osm(c) or fonte and re.search(r"(?<![a-z])osm(?![a-z])|openstreetmap", fonte, re.I):
+            return dict(erro=SO_CONSULTA)
+        if not fonte:
+            if c.id() != self.est["fontes"].get("ana") and campo.lower() != "noriocomp":
+                return dict(erro='Diga a fonte: "ibge", "carta antiga"... Ela define a prioridade do nome.')
+            fonte = "ana"
+        self._mantidos = []
+        antes_d = len(self.est.get("divergencias", []))
         L = [(p, n) for p, n, _ in self._linhas_fonte(camada, campo) if n]
         feitos, duvida = self._nome_por_perto(L, {e: self.rede.pts(e) for e in self.rede.arestas}, distancia)
         # um rio não muda de nome num pedaço: completa buracos entre trechos com o mesmo nome
@@ -836,12 +881,12 @@ class Hidro(Insumos, Tarefa):
                     feitos[e] = (antes & depois).pop()
                     mudou = True
         for e, n in feitos.items():
-            self._atribui(e, dict(nome=n), fonte)
-        self._guardar("nomes_da_fonte", camada=self._camada(camada).name(), trechos=len(feitos))
+            self._atribui(e, dict(nome=n), fonte, lote=True)
+        self._guardar("nomes_da_fonte", camada=c.name(), fonte=fonte, trechos=len(feitos))
         achados = {n for n in feitos.values()}
         area = self._area()
         faltou = sorted({n for p, n in L if n not in achados and linha(p).intersects(area)})
-        return dict(trechos=len(feitos), nomes={n: [e for e, x in feitos.items() if x == n] for n in sorted(achados)}, duvida=duvida, nomes_sem_trecho=faltou)
+        return dict(trechos=len(feitos), mantidos=len(self._mantidos), divergencias=self.est.get("divergencias", [])[antes_d:], nomes={n: [e for e, x in feitos.items() if x == n] for n in sorted(achados)}, duvida=duvida, nomes_sem_trecho=faltou)
 
     # =============================================================== curvas
     def usar_curvas(self, camada="elemnat_curva_nivel_l", campo="cota"):
@@ -1459,6 +1504,8 @@ class Hidro(Insumos, Tarefa):
         fon = self.est["fontes"]
         if not camada and fon.get("ana") and not QgsProject.instance().mapLayer(fon["ana"]) and os.path.exists(fon.get("ana_arquivo", "")):
             self.usar_ana(fon["ana_arquivo"])  # a camada foi fechada no projeto
+        if camada and e_osm(self._camada(camada)):
+            return dict(erro=SO_CONSULTA)
         camada = camada or (fon.get("ana") if QgsProject.instance().mapLayer(fon.get("ana") or "") else None)
         if camada:
             nossa = QgsGeometry.unaryUnion([self._geo(e).buffer(folga, 6) for e in self.rede.arestas] + [self._geo(k).buffer(30, 6) for k in self._massas()])
@@ -1549,6 +1596,8 @@ class Hidro(Insumos, Tarefa):
                         q.setAttribute(a, x if x is not None else NULL)
                 u = ids.get(str(k)) or str(uuid.uuid4())
                 ids[str(k)] = u
+                if isinstance(k, int) or k in self.fe:
+                    self.est.setdefault("procedencia", {})[u] = {a: [at.get(a), o] for a, o in self._item(k)["fonte"].items()}
                 q.setAttribute("id", u)
                 if "geocodigo" in nomes:
                     q.setAttribute("geocodigo", (self._item(k) or {}).get("geocodigo") or u if isinstance(k, int) or k in self.fe else u)
@@ -1562,11 +1611,54 @@ class Hidro(Insumos, Tarefa):
                 return dict(erro=f"O QGIS recusou as feições em {n}.")
             c.endEditCommand()
             cont[n] = len(fs)
-            if salvar and not c.commitChanges():
-                return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self.est.update(gravadas=dict(ids_novos), exclui_ids={})
+        rot = self.rotinas_dsgtools()
+        if salvar:
+            for n in self.est["destino"]:
+                c = self._camada(self.est["destino"][n])
+                if c.isEditable() and not c.commitChanges():
+                    return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes=dict(cont), salvo=salvar, pendencias=pend)
-        return dict(feicoes=dict(cont), salvo=salvar, pendencias=pend, camadas_ausentes=falta, relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes=dict(cont), salvo=salvar, pendencias=pend, dsgtools=rot, camadas_ausentes=falta, relatorio=self.relatorio()["arquivo"],
+                    **(dict(aviso=self._aviso_teste()) if self._aviso_teste() else {}))
+
+    def rotinas_dsgtools(self, corrigir=True):
+        """Roda nas camadas do banco, dentro da área, as duas rotinas finais do DSGTools e corrige o que elas acusam.
+
+        Geometria inválida e vértice repetido; vértice não compartilhado, nas interseções e nos segmentos em comum. As curvas de nível
+        só entram na primeira. gravar() já chama esta função. O que sobrar em "onde" é para olhar, corrigir à mão e gravar de novo.
+        """
+        if not R.disponivel():
+            self.est["dsgtools"] = dict(aviso=R.FALTA)
+            self._grava_estado()
+            return self.est["dsgtools"]
+        cams = [self._camada(i) for i in self.est["destino"].values()]
+        try:
+            r = R.Rotinas(cams, lambda c: self._em(c.crs())).tudo(corrigir)
+        except Exception as x:
+            r = dict(aviso=f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300] if str(x).strip() else type(x).__name__}. As rotinas finais não terminaram.")
+        if corrigir:
+            self._ids_repetidos(cams)
+        self.est["dsgtools"] = r
+        self._guardar("rotinas_dsgtools", **{k: v for k, v in r.items() if k != "onde"})
+        return r
+
+    def _em(self, crs):
+        g = QgsGeometry.fromWkt(self.est["area"]).densifyByDistance(0.0005)
+        g.transform(self._tr(GEO, crs))
+        return g
+
+    def _ids_repetidos(self, cams):
+        """A correção do DSGTools pode partir uma feição em duas com o mesmo id: a segunda ganha outro e fica na conta do agente."""
+        for c in cams:
+            i, meus, vistos = c.fields().indexOf("id"), (self.est.get("gravadas") or {}).get(c.name(), []), set()
+            for f in sorted(c.getFeatures(QgsFeatureRequest().setFlags(QgsFeatureRequest.Flag.NoGeometry)), key=lambda f: -f.id()) if i >= 0 and c.isEditable() else ():
+                u = str(limpo(f["id"]) or "")
+                if u in vistos and u in meus:
+                    novo = str(uuid.uuid4())
+                    c.changeAttributeValue(f.id(), i, novo)
+                    meus.append(novo)
+                vistos.add(u)
 
     def _na_moldura(self, g, crs, t):
         """Transforma e põe na linha exata da moldura os vértices que foram cortados nela."""
@@ -1608,7 +1700,8 @@ class Hidro(Insumos, Tarefa):
                     if x in c.fields().names() and limpo(f[x]):
                         extra[x] = f[x]
                 exc.setdefault(n, []).append(str(f["id"]))
-                fonte = {a: "banco" for a in at}
+                de = self.est.get("procedencia", {}).get(str(f["id"]), {})  # gravado por esta pasta e não mexido depois: a fonte continua conhecida
+                fonte = {a: de[a][1] if a in de and str(de[a][0]) == str(v) else "banco" for a, v in at.items()}
                 pp = [[(q.x(), q.y()) for q in g.asMultiPoint()][0] if g.isMultipart() else (g.asPoint().x(), g.asPoint().y())] if d["geom"] == "p" else partes_linha(g) if d["geom"] == "l" else partes_area(g)
                 for i, p in enumerate(pp):
                     if d["letra"] == "D":
@@ -1685,7 +1778,9 @@ class Hidro(Insumos, Tarefa):
         """relatorio.md na pasta de trabalho."""
         v, s, c, co = self.validar(), self.situacao(), self.completude(), self.est.get("coerencia") or {}
         a = self._area().area() / 1e6
-        t = ["# Relatório da extração de hidrografia", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(a)} km².',
+        im = QgsProject.instance().mapLayer(self.est["imagem"] or "")
+        t = ["# Relatório da extração de hidrografia", ""] + ([f"**{self._aviso_teste()}**", ""] if self._aviso_teste() else []) + [
+             f'Imagem: {im.name() if im else "não está aberta no projeto"}.', f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(a)} km².',
              f'Trechos de drenagem: {s["trechos"]}, {dec(s["km"], 2)} km. Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', ""]
         t += ["## Outras feições", "", "| Código | Camada | Nome | Tipo | Medida |", "|---|---|---|---|---|"]
         for k, f in self.fe.items():
@@ -1700,8 +1795,18 @@ class Hidro(Insumos, Tarefa):
                   f'Indício de mata (0 a 100): {co["mata_na_linha"]} na linha e {co["mata_a_80_m"]} a 80 m dela.']
         t += ["", "## Atributos preenchidos", "", "| Camada | Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|---|"]
         t += [f'| {x["camada"]} | {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
+        t += ["", "## Fontes que discordam", "", "Prioridade nos atributos: dado oficial (ANA, IBGE, DNIT), carta antiga do Exército, dado não oficial. A geometria é a da imagem.", ""]
+        t += [f'- {x["id"]}, {x["atributo"]}: ficou "{x["ficou"]}" ({x["fonte"]}); preterido "{x["preterido"]}" ({x["fonte_preterida"]})' for x in self.divergencias()] or ["Nenhuma."]
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. Valores incomuns a confirmar: {v["incomuns"]}. Pendências justificadas: {v["justificados"]}.', ""]
         t += [f'- {x["tipo"]}: {x["descricao"]} ({x["n"]})' for x in v["resumo"]] + [f"- {k} justificado: {x}" for k, x in self.est["justificados"].items()]
+        t += ["", "## Rotinas finais do DSGTools", ""]
+        r = self.est.get("dsgtools")
+        if not r or "aviso" in r:
+            t.append((r or {}).get("aviso", "Ainda não rodaram: gravar() as chama."))
+        else:
+            x, u = r["sobraram"], ["geometrias_invalidas", "vertices_intersecoes", "vertices_segmentos"]
+            t += ["| Rotina | Acusou | Sobrou |", "|---|---|---|"] + [f"| {a} | {r[k]} | {x[k]} |" for a, k in zip(("Geometria inválida ou vértice repetido", "Vértice não compartilhado nas interseções", "Vértice não compartilhado em segmentos"), u)]
+            t += [""] + [f'- Por corrigir: {q["motivo"]}, em {q["ponto"][0]}, {q["ponto"][1]}' for q in r["onde"]]
         t += ["", "## Completude", ""] + [f'- Retirado: {k} ({n}, {c["retiradas_m"][k]} m)' for k, n in c["retiradas"].items()]
         if c.get("fonte"):
             f = c["fonte"]
