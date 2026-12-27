@@ -25,3 +25,5 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Atributos e domínios no mesmo arquivo, de dsgoficial/modelagens, sob a Apache License 2.0 (texto em `LICENSE-APACHE-2.0.txt`). Convertidos e reduzidos à classe infra_via_deslocamento_l.
+
+OpenStreetMap: © contribuidores do OpenStreetMap, sob a Open Database License (ODbL). O pacote não traz dados dele. Quando o operador pede, o agente o consulta para tirar dúvida; a geometria não é copiada nem ajustada, nem para as flags. O arquivo da consulta (`osm.json`) fica na pasta de trabalho e continua sob a ODbL.

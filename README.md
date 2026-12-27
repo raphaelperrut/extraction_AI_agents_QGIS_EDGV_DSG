@@ -10,7 +10,7 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.2.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.1.2, em teste](extractor/hidrografia/LEIA-ME.md) | [0.1.2, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.3.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.3.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -92,19 +92,21 @@ Cada flag traz a descrição do erro e a via a corrigir. A tabela mostra as 37 f
 
 ![Tabela das flags do revisor nas camadas aux_revisao_p, aux_revisao_l e aux_revisao_a](docs/figuras/revisor_tabela_flags.png)
 
-**Serra do Mar e Cubatão/SP.** O teste da versão 0.2.0 inclui viadutos, túneis, dutos e demais transportes. O revisor achou 66 dos 68 erros inseridos, em 3,55 km². O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e as regras foram ajustadas nos mesmos bancos.
+**Serra do Mar e Cubatão/SP.** O teste da versão 0.3.0 inclui viadutos, túneis, dutos e demais transportes. O revisor achou 67 dos 70 erros inseridos, em 3,55 km². O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e as áreas já eram conhecidas de outro teste.
+
+O OpenStreetMap entrou só no fim, como consulta: quando ele indica uma via que falta, o revisor marca um retângulo onde olhar, sem copiar a linha. As vias e os dutos ao fundo das figuras são do executor 0.2.0, que ainda ajustava linhas do OpenStreetMap.
 
 ![Flags do revisor na Serra do Mar](docs/figuras/via_revisor_flags_serra.jpg)
 
-![Seis casos da Serra do Mar vistos de perto, com viadutos, um duto e uma via](docs/figuras/via_revisor_exemplos_serra.jpg)
+![Seis casos da Serra do Mar vistos de perto](docs/figuras/via_revisor_exemplos_serra.jpg)
 
-![Tabela com as 30 flags da Serra do Mar](docs/figuras/via_revisor_tabela_flags_serra.png)
+![Tabela com as 28 flags da Serra do Mar](docs/figuras/via_revisor_tabela_flags_serra.png)
 
 ![Flags do revisor em Cubatão](docs/figuras/via_revisor_flags_cubatao.jpg)
 
-![Nove casos de Cubatão vistos de perto, com dutos, funiculares e uma passarela que faltava](docs/figuras/via_revisor_exemplos_cubatao.jpg)
+![Nove casos de Cubatão vistos de perto, com dutos, passarelas e uma passagem que talvez falte](docs/figuras/via_revisor_exemplos_cubatao.jpg)
 
-![Tabela com as 49 flags de Cubatão](docs/figuras/via_revisor_tabela_flags_cubatao.png)
+![Tabela com as 50 flags de Cubatão](docs/figuras/via_revisor_tabela_flags_cubatao.png)
 
 ### Ferrovia
 

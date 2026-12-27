@@ -510,18 +510,24 @@ class Transportes:
             return {"runway": ("infra_pista_pouso_l", {9}), "taxiway": ("infra_pista_pouso_l", {10}), "helipad": ("infra_pista_pouso_p", {11})}[t["aeroway"]]
         return None
 
-    def comparar_transportes(self, camada=None, destino=None, campo_tipo=None):
+    def comparar_transportes(self, camada=None, destino=None, campo_tipo=None, origem=None, nome=None, campo_nome=None, so=None):
         """O que a fonte tem e falta no banco, além das vias: dutos, teleféricos, balsas, calçadões.
 
-        Sem camada, usa o osm.json. Com camada (dutos da ANP ou da EPE, por exemplo), informe destino, a camada EDGV correspondente,
-        e campo_tipo, se houver um campo já com o código EDGV do tipo. Tudo vira apontamento A CONFIRMAR.
+        Com camada (dutos da ANP ou da EPE, por exemplo), informe destino, a camada EDGV correspondente, e origem: "oficial", "carta" ou "outra".
+        campo_tipo e campo_nome aceitam campo, expressão ou (campo, {valor: código}). Tudo vira apontamento A CONFIRMAR.
+        Sem camada, usa a consulta ao OpenStreetMap; chame por consultar_osm().
         """
+        o = self._origem(camada, origem, nome)
+        if isinstance(o, dict):
+            return o
+        origem, peso, fonte = o
+        nao_oficial, dito = "; fonte não oficial, confirmar" if peso == 3 else "", {}
         if camada is None:
             lista = [(p, t, d) for p, t in self._linhas_fonte(None, None) for d in [self._do_osm(t)] if d]
         else:
             if destino not in CAMADAS:
                 return dict(erro="Informe destino: " + ", ".join(CAMADAS))
-            lista = [(p, t, (destino, {int(t["edgv"])} if str(t.get("edgv", "")).isdigit() else None)) for p, t in self._linhas_fonte(camada, dict(edgv=campo_tipo) if campo_tipo else None)]
+            lista = [(p, t, (destino, {int(t["edgv"])} if str(t.get("edgv", "")).isdigit() else None)) for p, t in self._linhas_fonte(camada, {k: v for k, v in (("edgv", campo_tipo), ("name", campo_nome)) if v})]
         out, fora = [], 0.0
         por = collections.defaultdict(list)
         for p, t, d in lista:
@@ -551,11 +557,18 @@ class Transportes:
                     if (j - k) * L / n >= 15:
                         faltas.append((C.recorta(p, L * k / n, L * j / n), t, tipos))
                     k = max(j, k + 1)
+                k = votos.most_common(1)[0][0] if votos else None
+                if k and votos[k] > .5 * n and t.get("name") and dest != "infra_mobilidade_urbana_l":
+                    dito[(k, "nome")] = t["name"]
+                    if F[k]["at"].get("nome") != t["name"] and N.chave(F[k]["at"].get("nome")) != N.chave(t["name"]) and "nome" in F[k]["at"] and self._dentro(C.meio(F[k]["pts"])) \
+                            and not any(y["vias"] == [k] and y.get("campo") == "nome" for y in out):
+                        out.append(dict(cod="F06", grav="confirmar", tipo="p", geom=C.meio(F[k]["pts"]), vias=[k], campo="nome", desc=f"nome: {F[k]['at'].get('nome') or 'vazio'}; {fonte} diz {t['name']}{nao_oficial}"))
                 if votos and tipos:
-                    k = votos.most_common(1)[0][0]
                     x = F[k]["at"].get("tipo")
-                    if votos[k] > .5 * n and x not in tipos and not any(y["cod"] == "F06" and y["vias"] == [k] for y in out) and self._dentro(C.meio(F[k]["pts"])):
-                        out.append(dict(cod="F06", grav="confirmar", tipo="p", geom=C.meio(F[k]["pts"]), vias=[k], campo="tipo", desc=f"tipo: {x}; a fonte diz {' ou '.join(map(str, sorted(tipos)))}"))
+                    if votos[k] > .5 * n:
+                        dito[(k, "tipo")] = min(tipos)
+                    if votos[k] > .5 * n and x not in tipos and not any(y["cod"] == "F06" and y["vias"] == [k] and y["campo"] == "tipo" for y in out) and self._dentro(C.meio(F[k]["pts"])):
+                        out.append(dict(cod="F06", grav="confirmar", tipo="p", geom=C.meio(F[k]["pts"]), vias=[k], campo="tipo", desc=f"tipo: {x}; {fonte} diz {' ou '.join(map(str, sorted(tipos)))}{nao_oficial}"))
             liga = lambda a, b: a[2] == b[2] and any(math.dist(x, y) < 25 for x in (a[0][0], a[0][-1]) for y in (b[0][0], b[0][-1]))
             for g in C._junta(faltas, liga):
                 nome = chama(dict(camada=dest, at=dict(tipo=min(g[0][2]) if g[0][2] else None)))
@@ -569,8 +582,7 @@ class Transportes:
                 for p, t, tipos in g:
                     enterrado = dest == "infra_trecho_duto_l" and (t.get("location") == "underground" or t.get("layer", "0").startswith("-"))
                     out.append(dict(cod="F05", grav="confirmar", tipo="l", geom=p, vias=[], desc=(f"Falta {nome}" + (f" (tipo {' ou '.join(map(str, sorted(tipos)))})" if tipos else "") +
-                                    f": {t.get('name') or 'sem nome na fonte'}, cerca de {C.comprimento(p):.0f} m" + ("; subterrâneo, conferir pela faixa ou por outra fonte" if enterrado else ""))[:230]))
-        velhos = [x for x in self.est["ap"] if x["cod"] in ("F05", "F06") and x["origem"] == "regra"]
-        self._entra(out + ([dict(x) for x in velhos] if camada is not None else []), ("F05", "F06"))
-        self._guardar("comparar_transportes", fonte=str(camada or "osm.json"), linhas=len(lista), apontamentos=len(out))
-        return dict(linhas_da_fonte={k: len(v) for k, v in por.items()}, apontamentos=dict(collections.Counter(x["cod"] for x in out)), menor_que_o_minimo_m=round(fora))
+                                    f": {t.get('name') or 'sem nome na fonte'}, cerca de {C.comprimento(p):.0f} m em {fonte}" + ("; subterrâneo, conferir pela faixa ou por outra fonte" if enterrado else ""))[:230]))
+        self._entra_fonte(out, ("F05", "F06"), fonte, peso, dito, so)
+        self._guardar("comparar_transportes", fonte=fonte, origem=origem, linhas=len(lista), apontamentos=len(out))
+        return dict(fonte=fonte, origem=origem, linhas_da_fonte={k: len(v) for k, v in por.items()}, apontamentos=dict(collections.Counter(x["cod"] for x in self.est["ap"] if x.get("fonte") == fonte and x["sit"] == "triar" and x["cod"] in ("F05", "F06"))), menor_que_o_minimo_m=round(fora))
