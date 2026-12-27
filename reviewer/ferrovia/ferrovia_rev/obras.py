@@ -11,7 +11,7 @@ TUNEL, SOB_VIA, PONTES, VIADUTO = 101, 102, (201, 202, 203, 204, 205), (301, 302
 OBRAS = (TUNEL, SOB_VIA) + PONTES + VIADUTO
 NAO_E_VIA = {"proposed", "construction", "abandoned", "razed", "platform", "corridor", "elevator", "bus_stop", "rest_area", "services"}
 RIO = {"river", "canal"}
-CLASSES = dict(motorway="rodovia", trunk="rodovia", primary="rodovia ou avenida", secondary="rodovia ou avenida", tertiary="via coletora", unclassified="estrada", residential="rua",
+CLASSES = dict(motorway="rodovia", trunk="rodovia", primary="rodovia ou avenida", secondary="rodovia ou avenida", tertiary="via coletora", unclassified="via", residential="rua",
                living_street="rua", service="via de serviço", track="estrada de terra", path="trilha", footway="caminho de pedestre", steps="escada", cycleway="ciclovia",
                river="rio", canal="canal", stream="córrego", drain="vala", ditch="vala")
 
@@ -31,7 +31,7 @@ def sim(t, k):
 
 
 def papel(t):
-    """via, rio, corrego, agua ou None, para uma linha do OpenStreetMap que não é ferrovia."""
+    """via, rio, corrego, agua ou None, para uma linha do entorno que não é ferrovia."""
     if t.get("highway") and t["highway"] not in NAO_E_VIA and t.get("area") != "yes":
         return "via"
     if t.get("waterway") in RIO or t.get("natural") == "water" and t.get("water") in (None, "river", "lake", "reservoir", "canal"):
@@ -59,6 +59,30 @@ def entorno(elementos, e_ferrovia, folga=0.0006):
     ficam = [w for w in vias if papel(w.get("tags", {})) and any(q in cel for q in pontos(w))]
     usados = {n for w in ficam for n in w["nodes"]}
     return dict(elements=[nos[n] for n in usados if n in nos] + ficam)
+
+
+def camadas_do_entorno(lista, tr, crs, caixa):
+    """[(pontos, tags, [])] das vias e águas de camadas do projeto. lista: [dict(id, tipo)]; caixa: QgsRectangle em crs."""
+    from qgis.core import QgsFeatureRequest, QgsGeometry, QgsProject, QgsWkbTypes
+    out = []
+    for x in lista:
+        c = QgsProject.instance().mapLayer(x["id"])
+        if c is None:
+            continue
+        t, nomes, area = tr(c.crs(), crs), c.fields().names(), c.geometryType() == QgsWkbTypes.GeometryType.PolygonGeometry
+        for f in c.getFeatures(QgsFeatureRequest().setFilterRect(tr(crs, c.crs()).transformBoundingBox(caixa))):
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if area:
+                g = g.convertToType(QgsWkbTypes.GeometryType.LineGeometry, True)
+            nome = f["nome"] if "nome" in nomes and f["nome"] else None
+            tags = dict(highway="unclassified") if x["tipo"] == "via" else {"natural": "water"} if area else dict(waterway="stream")
+            if nome:
+                tags["name"] = str(nome)
+            for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
+                if len(p) > 1:
+                    out.append(([(q.x(), q.y()) for q in p], tags, []))
+    return out
 
 
 def _corta(a, b, c, d):

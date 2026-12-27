@@ -1,24 +1,27 @@
 # -*- coding: utf-8 -*-
-"""Comparação com o OpenStreetMap e o DNIT: o que falta, o que sobra, o que ainda não foi construído e atributos que divergem."""
+"""Comparação com as fontes, na ordem DNIT, carta antiga e, só para tirar dúvida, OpenStreetMap: o que falta, o que sobra e os atributos que divergem."""
 import collections
 import json
 import math
+import os
 import re
 
 import numpy as np
-from qgis.core import QgsBlockingNetworkRequest, QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayer, NULL
+from qgis.core import QgsBlockingNetworkRequest, QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayer, NULL
 from qgis.PyQt.QtCore import QByteArray, QUrl, QUrlQuery
+from qgis.PyQt.QtGui import QImage, QPainter
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
-from . import atributos as A, obras as O
+from . import atributos as A, fontes as F, obras as O
 from .checagens import Indice, _junta, _obra, _v, comprimento, contorno, dif_angulo, meio, ponto_em, projeta, recorta
 
 GEO = "EPSG:4674"
-AGENTE_HTTP = b"QGIS ferrovia_rev/0.2"
+AGENTE_HTTP = b"QGIS ferrovia_rev/0.3"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
 DNIT_FERROVIAS = "vgeo:vw_dif_ferrovias"
 DNIT_WFS = "https://servicos.dnit.gov.br/dnitgeo/geoserver/ows"
+DE_CARTA = ("nome", "bitola", "eletrificada", "nr_linhas", "situacao_fisica", "tipo_elemento_viario", "nome_elemento_viario")
 
 
 def _limpo(v):
@@ -44,10 +47,14 @@ def _busca(url, corpo=None):
 class Fonte:
     """Comparações com as fontes (herdada por Revisor)."""
 
-    def baixar_osm(self, folga=300):
-        """Baixa as ferrovias do OpenStreetMap da área, inclusive as planejadas, em obra e removidas, e guarda em osm.json.
+    def consultar_osm(self, duvida, folga=300):
+        """Consulta o OpenStreetMap para tirar uma dúvida que a imagem, o DNIT e as cartas não resolveram.
 
-        Traz junto as ruas, rodovias e águas perto dos trilhos (osm_entorno.json), para conferir viadutos e túneis."""
+        duvida: o que se quer saber; vai para o relatório. Depois chame comparar_fonte() de novo: o que sair daqui é só pergunta,
+        nunca erro. Diferença para o OpenStreetMap não prova nada; quem decide é a imagem. A linha dele não vai para as flags.
+        """
+        if len(str(duvida or "").strip()) < 8:
+            return dict(erro="Escreva a dúvida que a consulta vai resolver.")
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
@@ -63,12 +70,13 @@ class Fonte:
         vias = [e for e in d["elements"] if e["type"] == "way" and trem(e.get("tags", {}))]
         usados = {n for w in vias for n in w["nodes"]}
         d = dict(elements=[e for e in d["elements"] if e["type"] == "node" and e["id"] in usados] + vias)
-        for nome, x in (("osm.json", d), ("osm_entorno.json", perto)):
+        for nome, x in (("consulta_osm.json", d), ("consulta_osm_entorno.json", perto)):
             with open(self._arq(nome), "w", encoding="utf-8") as f:
                 json.dump(x, f, ensure_ascii=False)
-        self._guardar("baixar_osm", servidor=origem)
+        self.est["consultas"].append(duvida)
+        self._guardar("consultar_osm", servidor=origem, duvida=duvida)
         c = collections.Counter(A.condicao(e.get("tags", {}))[0] for e in d["elements"] if e["type"] == "way")
-        return dict(servidor=origem, linhas={k: n for k, n in c.items() if k != "fora"})
+        return dict(servidor=origem, linhas={k: n for k, n in c.items() if k != "fora"}, proximo="comparar_fonte()")
 
     @staticmethod
     def _osm_api(b, quadro=0.02):
@@ -123,8 +131,10 @@ class Fonte:
                     proximo="comparar_fonte()")
 
     def _linhas_osm(self):
-        """[(pontos em metros, tags, condição)] das ferrovias do osm.json."""
-        with open(self._arq("osm.json"), encoding="utf-8") as f:
+        """[(pontos em metros, tags, condição)] da consulta ao OpenStreetMap; vazio se não houve consulta."""
+        if not self.est["consultas"] or not os.path.exists(self._arq("consulta_osm.json")):
+            return []
+        with open(self._arq("consulta_osm.json"), encoding="utf-8") as f:
             d = json.load(f)
         t, pos, out = self._tr("EPSG:4326", self.est["crs"]), {}, []
         for e in d["elements"]:
@@ -139,57 +149,137 @@ class Fonte:
         return out
 
     def _linhas_dnit(self):
-        """[(pontos em metros, campos)] do DNIT; a linha que o DNIT der como projetada ou em obra não serve de referência."""
+        """([(pontos em metros, campos)] do DNIT, as mesmas da linha que ele dá como projetada ou em obra)."""
+        if not self.est.get("dnit"):
+            return [], []
         c = self._camada(self.est["dnit"])
-        t, out = self._tr(c.crs(), self.est["crs"]), []
+        t, out, papel = self._tr(c.crs(), self.est["crs"]), [], []
         cx = self._area().boundingBox().buffered(1500)
         for f in c.getFeatures():
             g = QgsGeometry(f.geometry())
             g.transform(t)
             g = g.intersection(QgsGeometry.fromRect(cx))
             x = {k: str(_limpo(v) or "") for k, v in f.attributeMap().items()}
-            if g.isEmpty() or A.PAPEL.search(" ".join(x.values())) or A.OBRA.search(" ".join(x.values())):
+            if g.isEmpty():
                 continue
+            onde = papel if A.PAPEL.search(" ".join(x.values())) or A.OBRA.search(" ".join(x.values())) else out
             for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
                 if len(p) > 1:
-                    out.append(([(q.x(), q.y()) for q in p], x))
+                    onde.append(([(q.x(), q.y()) for q in p], x))
+        return out, papel
+
+    def _junto(self, p, q):
+        """Distância média da linha p à linha q; soma 150 m onde os rumos não combinam."""
+        L, ds = comprimento(p), []
+        for k in range(5):
+            m, an = ponto_em(p, L * (k + .5) / 5)
+            d, _, _, a2 = projeta(m, q)
+            ds.append(d + (0 if dif_angulo(an, a2) < 37 else 150))
+        return float(np.mean(ds))
+
+    def _dnit_de(self, pts, linhas):
+        """Campos das linhas do DNIT que podem ser este trecho, a mais perto primeiro. O traçado dele é grosseiro: pode haver mais de uma."""
+        l = sorted(((d, x) for d, x in ((self._junto(pts, q), x) for q, x in linhas) if d <= self.par["distancia_dnit_m"]["valor"]), key=lambda c: c[0])
+        return [x for d, x in l if d - l[0][0] < self.par["duvida_dnit_m"]["valor"]]
+
+    def usar_carta(self, camada, campos=None):
+        """Carta antiga do Exército: vetor (EDGV) ou folha escaneada e georreferenciada, já aberta no projeto.
+
+        Vetor: comparar_fonte() usa os atributos dela onde não há dado oficial; campos traduz os nomes, ex.: {"nome": "nm_linha"}.
+        Folha escaneada: leia com ver_carta().
+        """
+        c = self._camada(camada)
+        vetor = isinstance(c, QgsVectorLayer)
+        if vetor and F.e_osm(c):
+            return dict(erro="Esta camada é do OpenStreetMap, não uma carta. Use consultar_osm(duvida).")
+        self.est["cartas"] = [x for x in self.est["cartas"] if x["id"] != c.id()] + [dict(id=c.id(), nome=c.name(), vetor=vetor, campos=campos or {})]
+        self._guardar("usar_carta", camada=c.name())
+        return dict(carta=c.name(), tipo="vetor" if vetor else "folha", proximo="comparar_fonte()" if vetor else "ver_carta(centro=(x, y))")
+
+    def usar_entorno(self, camada, tipo):
+        """Vias ("via") ou águas ("agua") de camada do projeto, oficial ou já extraída, para comparar_fonte() achar onde a ferrovia cruza algo."""
+        c = self._camada(camada)
+        if tipo not in ("via", "agua"):
+            return dict(erro='tipo é "via" ou "agua".')
+        if F.e_osm(c):
+            return dict(erro="Esta camada é do OpenStreetMap. Use consultar_osm(duvida).")
+        self.est["entorno"] = [x for x in self.est["entorno"] if x["id"] != c.id()] + [dict(id=c.id(), nome=c.name(), tipo=tipo)]
+        self._guardar("usar_entorno", camada=c.name(), tipo=tipo)
+        return dict(cruzamentos=len(self.cruzamentos()), proximo="comparar_fonte()")
+
+    def _linhas_carta(self):
+        """[(pontos em metros, atributos com nome da EDGV, nome da carta)] das cartas em vetor."""
+        out, area = [], self._area().boundingBox().buffered(300)
+        for x in self.est["cartas"]:
+            c = QgsProject.instance().mapLayer(x["id"])
+            if not x["vetor"] or c is None:
+                continue
+            t, nomes = self._tr(c.crs(), self.est["crs"]), {f.name() for f in c.fields()}
+            for f in c.getFeatures(QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(area))):
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                at = {k: _limpo(f[x["campos"].get(k, k)]) for k in DE_CARTA if x["campos"].get(k, k) in nomes}
+                for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
+                    if len(p) > 1:
+                        out.append(([(q.x(), q.y()) for q in p], {k: v for k, v in at.items() if v not in (None, "", 0, 9999, 97)}, x["nome"]))
         return out
 
-    def _dnit_de(self, pts, nomes, empresa, linhas):
-        """Campos do DNIT da linha que corresponde a este trecho, ou None.
-
-        Nome igual pesa mais que alguns metros; nomes e empresa vêm do OpenStreetMap, nunca do banco, que é o que está em revisão."""
-        L, m = comprimento(pts), None
-        for q, x in linhas:
-            ds = []
-            for k in range(5):
-                p, an = ponto_em(pts, L * (k + .5) / 5)
-                d, _, _, a2 = projeta(p, q)
-                ds.append(d + (0 if dif_angulo(an, a2) < 37 else 150))
-            d = float(np.mean(ds))
-            if d <= self.par["distancia_dnit_m"]["valor"]:
-                emp = (self.empresas.get(x.get("Concessionaria")) or {}).get("nome")
-                nota = d - 200 * (max([A.parecido(n, x.get("Linha")) for n in nomes] or [0]) >= .75) - 60 * bool(emp and emp == empresa)
-                if m is None or nota < m[0]:
-                    m = (nota, x)
-        return m[1] if m else None
+    def ver_carta(self, centro, lado=600.0, px=800):
+        """A imagem e a carta antiga lado a lado, no mesmo lugar: imagem à esquerda, carta à direita. Para ler nome e símbolo na folha."""
+        cs = [QgsProject.instance().mapLayer(x["id"]) for x in self.est["cartas"]]
+        cs = [c for c in cs if c is not None]
+        if not cs:
+            return dict(erro="Nenhuma carta aberta: usar_carta(camada).")
+        tot = QImage(px * 2 + 4, px, QImage.Format.Format_RGB32)
+        tot.fill(0)
+        P = QPainter(tot)
+        P.drawImage(0, 0, self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])]))
+        P.drawImage(px + 4, 0, self._render(centro[0], centro[1], lado, px, cs))
+        P.end()
+        png = self._arq("carta.png")
+        tot.save(png)
+        return dict(png=png, metros_por_pixel=round(lado / px, 2))
 
     def comparar_fonte(self):
-        """Compara com o OpenStreetMap (osm.json) e, se aberto com usar_dnit() ou baixar_dnit(), com o DNIT.
+        """Compara com o DNIT (baixar_dnit ou usar_dnit), com as cartas antigas (usar_carta) e, se houve consulta, com o OpenStreetMap.
 
-        Tudo aqui vira apontamento A CONFIRMAR na imagem: a fonte também erra. Onde DNIT e OpenStreetMap se contradizem e o
-        banco segue um dos dois, não há flag: a contradição vai para o relatório.
+        Nos atributos vale essa ordem: a flag diz o que a fonte mais forte traz. Tudo vira apontamento A CONFIRMAR na imagem, porque
+        fonte também erra. O que só o OpenStreetMap diz é pergunta. Onde o banco segue a fonte mais forte e outra discorda não há flag:
+        vai para o relatório.
         """
         linhas = self._linhas_osm()
         uteis = [(p, t) for p, t, c in linhas if c == "usar"]
-        dnit = self._linhas_dnit() if self.est.get("dnit") else []
+        dnit, projeto = self._linhas_dnit()
+        carta = self._linhas_carta()
+        fontes = (["DNIT"] if self.est.get("dnit") else []) + sorted({n for _, _, n in carta}) + (["consulta ao OpenStreetMap"] if linhas else [])
+        if not fontes:
+            return dict(erro="Nenhuma fonte carregada: baixar_dnit() ou usar_dnit(arquivo), e usar_carta(camada) se o operador deu a carta antiga.")
+        tem_fonte = ", ".join(fontes)
         out, brigas = [], []
+        lim_d, lim_c = self.par["distancia_dnit_m"]["valor"], self.par["distancia_carta_m"]["valor"]
         iv = Indice([(f, v["pts"]) for f, v in self.vias.items()])
         iu = Indice([(i, p) for i, (p, _) in enumerate(uteis)])
+        ip = Indice([(i, p) for i, (p, _) in enumerate(projeto)])
+        idn, ica = Indice([(i, p) for i, (p, _) in enumerate(dnit)]), Indice([(i, x[0]) for i, x in enumerate(carta)])
         outras = {c: Indice([(i, p) for i, (p, _, k) in enumerate(linhas) if k == c]) for c in ("obra", "planejada", "removida")}
         tunel = self.par["tunel_raio_m"]["valor"]
         sep, minimo, fora_min = self.minimo("separacao_linhas_mm"), self.minimo("ponta_solta_min_mm"), 0.0
-        # ---- falta
+        # ---- falta em relação ao DNIT e às cartas: o traçado deles é grosseiro, então só conta o que não tem nada do banco por perto
+        achados = []
+        for quem, lim, l in (("O DNIT", lim_d, [(p, A.nome_linha(x.get("Linha"))) for p, x in dnit]), ("A carta antiga", lim_c, [(p, x.get("nome")) for p, x, _ in carta])):
+            for p, nome in l:
+                L = comprimento(p)
+                n = max(2, int(L // 25))
+                am = [ponto_em(p, L * (k + .5) / n) for k in range(n)]
+                livre = [self._dentro(q) and not any(dif_angulo(a, a2) < 37 for _, _, _, _, a2 in iv.perto(q, lim)) for q, a in am]
+                for k0, k1, x in _series(livre):
+                    m = (k1 - k0) * L / n
+                    c = am[(k0 + k1) // 2][0]
+                    if x and m >= lim and not any(math.dist(c, z) < lim for z in achados):
+                        achados.append(c)
+                        out.append(dict(cod="F01", grav="confirmar", tipo="a", geom=contorno(recorta(p, L * k0 / n, L * k1 / n), 30), vias=[],
+                                        desc=f"Falta ferrovia: {quem} traz {nome or 'linha sem nome'} aqui, cerca de {m:.0f} m, com traçado aproximado; há trilhos na imagem?"))
+        # ---- dúvidas da consulta
         faltas = []
         for i, (p, t) in enumerate(uteis):
             L = comprimento(p)
@@ -216,12 +306,9 @@ class Fonte:
                 fora_min += tot
                 continue
             nomes = sorted({A.nome_proprio(x[1].get("name")) or "sem nome" for x in g})
-            if len(geo) > 2:
-                out.append(dict(cod="F01", grav="confirmar", tipo="a", geom=contorno([q for x in geo for q in x], 10), vias=[],
-                                desc=f"Faltam linhas nesta área: cerca de {tot:.0f} m na fonte ({', '.join(nomes)}); os trilhos existem na imagem?"[:230]))
-            else:
-                for q in geo:
-                    out.append(dict(cod="F01", grav="confirmar", tipo="l", geom=q, vias=[], desc=f"Falta ferrovia: {', '.join(nomes)}, cerca de {comprimento(q):.0f} m na fonte; os trilhos existem na imagem?"))
+            # retângulo, e não a linha: o traçado da consulta não vai para o banco, nem numa flag
+            out.append(dict(cod="F01", grav="confirmar", tipo="a", geom=contorno([q for x in geo for q in x], 15), vias=[],
+                            desc=f"Falta ferrovia nesta área? A consulta ao OpenStreetMap traz cerca de {tot:.0f} m ({', '.join(nomes)}); há trilhos na imagem?"[:230]))
         # ---- sobra, planejada, em obra, removida
         for f, v in self.vias.items():
             p, at, L = v["pts"], v["at"], comprimento(v["pts"])
@@ -235,52 +322,61 @@ class Fonte:
                 elif any(dif_angulo(a, a2) < 30 or d < 5 for d, _, _, _, a2 in iu.perto(q, raio)):
                     tipo.append("ok")
                 else:
-                    tipo.append(next((c for c in ("planejada", "obra", "removida") if any(dif_angulo(a, a2) < 30 for _, _, _, _, a2 in outras[c].perto(q, 30))), "nada"))
+                    c = next((c for c in ("planejada", "obra", "removida") if any(dif_angulo(a, a2) < 30 for _, _, _, _, a2 in outras[c].perto(q, 30))), None)
+                    achou = any(dif_angulo(a, a2) < 37 for _, _, _, _, a2 in idn.perto(q, lim_d) + ica.perto(q, lim_c))
+                    tipo.append(c or ("ok" if achou else "projeto_dnit" if any(dif_angulo(a, a2) < 37 for _, _, _, _, a2 in ip.perto(q, lim_d)) else "nada"))
             for k0, k1, c in _series(tipo):
                 ext = (k1 - k0) * L / n
                 if c in ("ok", "fora") or ext < 60 and k1 - k0 < 0.6 * n:
                     continue
                 if c == "removida" and at.get("situacao_fisica") in (1, 2) or c == "obra" and at.get("situacao_fisica") == 4:
                     continue
-                txt = dict(planejada="Ferrovia que a fonte dá como planejada, ainda não construída: retirar, salvo se a imagem mostrar os trilhos",
-                           obra=f"Ferrovia que a fonte dá como em construção: situacao_fisica é {_v(at.get('situacao_fisica'))}; há trilhos na imagem?",
-                           removida=f"Ferrovia que a fonte dá como desativada e sem trilhos: situacao_fisica é {_v(at.get('situacao_fisica'))}; há trilhos na imagem?",
-                           nada="Linha sem correspondente na fonte: existem trilhos na imagem?")[c]
-                out.append(dict(cod=dict(planejada="F05", obra="F06", removida="F07", nada="F02")[c], grav="confirmar", tipo="l", geom=recorta(p, L * k0 / n, L * k1 / n), vias=[f], desc=txt))
-            if self._dentro(meio(p)) and tipo.count("ok") >= 0.5 * n:
-                a, b = self._compara_atributos(f, v, am, uteis, iu, iv, dnit, sep)
+                txt = dict(planejada="A consulta ao OpenStreetMap dá esta ferrovia como planejada, ainda não construída: retirar, salvo se a imagem mostrar os trilhos",
+                           projeto_dnit="O DNIT dá esta ferrovia como projetada ou em obra: retirar, salvo se a imagem mostrar os trilhos",
+                           obra=f"A consulta ao OpenStreetMap dá esta ferrovia como em construção: situacao_fisica é {_v(at.get('situacao_fisica'))}; há trilhos na imagem?",
+                           removida=f"A consulta ao OpenStreetMap dá esta ferrovia como desativada e sem trilhos: situacao_fisica é {_v(at.get('situacao_fisica'))}; há trilhos na imagem?",
+                           nada=f"Linha que nenhuma fonte traz ({tem_fonte}): existem trilhos na imagem?")[c]
+                out.append(dict(cod=dict(planejada="F05", projeto_dnit="F05", obra="F06", removida="F07", nada="F02")[c], grav="confirmar", tipo="l", geom=recorta(p, L * k0 / n, L * k1 / n), vias=[f], desc=txt))
+            if self._dentro(meio(p)):
+                a, b = self._compara_atributos(f, v, am, uteis, iu, iv, dnit, carta, sep)
                 out += a
                 brigas += b
-        out += self._compara_obras(uteis)
+        out += self._compara_obras(uteis, carta)
+        # ---- cópia: o traçado tem de ser desenhado sobre a imagem
+        nos = [q for p, _, _ in linhas for q in p]
+        for f, v in self.vias.items():
+            if self._dentro(meio(v["pts"])) and F.e_copia(v["pts"], nos):
+                out.append(dict(cod="F12", grav="erro", tipo="l", geom=v["pts"], vias=[f],
+                                desc=f"Traçado copiado do OpenStreetMap: {F.copiados(v['pts'], nos)} de {len(v['pts'])} vértices no mesmo lugar. Redesenhar sobre a imagem"))
         self._entra(out, "F")
         self.est["brigas"] = brigas
-        self._guardar("comparar_fonte", osm=len(uteis), dnit=len(dnit), apontamentos=len(out))
+        self._guardar("comparar_fonte", dnit=len(dnit), carta=len(carta), consulta=len(uteis), apontamentos=len(out))
         c = collections.Counter(c for _, _, c in linhas)
-        return dict(linhas_da_fonte=dict(c), linhas_do_dnit=len(dnit) or "não carregado: use baixar_dnit() ou usar_dnit(arquivo)",
+        return dict(fontes=fontes, linhas_do_dnit=len(dnit) if self.est.get("dnit") else "não carregado: use baixar_dnit() ou usar_dnit(arquivo)", linhas_da_carta=len(carta),
+                    linhas_da_consulta=dict(c), copia_do_osm="conferida" if linhas else "não conferida: não houve consulta",
                     apontamentos=dict(collections.Counter(x["cod"] for x in out)), fontes_em_contradicao=brigas, menor_que_o_minimo_m=round(fora_min),
                     proximo="triagem(): confira na imagem")
 
     def cruzamentos(self):
-        """Onde as linhas do banco cruzam rua, rodovia e água da fonte, na área."""
-        try:
-            with open(self._arq("osm_entorno.json"), encoding="utf-8") as f:
+        """Onde as linhas do banco cruzam rua, rodovia e água, na área: camadas de usar_entorno() e, se houve consulta, o OpenStreetMap."""
+        pos, trilhos, vias = {}, {}, O.camadas_do_entorno(self.est["entorno"], self._tr, self.est["crs"], self._area().boundingBox())
+        if self.est["consultas"] and os.path.exists(self._arq("consulta_osm_entorno.json")):
+            with open(self._arq("consulta_osm_entorno.json"), encoding="utf-8") as f:
                 d = json.load(f)["elements"]
-            with open(self._arq("osm.json"), encoding="utf-8") as f:
+            with open(self._arq("consulta_osm.json"), encoding="utf-8") as f:
                 o = json.load(f)["elements"]
-        except FileNotFoundError:
-            return []
-        t = self._tr("EPSG:4326", self.est["crs"])
+            t = self._tr("EPSG:4326", self.est["crs"])
 
-        def m(e):
-            p = t.transform(QgsPointXY(e["lon"], e["lat"]))
-            return (p.x(), p.y())
-        pos, trilhos = ({e["id"]: m(e) for e in x if e["type"] == "node"} for x in (d, o))
-        vias = [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
+            def m(e):
+                p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+                return (p.x(), p.y())
+            pos, trilhos = ({e["id"]: m(e) for e in x if e["type"] == "node"} for x in (d, o))
+            vias += [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
         return [x for x in O.cruzamentos({f: (v["pts"], v["at"].get("tipo_elemento_viario")) for f, v in self.vias.items()}, [v for v in vias if len(v[0]) > 1], trilhos)
                 if self._dentro(x["ponto"])]
 
-    def _compara_obras(self, uteis):
-        """Viadutos, túneis e pontes do banco contra a fonte: falta, sobra, tipo, pontas e nome."""
+    def _compara_obras(self, uteis, carta):
+        """Viadutos, túneis e pontes: os cruzamentos com rua e água e, só se houve consulta, as dúvidas que o OpenStreetMap levanta."""
         raio, lim, out = self.par["obra_raio_m"]["valor"], self.par["obra_ponta_m"]["valor"], []
 
         def ap(cod, p, f, desc, campo=None):
@@ -343,7 +439,7 @@ class Fonte:
                 perto = sorted((x[0], f, x[2]) for x, f in perto if x[0] <= raio and dif_angulo(a, x[3]) < 35)
                 if perto and not any(math.dist(perto[0][2], q) < self.minimo("separacao_linhas_mm") for q in faltam):
                     faltam.append(perto[0][2])
-                    ap("F04", perto[0][2], perto[0][1], f"tipo_elemento_viario: 97; a fonte traz {nome_t} aqui, com {L:.0f} m"
+                    ap("F04", perto[0][2], perto[0][1], f"tipo_elemento_viario: 97; a consulta ao OpenStreetMap traz {nome_t} aqui, com {L:.0f} m"
                        + (f"; o trecho tem {T:.0f} m: divida nas pontas certas" if abs((T := comprimento(self.vias[perto[0][1]]["pts"])) - L) >= lim else ""), "tipo_elemento_viario")
                 continue
             q, gb, ids = banco[par[1]]
@@ -352,7 +448,7 @@ class Fonte:
             if gb != g:
                 if any(x["cod"] == "F08" and x["vias"] == [ids[0]] for x in out):
                     continue
-                ap("F08", ponto_em(q, comprimento(q) / 2)[0], ids[0], f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a fonte traz {nome_t}", "tipo_elemento_viario")
+                ap("F08", ponto_em(q, comprimento(q) / 2)[0], ids[0], f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a consulta ao OpenStreetMap traz {nome_t}; o que a imagem mostra?", "tipo_elemento_viario")
                 continue
             if math.dist(p[0], q[0]) + math.dist(p[-1], q[-1]) > math.dist(p[0], q[-1]) + math.dist(p[-1], q[0]):
                 p = p[::-1]
@@ -360,19 +456,39 @@ class Fonte:
                 d = (b[0] - a[0]) * math.cos(dir_) + (b[1] - a[1]) * math.sin(dir_)  # positivo: a obra do banco passa da ponta da fonte
                 if abs(d) >= lim and self._dentro(b) and self._borda(b) > lim and self._dentro(a) and self._borda(a) > lim:
                     f = min(ids, key=lambda k: min(math.dist(b, z) for z in (self.vias[k]["pts"][0], self.vias[k]["pts"][-1])))
-                    ap("F09", b, f, f"{O.nome_tipo(ev).capitalize()} {ev}: ponta {abs(d):.0f} m {'além' if d > 0 else 'aquém'} da posição da fonte: a obra parece {'comprida' if d > 0 else 'curta'} demais")
+                    ap("F09", b, f, f"{O.nome_tipo(ev).capitalize()} {ev}: ponta {abs(d):.0f} m {'além' if d > 0 else 'aquém'} da posição na consulta ao OpenStreetMap: a obra parece {'comprida' if d > 0 else 'curta'} demais na imagem?")
             nome = next((n for t in ts for n in [A.nome_proprio(t.get("bridge:name") or t.get("tunnel:name"))] if n), None)
             for f in ids if nome else ():
                 n = self.vias[f]["at"].get("nome_elemento_viario")
                 if n != nome:
-                    ap("F03", meio(self.vias[f]["pts"]), f, f"nome_elemento_viario: {n or 'vazio'}; a fonte diz {nome}", "nome_elemento_viario")
+                    ap("F03", meio(self.vias[f]["pts"]), f, f"nome_elemento_viario: {n or 'vazio'}; a consulta ao OpenStreetMap diz {nome}", "nome_elemento_viario")
         for i, (q, _, ids) in enumerate(banco):
-            if i not in casadas:
+            if i not in casadas and uteis:
                 f = max(ids, key=lambda k: comprimento(self.vias[k]["pts"]))
                 ev = self.vias[f]["at"]["tipo_elemento_viario"]
-                ap("F10", meio(self.vias[f]["pts"]), f, f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a fonte não traz ponte, viaduto nem túnel aqui", "tipo_elemento_viario")
-        cr = self.cruzamentos()
+                ap("F10", meio(self.vias[f]["pts"]), f, f"tipo_elemento_viario: {ev} ({O.nome_tipo(ev)}); a consulta ao OpenStreetMap não traz obra aqui: a imagem mostra?", "tipo_elemento_viario")
+        # obra que a carta antiga traz e o banco não tem por perto, ou com outro nome
+        rc = self.par["distancia_carta_m"]["valor"]
+        for p, x, folha in carta:
+            z = meio(p)
+            if x.get("tipo_elemento_viario") not in O.OBRAS or not self._dentro(z):
+                continue
+            perto = sorted((projeta(z, v["pts"])[0], f) for f, v in self.vias.items() if _obra(v))
+            if perto and perto[0][0] <= rc:
+                f, n = perto[0][1], x.get("nome_elemento_viario")
+                if n and A.parecido(self.vias[f]["at"].get("nome_elemento_viario"), n) < .75:
+                    ap("F03", meio(self.vias[f]["pts"]), f, f"nome_elemento_viario: {self.vias[f]['at'].get('nome_elemento_viario') or 'vazio'}; a carta antiga diz {n}", "nome_elemento_viario")
+                continue
+            linha = min(((projeta(z, v["pts"]), f) for f, v in self.vias.items()), key=lambda y: y[0][0], default=None)
+            if linha and linha[0][0] <= rc and not any(math.dist(linha[0][2], q) < 60 for q in faltam):
+                faltam.append(linha[0][2])
+                ap("F04", linha[0][2], linha[1], f"tipo_elemento_viario: 97; a carta antiga traz {O.nome_tipo(x['tipo_elemento_viario'])} aqui, com {comprimento(p):.0f} m: a imagem mostra?", "tipo_elemento_viario")
+        cr, entorno = self.cruzamentos(), bool(self.est["entorno"] or self.est["consultas"])
         for f, v in self.vias.items():
+            if not entorno:      # sem ruas nem rios carregados, só a imagem diz o que passa embaixo
+                if v["at"].get("tipo_elemento_viario") in O.PONTES:
+                    ap("F08", meio(v["pts"]), f, f"tipo_elemento_viario: {v['at']['tipo_elemento_viario']} ({O.nome_tipo(v['at']['tipo_elemento_viario'])}); há rio embaixo na imagem? Sobre rua, rodovia ou vale é viaduto (302)", "tipo_elemento_viario")
+                continue
             sob = [x["papel"] for x in cr if x["id"] == f]
             # obra que a fonte não tem, ou com tipo que ela contradiz, já foi apontada acima
             ja = any(x["cod"] in ("F08", "F10") and x["vias"] == [f] for x in out)
@@ -384,15 +500,14 @@ class Fonte:
                 ap("F11", x["ponto"], x["id"], f"A linha cruza {x['classe']} {x['nome'] or 'sem nome'} e não há viaduto, túnel nem passagem em nível: quem passa por cima?")
         return out
 
-    def _compara_atributos(self, f, v, am, uteis, iu, iv, dnit, sep):
-        """Atributos do trecho contra as duas fontes: (apontamentos, contradições entre as fontes)."""
-        at, p, out, brigas = v["at"], v["pts"], [], []
+    def _da_consulta(self, f, v, am, uteis, iu, iv, sep):
+        """O que o OpenStreetMap diz do trecho: (valores, nomes, tags mais comuns, (número de linhas, fração das amostras))."""
         votos, conta = collections.Counter(), collections.Counter()
         for q, a in am:
             viz = [i for d, i, _, _, a2 in iu.perto(q, 20) if dif_angulo(a, a2) < 30]
             if viz:
                 votos[viz[0]] += 1
-            # quantas linhas da fonte a perpendicular corta, sem contar as que pertencem a outra linha do banco
+            # quantas linhas da consulta a perpendicular corta, sem contar as que pertencem a outra linha do banco
             c = (math.cos(a + math.pi / 2), math.sin(a + math.pi / 2))
             corta, faixas = 0, []
             for d, i, _, z, a2 in iu.perto(q, sep):
@@ -402,8 +517,8 @@ class Fonte:
                     m = re.match(r"\d+", str(uteis[i][1].get("tracks") or ""))
                     corta += int(m.group(0)) if m else 1
             conta[min(3, max(1, corta))] += 1
-        if not votos:
-            return [], []
+        if sum(votos.values()) < 0.5 * len(am):
+            return {}, [], {}, (None, 0)
         tg = collections.defaultdict(collections.Counter)
         for i, n in votos.items():
             t = uteis[i][1]
@@ -414,47 +529,50 @@ class Fonte:
             for k in ("official_name", "name", "old_name", "description"):
                 if t.get(k):
                     tg["nome"][A.nome_proprio(t[k])] += n
-            tg["servico"][t.get("service")] += n
-        osm = {k: c.most_common(1)[0][0] for k, c in tg.items()}
-        x = self._dnit_de(p, list(tg["nome"]), osm.get("concessionaria"), dnit) or {}
-        emp = self.empresas.get(x.get("Concessionaria")) or {}
-        dn = dict(bitola=A.bitola_dnit(x.get("Bitola")), concessionaria=emp.get("nome"), nome=A.nome_linha(x.get("Linha")))
+            tg["service"][t.get("service")] += n
+        m = {k: c.most_common(1)[0][0] for k, c in tg.items()}
+        n, vezes = conta.most_common(1)[0]
+        return {k: m.get(k) for k in ("bitola", "eletrificada", "concessionaria", "nome")}, [y for y in tg["nome"] if y], m, (n, vezes / len(am))
+
+    def _compara_atributos(self, f, v, am, uteis, iu, iv, dnit, carta, sep):
+        """Atributos do trecho contra as fontes, na ordem DNIT, carta, OpenStreetMap: (apontamentos, fontes que discordam da que vale)."""
+        at, p, out, brigas = v["at"], v["pts"], [], []
+        xs = self._dnit_de(p, dnit)
+        perto = [((self.empresas.get(x.get("Concessionaria")) or {}).get("nome"), x) for x in xs]
+        dn = dict(bitola=[A.bitola_dnit(x.get("Bitola")) for x in xs], concessionaria=[n for n, _ in perto], nome=[A.nome_linha(x.get("Linha")) for x in xs])
+        c = min(((d, x) for d, x in ((self._junto(p, q), x) for q, x, _ in carta) if d <= self.par["distancia_carta_m"]["valor"]), key=lambda y: y[0], default=(0, {}))[1]
+        osm, nomes_osm, tags, (nl_osm, certeza) = self._da_consulta(f, v, am, uteis, iu, iv, sep) if uteis else ({}, [], {}, (None, 0))
         m = meio(p)
 
-        def ap(campo, txt):
-            out.append(dict(cod="F03", grav="confirmar", tipo="p", geom=m, vias=[f], campo=campo, desc=txt))
-        for k in ("bitola", "concessionaria"):
-            a, d, o = at.get(k), dn[k], osm.get(k)
-            if d in (None, 0) and o in (None, 0) or a == d:
-                pass
-            elif o not in (None, 0) and a == o:
-                if d not in (None, 0):
-                    brigas.append(dict(via=f, campo=k, banco=a, dnit=d, osm=o))
+        def igual(campo, a, b):
+            return A.parecido(a, b) >= .75 if campo == "nome" else str(a) == str(b)
+        for k in ("bitola", "concessionaria", "nome", "eletrificada", "nr_linhas"):
+            a = at.get(k)
+            diz = [("DNIT", list(dict.fromkeys(y for y in dn.get(k, []) if y not in (None, 0, "")))), ("carta antiga", [c[k]] if c.get(k) else []),
+                   ("OpenStreetMap", nomes_osm if k == "nome" else [osm[k]] if osm.get(k) else [])]
+            diz = [(q, l) for q, l in diz if l]
+            if not diz:
                 continue
-            else:
-                ap(k, f"{k}: {_v(a)}; " + (f"o DNIT diz {d}" if d else "") + ("; " if d and o else "") + (f"o OpenStreetMap diz {o}" if o else ""))
+            quem, vale = diz[0]
+            if k == "nome" and a in (None, "") and quem == "OpenStreetMap" and tags.get("service"):
+                continue      # desvio de pátio não tem nome próprio
+            if a not in (None, "", 0, 9999) and any(igual(k, a, y) for y in vale):
+                if any(not any(igual(k, a, y) for y in l) for _, l in diz[1:]):
+                    brigas.append(dict(via=f, campo=k, banco=a, **{q: " ou ".join(map(str, l[:3])) for q, l in diz}))
                 continue
-            if d and o and d != o:
-                brigas.append(dict(via=f, campo=k, banco=a, dnit=d, osm=o))
-        nomes = [y for y in list(tg["nome"]) + [dn["nome"]] if y]
-        if at.get("nome"):
-            if nomes and max(A.parecido(at["nome"], y) for y in nomes) < 0.75:
-                ap("nome", f"nome: {at['nome']}; as fontes dizem {' ou '.join(dict.fromkeys(nomes[:2]))}"[:200])
-            elif dn["nome"] and osm.get("nome") and A.parecido(dn["nome"], osm["nome"]) < 0.75:
-                brigas.append(dict(via=f, campo="nome", banco=at["nome"], dnit=dn["nome"], osm=osm["nome"]))
-        elif nomes and not osm.get("servico"):
-            ap("nome", f"nome: vazio; a fonte diz {nomes[0]}")
-        e = osm.get("eletrificada")
-        if e and at.get("eletrificada") not in (e, None, 9999):
-            ap("eletrificada", f"eletrificada: {at.get('eletrificada')}; a fonte diz {e}")
-        if osm.get("railway") == "disused" and at.get("situacao_fisica") == 3:
-            ap("situacao_fisica", "situacao_fisica: 3; a fonte diz que a linha está fora de uso (1): há mato ou construção sobre os trilhos?")
-        n, vezes = conta.most_common(1)[0]
+            segue = [q for q, l in diz[1:] if a not in (None, "", 0) and any(igual(k, a, y) for y in l)]
+            txt = f"{k}: {_v(a)}; " + (f"a consulta ao OpenStreetMap diz {' ou '.join(map(str, vale[:2]))}: confira na imagem" if quem == "OpenStreetMap"
+                                       else f"{'a' if quem[0] == 'c' else 'o'} {quem} diz {' ou '.join(map(str, vale[:2]))}" + (f"; o banco segue {'a carta antiga' if segue[0][0] == 'c' else 'o OpenStreetMap'}, fonte mais fraca" if segue else ""))
+            out.append(dict(cod="F03", grav="confirmar", tipo="p", geom=m, vias=[f], campo=k, desc=txt[:200]))
+        if tags.get("railway") == "disused" and at.get("situacao_fisica") == 3:
+            out.append(dict(cod="F03", grav="confirmar", tipo="p", geom=m, vias=[f], campo="situacao_fisica",
+                            desc="situacao_fisica: 3; a consulta ao OpenStreetMap diz que a linha está fora de uso (1): há mato ou construção sobre os trilhos?"))
         nl = at.get("nr_linhas")
-        if nl in (1, 2, 3) and n != nl and vezes >= 0.7 * len(am) and comprimento(p) >= self.minimo("mudanca_nr_linhas_mm"):
-            ap("nr_linhas", f"nr_linhas: {nl}; na fonte são {n if n < 3 else '3 ou mais'} linhas a menos de {sep:.0f} m; conte na imagem")
-        if x.get("Sentido") == "Interrompido" and at.get("situacao_fisica") == 3:
-            brigas.append(dict(via=f, campo="situacao_fisica", banco=3, dnit="tráfego interrompido", osm=osm.get("railway")))
+        if nl in (1, 2, 3) and nl_osm and nl_osm != nl and certeza >= 0.7 and comprimento(p) >= self.minimo("mudanca_nr_linhas_mm"):
+            out.append(dict(cod="F03", grav="confirmar", tipo="p", geom=m, vias=[f], campo="nr_linhas",
+                            desc=f"nr_linhas: {nl}; na consulta ao OpenStreetMap são {nl_osm if nl_osm < 3 else '3 ou mais'} linhas a menos de {sep:.0f} m; conte na imagem"))
+        if xs and all(x.get("Sentido") == "Interrompido" for x in xs) and at.get("situacao_fisica") == 3:
+            brigas.append(dict(via=f, campo="situacao_fisica", banco=3, DNIT="tráfego interrompido"))
         return out, brigas
 
 

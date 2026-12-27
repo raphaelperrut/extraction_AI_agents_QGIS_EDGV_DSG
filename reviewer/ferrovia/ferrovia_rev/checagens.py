@@ -312,6 +312,10 @@ def rede(vias, par, escala, dentro, borda, moldura=True):
                 if alvo:
                     talvez[(f, lado)] = alvo[0]
                     ap("R05", "confirmar", "p", p, [f, alvo[0]], f"Ponta que, prolongada até {prol} m, encontra a linha {alvo[0]}: falta ligar?")
+                elif cortado and (longe := next((k for k in range(1, 101) if borda((p[0] + u[0] * k, p[1] + u[1] * k)) < 0.6), None)):
+                    ap("R04", "confirmar", "p", p, [f], f"A linha acaba a {longe} m da moldura: os trilhos continuam até ela?")
+                else:
+                    ap("R12", "confirmar", "p", p, [f], "Ponta solta no meio da área: a linha acaba mesmo aqui, ou os trilhos continuam?")
         # pseudonó
         if len(l) == 2 and l[0][0] != l[1][0] and dentro(p):
             a, b = l[0][0], l[1][0]

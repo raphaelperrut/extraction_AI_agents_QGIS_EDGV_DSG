@@ -11,7 +11,7 @@ Cada agente cuida de uma subfase da extração.
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
 | Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
-| Ferrovia | [0.2.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.2.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
+| Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.3.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.3.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
@@ -110,21 +110,21 @@ O OpenStreetMap entrou só no fim, como consulta: quando ele indica uma via que 
 
 ### Ferrovia
 
-Testes em Guaramirim/SC, no pátio Boa Vista, em Campinas/SP, em Indubrasil, em Campo Grande/MS, e em duas áreas da Ferrovia do Trigo, no Rio Grande do Sul.
+Testes em Guaramirim/SC, no pátio Boa Vista, em Campinas/SP, em Indubrasil, em Campo Grande/MS, e em duas áreas da Ferrovia do Trigo, no Rio Grande do Sul. Na versão 0.3.0, as cinco áreas, com 28,4 km², foram desenhadas do zero sobre a imagem.
 
 #### Executor
 
-O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStreetMap estava até 5,3 m fora.
+O agente desenha a linha sobre os trilhos vistos na imagem e tira do DNIT a bitola, a concessionária e o nome. O traçado do DNIT não é usado, porque é grosseiro: neste trecho de Guaramirim, passa fora dos trilhos.
 
-![Linha do OpenStreetMap fora dos trilhos, à esquerda, e linha entregue pelo agente, à direita](docs/figuras/ferrovia_executor_ajuste.jpg)
+![Traçado do DNIT fora dos trilhos, à esquerda, e linha desenhada pelo agente, à direita](docs/figuras/ferrovia_executor_desenho.jpg)
 
-**Guaramirim/SC.** Só entra no banco ferrovia construída. A planejada, tracejada em vermelho, fica de fora e é listada no relatório.
+**Guaramirim/SC.** Só entra no banco ferrovia construída. Aqui havia uma planejada, de 929 m, que ficou de fora e foi listada no relatório.
 
-![Ferrovias extraídas em Guaramirim/SC, com a ferrovia planejada tracejada, fora do banco](docs/figuras/ferrovia_executor_mapa.jpg)
+![Ferrovias extraídas em Guaramirim/SC](docs/figuras/ferrovia_executor_mapa.jpg)
 
 ![Tabela de atributos das ferrovias extraídas em Guaramirim/SC](docs/figuras/ferrovia_executor_tabela_guaramirim.png)
 
-**Campinas/SP.** Pátio com linhas simples, duplas e múltiplas, três viadutos, um túnel e bitolas larga e mista.
+**Campinas/SP.** Pátio com linhas simples, duplas e múltiplas, dois viadutos, um túnel e bitolas larga e mista.
 
 ![Ferrovias extraídas no pátio Boa Vista, em Campinas/SP](docs/figuras/ferrovia_executor_mapa_campinas.jpg)
 
@@ -136,7 +136,7 @@ O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStr
 
 ![Tabela de atributos das ferrovias extraídas em Indubrasil](docs/figuras/ferrovia_executor_tabela_indubrasil.png)
 
-**Ferrovia do Trigo/RS.** Duas áreas, com 18 km² no total, 6 viadutos e 7 túneis. O agente divide a linha nas pontas de cada um e preenche tipo, nome, material e posição. O traçado dentro do túnel é estimado entre as duas bocas.
+**Ferrovia do Trigo/RS.** Duas áreas, com 18 km² no total, 6 viadutos e 7 túneis. O agente divide a linha nas pontas de cada um e preenche tipo, nome, material e posição. O traçado dentro do túnel é estimado entre as duas bocas. Os nomes dos três viadutos e a posição de parte das bocas, escondidas pela sombra e pela mata, tiveram ajuda de consulta ao OpenStreetMap.
 
 ![Ferrovia extraída na área do Viaduto Mula Preta, com viadutos em vermelho e túneis tracejados](docs/figuras/ferrovia_executor_mapa_mulapreta.jpg)
 
@@ -152,33 +152,35 @@ O agente põe a linha sobre os trilhos. Neste trecho de Guaramirim, a do OpenStr
 
 A linha segue o tabuleiro visto na imagem. Como a imagem não corrige a altura, um viaduto alto aparece deslocado: no Viaduto 13, cerca de 36 m em relação à base dos pilares, mais que os 12,5 m do PEC A.
 
+**Conferência final com o DSGTools.** Nenhuma geometria inválida nas cinco áreas. Só Campinas tinha vértices não compartilhados, 2, e não sobrou nenhum depois da correção.
+
 #### Revisor
 
-Também aqui os erros foram inseridos de propósito. O número no mapa é o da flag na tabela.
+Também aqui os erros foram inseridos de propósito. O revisor achou 56 dos 61, sendo 14 dos 16 em viaduto, ponte ou túnel. O número é otimista, porque o mesmo autor escreveu o detector e os erros. O número no mapa é o da flag na tabela.
 
-**Guaramirim/SC.** Um dos erros foi a ferrovia planejada, posta no banco como se estivesse construída: é a flag 1.
+**Guaramirim/SC.** Um dos erros foi a ferrovia planejada, posta no banco como se estivesse construída. É a flag 1, que pergunta se há trilhos na imagem, porque o DNIT não marca linha planejada.
 
 ![Flags do revisor de ferrovia em Guaramirim/SC](docs/figuras/ferrovia_revisor_flags.jpg)
 
-![Tabela com as 10 flags de Guaramirim/SC](docs/figuras/ferrovia_revisor_tabela_flags.png)
+![Tabela com as 7 flags de Guaramirim/SC](docs/figuras/ferrovia_revisor_tabela_flags.png)
 
 **Campinas/SP**
 
 ![Flags do revisor de ferrovia em Campinas/SP](docs/figuras/ferrovia_revisor_flags_campinas.jpg)
 
-![Tabela com as 18 flags de Campinas/SP](docs/figuras/ferrovia_revisor_tabela_flags_campinas.png)
+![Tabela com as 21 flags de Campinas/SP](docs/figuras/ferrovia_revisor_tabela_flags_campinas.png)
 
 **Indubrasil, Campo Grande/MS**
 
 ![Flags do revisor de ferrovia em Indubrasil](docs/figuras/ferrovia_revisor_flags_indubrasil.jpg)
 
-![Tabela com as 11 flags de Indubrasil](docs/figuras/ferrovia_revisor_tabela_flags_indubrasil.png)
+![Tabela com as 9 flags de Indubrasil](docs/figuras/ferrovia_revisor_tabela_flags_indubrasil.png)
 
-**Ferrovia do Trigo/RS.** Os erros incluem viadutos e túneis com tipo, nome, material ou ponta errados. Somando Campinas, o revisor achou 47 de 50 erros, 18 dos 20 em viaduto, ponte ou túnel. O número é otimista, porque o mesmo autor escreveu o detector e os erros.
+**Ferrovia do Trigo/RS.** Os erros incluem viadutos e túneis com tipo, nome, material ou ponta errados.
 
 ![Flags do revisor na área Mula Preta](docs/figuras/ferrovia_revisor_flags_mulapreta.jpg)
 
-![Tabela com as 18 flags da área Mula Preta](docs/figuras/ferrovia_revisor_tabela_flags_mulapreta.png)
+![Tabela com as 15 flags da área Mula Preta](docs/figuras/ferrovia_revisor_tabela_flags_mulapreta.png)
 
 ![Flags do revisor na área Viaduto 13](docs/figuras/ferrovia_revisor_flags_viaduto13.jpg)
 

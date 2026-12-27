@@ -2,7 +2,7 @@
 """Planta erros conhecidos numa CÓPIA de um banco e confere, depois, quais o revisor achou.
 
     from erros_de_teste import plantar, conferir
-    plantar("bom.gpkg", "teste.gpkg", "gabarito.json", area=[xmin, ymin, xmax, ymax], osm="osm.json")   # sorteia; não abra o gabarito
+    plantar("bom.gpkg", "teste.gpkg", "gabarito.json", area=[xmin, ymin, xmax, ymax], consulta="consulta_osm.json")   # sorteia; não abra o gabarito
     ... rodar o revisor em teste.gpkg e salvar as flags ...
     conferir("gabarito.json", "teste.gpkg")
 
@@ -35,8 +35,8 @@ VETOR = {
     "E08": ("Curva desenhada com quebra", False, {"G08"}),
     "E09": ("Linha não dividida no entroncamento", False, {"R03"}),
     "E10": ("Linha dividida sem motivo", False, {"R06"}),
-    "E11": ("Ferrovia existente não extraída", True, {"F01", "V01"}),
-    "E12": ("Ferrovia planejada, ainda não construída, no banco", True, {"F05", "V01"}),
+    "E11": ("Ferrovia existente não extraída", True, {"F01", "R12", "V01"}),
+    "E12": ("Ferrovia planejada, ainda não construída, no banco", True, {"F05", "F02", "V01"}),
     "E13": ("Linha fora dos trilhos, 8 a 12 m", True, {"I01", "V01"}),
     "E14": ("Desvio a menos de 50 m desenhado como linha separada", False, {"R10"}),
     "E15": ("Laço na linha", False, {"G04"}),
@@ -103,10 +103,10 @@ def _abre(caminho, nome):
     return c
 
 
-def plantar(origem, copia, gabarito, area, semente=None, so=None, osm=None, por_linha=2):
+def plantar(origem, copia, gabarito, area, semente=None, so=None, consulta=None, por_linha=2):
     """Copia o banco e planta um erro de cada tipo de so (ou de todos), em linhas sorteadas; devolve só a contagem, para não estragar o teste.
 
-    Cada linha recebe no máximo um erro de vetor e por_linha erros de atributo, em campos diferentes. osm: osm.json da área, de onde sai a
+    Cada linha recebe no máximo um erro de vetor e por_linha erros de atributo, em campos diferentes. consulta: consulta_osm.json da área, de onde sai a
     ferrovia planejada (E12)."""
     if os.path.exists(copia) or os.path.abspath(origem) == os.path.abspath(copia):
         raise ValueError("A cópia já existe.")
@@ -345,9 +345,9 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None, osm=None, por_
                 del V[v]
                 nota(cod, pts, [], f"linha de {L:.0f} m", "linha ausente")
         elif cod == "E12":
-            if not osm:
+            if not consulta:
                 return
-            with open(osm, encoding="utf-8") as f_:
+            with open(consulta, encoding="utf-8") as f_:
                 d = json.load(f_)
             t = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:4326"), crs, QgsProject.instance())
             pos = {e["id"]: t.transform(QgsPointXY(e["lon"], e["lat"])) for e in d["elements"] if e["type"] == "node"}
@@ -472,7 +472,7 @@ def conferir(gabarito, banco):
             ok = [f for f in flags if f["vias"] & set(e["vias"]) and re.search(rf"\b({JUNTO.get(e['cod'], e['campo'])})\b", f["desc"])]
         else:
             # a linha deslocada (E13) está errada no trecho todo, e o id repetido (E20) é das duas: a flag vale em qualquer ponto da mesma linha
-            ok = [f for f in flags if f["cods"] & VETOR[e["cod"]][2] and (f["g"].distance(g) <= 25 or e["cod"] in ("E13", "E20")) and (not e["vias"] or not f["vias"] or f["vias"] & set(e["vias"]))]
+            ok = [f for f in flags if f["cods"] & VETOR[e["cod"]][2] and not (f["cods"] == {"V01"} and re.match(r"[a-z_]+: ", f["desc"])) and (f["g"].distance(g) <= 25 or e["cod"] in ("E13", "E20")) and (not e["vias"] or not f["vias"] or f["vias"] & set(e["vias"]))]
         for f in ok:
             f["usada"] = True
         linhas.append(dict(n=e["n"], cod=e["cod"], erro=e["erro"], visual=e["visual"], via=e["vias"], nome=e["nome"], antes=e["antes"], depois=e["depois"], campo=e["campo"],
