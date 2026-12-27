@@ -12,3 +12,4 @@ Agentes que revisam a extração, uma pasta por subfase da EDGV 3.0 Topo. O revi
 | [`edificacao`](edificacao/LEIA-ME.md) | Edificação, 1:25.000 | 0.1.0, em teste |
 | [`intersecao`](intersecao/LEIA-ME.md) | Interseção de hidrografia com transporte, 1:25.000 | 0.1.0, em teste |
 | [`toponimos`](toponimos/LEIA-ME.md) | Localidades e topônimos fisiográficos, 1:25.000 | 0.1.1, em teste |
+| [`planimetria`](planimetria/LEIA-ME.md) | Planimetria, 1:25.000 | 0.1.0, em teste |

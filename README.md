@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte e de topônimos estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos e de planimetria estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -18,6 +18,7 @@ Cada agente cuida de uma subfase da extração.
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.1.1, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.1, em teste](reviewer/toponimos/LEIA-ME.md) |
+| Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -383,11 +384,59 @@ O revisor achou 62 dos 65 erros inseridos de propósito. Os três perdidos mostr
 
 ![Tabela com as 38 flags da folha de Luzimangues](docs/figuras/toponimos_revisor_tabela_flags.png)
 
+### Planimetria
+
+Testes no oeste de Campo Grande/MS, 4,16 km², e em duas áreas do Tocantins, em Luzimangues e no norte de Palmas, com 15,7 km² cada. As figuras são de Campo Grande.
+
+#### Executor
+
+O agente extrai campos, quadras e pistas de competição, pátios, cemitérios, extração mineral, energia, comunicação, pistas de pouso, atracadouros, dutos, cortes e aterros, elementos fisiográficos e outras feições da planimetria. Ajusta à imagem o que as fontes trazem e desenha o que falta nelas.
+
+![Campos, pátio, linhas e torres de energia extraídos no oeste de Campo Grande](docs/figuras/planimetria_executor_mapa.jpg)
+
+![Tabela com os atributos das 28 feições](docs/figuras/planimetria_executor_tabela.png)
+
+Nas duas áreas do Tocantins, o agente trabalhou sem ver a planimetria da carta oficial, que depois serviu de gabarito:
+
+| Feição | Na carta | Achadas |
+|---|---|---|
+| Linha de energia | 4 | 4 |
+| Torre de energia | 46 | 46 |
+| Subestação | 1 | 1 |
+| Geração solar | 12 | 10 |
+| Extração mineral | 2 | 2 |
+| Pista de pouso | 1 | 1 |
+| Campo e quadra | 5 | 3 |
+| Pista de competição | 4 | 2 |
+| Torre de comunicação | 9 | 1 |
+| Corte e aterro | 3 | 0 |
+
+- **Torre de comunicação, corte e aterro saem mal sem fonte.** Na imagem de cima, eles quase não aparecem.
+- As linhas e torres de energia vieram quase todas do OpenStreetMap.
+- Cemitério, duto, escarpa, duna, farol, eclusa e outras feições não apareceram nas áreas reais. Só passaram por dados simulados, ou nem isso.
+
+#### Revisor
+
+| Ordem | Área | Erros inseridos | Achados |
+|---|---|---|---|
+| 1 | Luzimangues/TO | 54 | 46 |
+| 2 | Oeste de Campo Grande | 40 | 38 |
+| 3 | Norte de Palmas | 35 | 35 |
+
+- **Os testes 1 e 2 serviram para ajustar o programa.** Só o teste 3 usa a versão publicada.
+- **Campo que falta é o ponto fraco:** o revisor perdeu os dois campos inteiros apagados. O teste 3 não tinha esse erro.
+- O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+
+![Flags do revisor de planimetria no oeste de Campo Grande](docs/figuras/planimetria_revisor_flags.jpg)
+
+![Tabela com as 48 flags](docs/figuras/planimetria_revisor_tabela_flags.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
+- Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
@@ -398,7 +447,7 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 
 ## Do que você vai precisar
 
-- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude; os de edificação, no 4.4.1. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
+- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude; os de edificação e de planimetria, no 4.4.1. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem de fundo com licença para esse uso: arquivo local ou serviço, como WMS.
