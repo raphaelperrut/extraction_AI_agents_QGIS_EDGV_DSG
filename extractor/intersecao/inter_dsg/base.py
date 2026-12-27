@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -15,8 +16,8 @@ import urllib.request
 
 import numpy as np
 from qgis.core import (
-    QgsBlockingNetworkRequest, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsMapRendererParallelJob,
-    QgsMapSettings, QgsPointXY, QgsProject, QgsRasterLayer, QgsRectangle, QgsVectorLayer, QgsFeature, NULL)
+    Qgis, QgsBlockingNetworkRequest, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsMapRendererParallelJob,
+    QgsMapSettings, QgsPointXY, QgsProject, QgsRectangle, QgsVectorLayer, QgsFeature, NULL)
 from qgis.PyQt.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
 from qgis.PyQt.QtNetwork import QNetworkRequest
@@ -25,7 +26,6 @@ from .geometria import comprimento, ponto_em
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
-GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
 CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", E="#30ff60", P="#ff50ff", D="#40c8ff", Q="#ffff30", N="#ffffff", O="#b0b0b0", L="#ff2fd0", G="#ff2020")
 
 
@@ -173,15 +173,51 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
-        c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
-        if not c.isValid():
-            return dict(erro="Não foi possível abrir o Google Satellite.")
-        QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
-        self._grava_estado()
-        return dict(camada=c.id())
+    @staticmethod
+    def _imagem_vedada(c):
+        """Por que a camada não serve de imagem na produção, ou None. Vale arquivo local, WMS ou WMTS que o operador abriu no projeto."""
+        if c.type() != Qgis.LayerType.Raster:
+            return "não é imagem"
+        fonte = urllib.parse.unquote(c.source())
+        if c.providerType() == "gdal":
+            if os.path.isfile(fonte) and os.path.splitext(fonte)[1].lower() in (".xml", ".wms", ".vrt"):  # descrição do GDAL que pode apontar para a internet
+                with open(fonte, encoding="utf-8", errors="ignore") as f:
+                    fonte += f.read(100000)
+            remota = re.search(r"https?://[^\s<\"']*", fonte)
+            google = remota and re.search(r"google|gstatic", remota[0], re.I)
+        else:
+            google = re.search(r"google|gstatic", fonte, re.I)
+        if google or re.search(r"google\s*(sat|earth|maps|hyb|h[ií]b)", c.name(), re.I):
+            return "é do Google, que serve só para teste e exemplo"
+        if c.providerType() == "wms" and "type=xyz" in fonte or c.providerType() == "gdal" and re.search(r'Service name="(TMS|VirtualEarth|TiledWMS)"', fonte):
+            return "é um serviço de blocos XYZ da internet, não um arquivo local nem um WMS"
+        return None
+
+    def _define_imagem(self, imagem, teste):
+        """Guarda a imagem de trabalho. Devolve um erro se ela não serve."""
+        c = self._camada(imagem)
+        ruim = self._imagem_vedada(c)
+        if ruim and (not teste or c.type() != Qgis.LayerType.Raster):
+            return dict(erro=f"A imagem {c.name()} {ruim}. Peça ao operador uma ortoimagem em arquivo local ou um WMS aberto no projeto. Só se ele disser que é teste, use teste=True.")
+        self.est["imagem"], self.est["imagem_teste"] = c.id(), f"{c.name()} {ruim}" if ruim else None
+        return None
+
+    def _imagem(self):
+        """A camada de imagem. Confere de novo a cada uso, porque a camada pode ter sido trocada."""
+        if not self.est["imagem"]:
+            raise ValueError("Falta a imagem. Peça ao operador uma ortoimagem em arquivo local ou um WMS aberto no projeto e chame definir(imagem=...).")
+        c = self._camada(self.est["imagem"])
+        ruim = self._imagem_vedada(c)
+        if ruim and not self.est.get("imagem_teste"):
+            raise ValueError(f"A imagem {c.name()} {ruim}. Use uma ortoimagem local ou um WMS aberto no projeto.")
+        return c
+
+    def _texto_imagem(self):
+        """Linha do relatório sobre a imagem usada."""
+        c = QgsProject.instance().mapLayer(self.est["imagem"] or "")
+        if self.est.get("imagem_teste"):
+            return f"Imagem: {self.est['imagem_teste']}. **Trabalho de teste, não de produção.**"
+        return f"Imagem: {c.name() if c else 'nenhuma'}."
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""

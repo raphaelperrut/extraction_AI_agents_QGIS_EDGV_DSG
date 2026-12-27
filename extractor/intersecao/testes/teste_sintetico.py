@@ -224,6 +224,106 @@ def roda(pasta, modelo):
     return arq
 
 
+def fonte(nome, feicoes):
+    """Camada de pontos em memória: [(x, y, tipo, nome, material)]."""
+    c = QgsVectorLayer(f"Point?crs={UTM}&field=tipo:integer&field=nome:string&field=material:string", nome, "memory")
+    for x, y, *at in feicoes:
+        f = QgsFeature(c.fields())
+        f.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(X0 + x, Y0 + y)))
+        f.setAttributes(at)
+        c.dataProvider().addFeature(f)
+    QgsProject.instance().addMapLayer(c)
+    return c
+
+
+def imagem_fontes_osm(pasta):
+    """Google recusado, prioridade das fontes e OpenStreetMap só como consulta."""
+    import json
+    from inter_dsg import Intersecao, comum
+    area, _ = cena(pasta)
+    t = Intersecao(tempfile.mkdtemp())
+    google = QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20", "fundo", "wms")
+    outro = QgsRasterLayer("type=xyz&url=https://blocos.example.org/{z}/{x}/{y}.png&zmin=0&zmax=18", "outro fundo", "wms")
+    QgsProject.instance().addMapLayers([google, outro])
+    for c in (google, outro):
+        assert "erro" in t.definir(imagem=c.id(), area=area) and not t.est["imagem"], "aceitou imagem que não é local nem WMS"
+    assert "erro" not in t.definir(imagem=google.id(), area=area, teste=True) and "teste" in t.situacao()["imagem"]
+    assert "erro" not in t.definir(imagem="imagem", area=area) and not t.est["imagem_teste"]
+    t.est["imagem"] = google.id()
+    try:
+        t.ver(centro=[X0 + 500, Y0 + 100])
+        raise AssertionError("desenhou com o Google sem o pedido de teste")
+    except ValueError:
+        t.definir(imagem="imagem", area=area)
+    t.criar_camadas()
+    t.cruzamentos()
+    fonte("cadastro", [(502, 100, 203, "Ponte do Cadastro", "Madeira"), (500, 630, 203, "Ponte do Lago", "2")])
+    fonte("carta 1980", [(503, 101, 203, "Ponte da Carta", None)])
+    fonte("pontes DNIT", [(506, 100, 203, "Ponte Oficial", "Concreto")])
+    fonte("osm_pontes", [(502, 100, 203, "Ponte do OSM", None)])
+    q = dict(campo_tipo="tipo", campo_nome="nome", campo_material="material")
+    assert "erro" in t.fontes("cadastro", "qualquer", **q) and "erro" in t.fontes("osm_pontes", "nao_oficial", **q) and not t.est["fontes_lidas"]
+    x, ob = ids(t, 502, 100), lambda: t.est["ob"][next(k for k, o in t.est["ob"].items() if ids(t, 502, 100)[1:] in o["x"])]
+    t.fontes("cadastro", "nao_oficial", **q)
+    t.ponte(x)
+    assert (ob()["at"]["nome"], ob()["at"]["material"]) == ("Ponte do Cadastro", 5)
+    t.fontes("carta 1980", "carta_antiga", **q)
+    assert (ob()["at"]["nome"], ob()["at"]["material"]) == ("Ponte da Carta", 5), ob()
+    t.fontes("pontes DNIT", "oficial", **q)
+    assert (ob()["at"]["nome"], ob()["at"]["material"]) == ("Ponte Oficial", 2), ob()
+    k = next(f"O{k}" for k, o in t.est["ob"].items() if o is ob())
+    assert "erro" in t.identificar(k, nome="Ponte Errada", fonte="cadastro")
+    r = t.ponte(x, nome="Ponte Errada", fonte="OpenStreetMap")
+    assert "prioridade" in str(r), r
+    assert ob()["at"]["nome"] == "Ponte Oficial" and len(ob()["linha"]) > 1
+    antes = json.dumps(t.est["ob"], sort_keys=True)
+    comum.busca = lambda url, agente=b"": json.dumps(dict(elements=[dict(type="node", id=1, lat=area[1], lon=(area[0] + area[2]) / 2), dict(type="node", id=2, lat=area[3], lon=(area[0] + area[2]) / 2),
+                                                                      dict(type="way", id=9, nodes=[1, 2], tags=dict(highway="primary", bridge="yes", name="Ponte do OSM"))])).encode()
+    r = t.consultar_osm(x, "a imagem não mostra")
+    diz = r["consultas"][0]["indica"][0]
+    assert diz["codigo"] == 203 and set(diz) == {"tipo", "codigo", "via", "nome", "material", "distancia_m"}, r
+    assert "erro" in t.consultar_osm(x, "") and antes == json.dumps(t.est["ob"], sort_keys=True), "a consulta mexeu nas obras"
+    rel = open(t.relatorio()["arquivo"], encoding="utf-8").read()
+    assert "## Consultas ao OpenStreetMap" in rel and "cadastro" in rel.split("## Fontes em desacordo")[1][:400] and "Não rodaram" in rel, rel[:3000]
+    print("imagem, fontes e OpenStreetMap: tudo certo")
+
+
+def rotinas_dsgtools(pasta):
+    """Vértice repetido, vértice não compartilhado e feições fora da área. Só roda com o DSGTools: variável DSGTOOLS com a pasta que contém DsgTools."""
+    from inter_dsg import Intersecao
+    area, _ = cena(pasta)
+    t = Intersecao(tempfile.mkdtemp())
+    t.definir(imagem="imagem", area=area)
+    if not os.environ.get("DSGTOOLS"):
+        assert "erro" in t.finalizar() and "Não terminaram" in "".join(t._texto_dsgtools())
+        return print("rotinas do DSGTools: sem DSGTOOLS, só o aviso foi testado")
+    sys.path.insert(0, os.environ["DSGTOOLS"])
+    sys.path.append(os.path.join(QgsApplication.pkgDataPath(), "python", "plugins"))
+    from processing.core.Processing import Processing
+    Processing.initialize()
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    global _provedor
+    _provedor = DSGToolsProcessingAlgorithmProvider()
+    QgsApplication.processingRegistry().addProvider(_provedor)
+    via, agua = (QgsProject.instance().mapLayersByName(n)[0] for n in ("infra_via_deslocamento_l", "cobter_massa_dagua_a"))
+    f = next(via.getFeatures())
+    g = f.geometry()
+    l = g.asMultiPolyline()[0]
+    via.startEditing()
+    via.changeGeometry(f.id(), QgsGeometry.fromMultiPolylineXY([[l[0], l[0], *l[1:]]]))
+    via.commitChanges()
+    via.selectByIds([f.id()])
+    medida = {c.name(): [x.geometry().length() for x in c.getFeatures()] for c in (via, agua)}
+    r = t.finalizar()
+    assert r["geometrias_invalidas"] == 1 and not r["invalidas_que_restam"] and r["vertices_nao_compartilhados"] > 10 and not r["nao_compartilhados_que_restam"], r
+    assert via.selectedFeatureIds() == [f.id()] and all(abs(a - x.geometry().length()) < 1e-9 for c in (via, agua) for a, x in zip(medida[c.name()], c.getFeatures())), "a correção mudou a forma"
+    r = t.finalizar()
+    assert not r["geometrias_invalidas"] and not r["vertices_nao_compartilhados"] and not r["vertices_postos"], r
+    for c in (via, agua):
+        c.commitChanges()
+    print("rotinas do DSGTools: tudo certo")
+
+
 if __name__ == "__main__":
     app = QgsApplication([], False)
     app.initQgis()
@@ -231,5 +331,7 @@ if __name__ == "__main__":
     os.makedirs(p, exist_ok=True)
     for m in ("2.0", "1.4"):
         roda(p, m)
+    imagem_fontes_osm(p)
+    rotinas_dsgtools(p)
     esvazia()
     app.exitQgis()

@@ -18,7 +18,7 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
 
 from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
-from .comum import BUEIRO, ELE, NIV, NOMES, VAUS, VIA, Comum, dec
+from .comum import BUEIRO, CLASSES, ELE, NIV, NOMES, VAUS, VIA, Comum, dec
 from .geometria import comprimento, linha, poligono, ponto, ponto_em
 
 MARCA = "inter_rev"
@@ -36,12 +36,14 @@ class Revisor(Checagens, Comum):
         os.makedirs(self.pasta, exist_ok=True)
         self.par, self.modelos = leia("parametros.json"), leia("modelo_intersecao.json")
         self.escala = escala or self.par["escala_padrao"]
-        self.est = dict(area=None, crs=None, imagem=None, camadas={}, revisao={}, modelo="2.0", fontes=[], fontes_lidas=[], subfase=None, impressao=None, ap=[], prox=1, vistas={}, registro=[], feitas=[])
+        self.est = dict(area=None, crs=None, imagem=None, camadas={}, revisao={}, modelo="2.0", fontes=[], fontes_lidas=[], classes={}, consultas_osm=[], imagem_teste=None, subfase=None, impressao=None, ap=[], prox=1, vistas={}, registro=[], feitas=[])
         self.f, self.sem_geometria, self._novos, self.O, self.C, self.N = {}, [], [], [], [], []
         if os.path.exists(self._arq(self.ESTADO)):
             with open(self._arq(self.ESTADO), encoding="utf-8") as f:
                 self.est.update(json.load(f))
             self.escala = escala or self.est.get("escala", self.escala)
+            if any("ordem" not in f for f in self.est["fontes"]):  # pasta da versão 0.1.0: as fontes não tinham prioridade e vinham do OpenStreetMap
+                self.est.update(fontes=[], fontes_lidas=[], feitas=[x for x in self.est["feitas"] if x != "fontes"])
             if self.est["camadas"] and all(QgsProject.instance().mapLayer(i) for i in self.est["camadas"].values()):
                 self._carrega()
 
@@ -55,14 +57,16 @@ class Revisor(Checagens, Comum):
         return self.f[k]["g"] if "g" in self.f[k] else ponto(self.f[k]["p"])
 
     # ============================================================ preparo
-    def definir(self, imagem=None, area=None, camadas=None, subfase_id=None):
+    def definir(self, imagem=None, area=None, camadas=None, subfase_id=None, teste=False):
         """Diz o que revisar.
 
-        imagem: nome ou id da camada. area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela".
+        imagem: nome ou id de uma ortoimagem local ou de um WMS já aberto no projeto. teste=True: só quando o operador disser que é teste; aceita o Google Satellite, e o relatório registra. area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela".
         camadas: só se o nome no projeto não for o da EDGV ou se houver duas com o mesmo nome. Exemplo: {"via": "minhas_vias", "ferrovia": ..., "drenagem": ..., "agua": ..., "elemento": ..., "nivel": ...}.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            e = self._define_imagem(imagem, teste)
+            if e:
+                return e
         for n, ref in (camadas or {}).items():
             if n not in self.par["camadas"]:
                 return dict(erro=f"Classe desconhecida: {n}.", classes=list(self.par["camadas"]))
@@ -148,7 +152,7 @@ class Revisor(Checagens, Comum):
     def situacao(self):
         """Onde a revisão está e o que falta."""
         ap, p = self.est["ap"], self.prerequisitos()
-        s = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, cruzamentos=dict(collections.Counter("via x ferrovia" if x["t"] == "N" else "com água" for x in self.C)),
+        s = dict(imagem=self._texto_imagem(), modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, cruzamentos=dict(collections.Counter("via x ferrovia" if x["t"] == "N" else "com água" for x in self.C)),
                  obras=dict(collections.Counter(NOMES[o["tipo"]] for o in self.O)), fontes_lidas=self.est["fontes_lidas"], camadas_revisao=sorted(self.est["revisao"]), flags=sum(x["sit"] == "flag" for x in ap), a_triar=len(self._abertos()),
                  descartados=sum(x["sit"] == "descartado" for x in ap), cruzamentos_por_ver=len(self._por_ver()), checagens_feitas=self.est["feitas"])
         if p["faltam"]:
@@ -207,19 +211,42 @@ class Revisor(Checagens, Comum):
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(obras=len(self.O), cruzamentos=len(self.C), **r)
 
-    def conferir_fontes(self, camada=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
-        """Compara tipo, nome e material com o OpenStreetMap ou, com camada, com uma camada aberta no projeto (DNIT, carta antiga, cadastro). Chame uma vez por fonte. Tudo vai para a triagem."""
-        rot = rotulo or ("OSM" if camada is None else self._camada(camada).name())
-        novos = self._osm() if camada is None else self._da_camada(camada, rot, campo_tipo, campo_nome, mapa)
+    def conferir_fontes(self, camada, classe, rotulo=None, campo_tipo=None, campo_nome=None, campo_material=None, mapa=None):
+        """Compara tipo, nome e material com uma camada aberta no projeto. classe: "oficial" (DNIT, IBGE, ANA...), "carta_antiga" (do Exército) ou "nao_oficial". Chame uma vez por fonte. Tudo vai para a triagem.
+
+        Quando as fontes discordam, vale a mais prioritária. O lugar da obra não se confere com a fonte: quem manda é a imagem. Não lê o OpenStreetMap: para dúvida, consultar_osm().
+        """
+        rot, novos = self._le_fonte(camada, classe, rotulo, campo_tipo, campo_nome, campo_material, mapa)
+        if rot is None:
+            return novos
         self.est["fontes"] = [x for x in self.est["fontes"] if x["fonte"] != rot] + novos
-        if rot not in self.est["fontes_lidas"]:
-            self.est["fontes_lidas"].append(rot)
+        lido = f"{rot} ({CLASSES[classe][1] if classe == 'carta_antiga' else classe.replace('nao_', 'não ')})"
+        self.est["fontes_lidas"] = [x for x in self.est["fontes_lidas"] if not x.startswith("nenhuma") and x != lido] + [lido]
         self._novos = []
         self._ch_fontes()
         r = self._entra(self._codigos("F"))
         self._feito("fontes")
-        self._guardar("conferir_fontes", fonte=rot, obras=len(novos), **{k: r[k] for k in ("erros", "a_confirmar")})
+        self._guardar("conferir_fontes", fonte=lido, obras=len(novos), **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(obras_na_fonte=len(novos), **r)
+
+    def sem_fontes(self, motivo):
+        """Registra que nenhuma fonte foi usada e por quê. Pergunte antes ao operador se ele tem DNIT, IBGE, ANA ou carta antiga. Os nomes das obras vão para a triagem, por falta de fonte."""
+        r = super().sem_fontes(motivo)
+        if "erro" in r:
+            return r
+        self._novos = []
+        self._ch_fontes()
+        self._feito("fontes")
+        r.update(self._entra(self._codigos("F")))
+        self._guardar()
+        return r
+
+    def consultar_osm(self, x, motivo):
+        """Última saída para uma dúvida: o que o OpenStreetMap diz em volta de cruzamentos (["X7"]) ou de pontos [[x, y]]. Devolve palavras, sem posição. Diferença com ele não é erro: olhe a imagem."""
+        x = [x] if isinstance(x, str) else x
+        if any(isinstance(q, str) and not (q[1:].isdigit() and 0 < int(q[1:]) <= len(self.C)) for q in x):
+            return dict(erro="Cruzamento inexistente.")
+        return self._consulta_osm([(q, self.C[int(q[1:]) - 1]["p"]) if isinstance(q, str) else (f"[{q[0]:.0f}, {q[1]:.0f}]", q) for q in x], motivo)
 
     def medir(self):
         """Compara o tipo de cada obra com os indícios da imagem. Tudo vai para a triagem."""
@@ -269,7 +296,7 @@ class Revisor(Checagens, Comum):
         tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
-        im = self._camada(self.est["imagem"])
+        im = self._imagem()
         for i, g in enumerate(lote):
             x, ox, oy = g[0], (i % colunas) * px * 2, (i // colunas) * px
             c, lado = self._centro(x), 90.0
@@ -491,6 +518,7 @@ class Revisor(Checagens, Comum):
         t = ["# Relatório da revisão da interseção de hidrografia com transporte", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km².',
              "Cruzamentos: " + ", ".join(f"{n} {k}" for k, n in s["cruzamentos"].items()) + ". Obras no banco: " + (", ".join(f"{n} {k}" for k, n in s["obras"].items()) or "nenhuma") + ".",
              f'Fontes consultadas: {", ".join(s["fontes_lidas"]) or "nenhuma"}. Cruzamentos olhados: {len(self.C) - s["cruzamentos_por_ver"]} de {len(self.C)}. Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
+             self._texto_imagem(), "Prioridade das fontes nos atributos: dado oficial, depois carta antiga do Exército, depois dado não oficial. O lugar das obras se confere pela imagem.",
              "As camadas de via, ferrovia, hidrografia e elemento viário não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
 
         def como(x):
@@ -504,6 +532,7 @@ class Revisor(Checagens, Comum):
               "Erros de atributo da mesma feição ficam juntos num ponto só na camada.", "", "## Indicações descartadas", ""]
         t += [f'- {x["cod"]}, {", ".join(x["fs"][:4]) or "-"}: {x["desc"]}. Motivo: {x["motivo"]}' for x in fora] or ["Nenhuma."]
         t += ["", "## Observações dos cruzamentos", ""] + ([f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferido"] or ["Nenhuma."])
+        t += self._texto_osm()
         with open(self._arq("relatorio_revisao.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")
         return self._arq("relatorio_revisao.md")

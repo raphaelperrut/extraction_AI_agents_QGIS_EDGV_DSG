@@ -16,7 +16,7 @@ Cada agente cuida de uma subfase da extração.
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
-| Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
+| Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
 | Limite especial e legal, com área sem dados | [0.1.1, em teste](extractor/limites/LEIA-ME.md) | [0.1.1, em teste](reviewer/limites/LEIA-ME.md) |
@@ -341,7 +341,7 @@ Antes de criar a flag, a IA olha cada suspeita em pares de recortes, sem e com o
 
 Testes em duas cidades:
 
-- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia e a hidrografia extraídas pelos agentes deste repositório.
+- **Campo Grande/MS**, 4,16 km², com as vias, a ferrovia e a hidrografia extraídas por versões anteriores dos agentes deste repositório. Nelas, as linhas de via e de ferrovia que aparecem nos mapas ainda partiam do OpenStreetMap.
 - **Palmas/TO**, quatro áreas, com 281 km² no total. As vias e a drenagem vieram da carta oficial 1:25.000, sem as obras, por isso só as tabelas da maior área estão aqui.
 
 #### Executor
@@ -350,27 +350,33 @@ O agente acha cada cruzamento de via ou ferrovia com água, olha a imagem e deci
 
 A EDGV Topo não tem classe para passagem em nível. Ela vai para uma camada auxiliar de pontos, `aux_passagem_nivel_p`.
 
-**Campo Grande.** Os 6 cruzamentos deram uma galeria de 67 m sob quatro pistas, uma ponte ferroviária, que já estava no banco, e uma passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está cerca de 100 m fora do lugar.
+**Campo Grande.** Só pela imagem, sem outra fonte, os 6 cruzamentos deram uma galeria de 67 m sob quatro pistas, uma ponte ferroviária, que já estava no banco, e uma passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está cerca de 100 m fora do lugar.
 
 ![Galeria, ponte ferroviária e passagem em nível no oeste de Campo Grande](docs/figuras/intersecao_executor_mapa.jpg)
 
 ![Tabela de atributos das obras de Campo Grande](docs/figuras/intersecao_executor_tabela.png)
 
-**Palmas.** O resultado foi comparado depois com a carta oficial, que o agente não viu ao decidir. Bueiro sai bem; ponte e vau, não. As pontes perdidas são curtas, quase sempre sob mata ou em estrada de terra. Uma camada de pontes confiável, do DNIT ou do município, melhora o resultado.
+**Palmas.** A tabela compara o resultado com a carta oficial. As duas colunas medem coisas diferentes: na 0.2.0, é a sugestão do programa aceita sem conferência na imagem e sem fonte nenhuma; na 0.1.0, é a decisão da IA, que olhava a imagem e lia o OpenStreetMap. A decisão da IA sem o OpenStreetMap ainda não foi medida.
 
-| Obra na carta oficial | Com o mesmo tipo no resultado do agente |
-|---|---|
-| Bueiro | 43 de 45 |
-| Ponte | 8 de 18 |
-| Vau | 1 de 4 |
+| Obra na carta oficial | 0.2.0, só a sugestão do programa | 0.1.0, IA com OpenStreetMap |
+|---|---|---|
+| Bueiro | 38 de 45 | 43 de 45 |
+| Ponte | 13 de 18 | 8 de 18 |
+| Vau | 0 de 4 | 1 de 4 |
+
+Ponte pequena e vau são o ponto fraco, porque a mata os esconde na imagem. Uma camada de pontes do DNIT ou uma carta antiga deve ajudar, mas nenhuma das duas foi testada em área real.
 
 Em outros 41 cruzamentos, a carta não tem obra, e o agente lançou uma, como pede a regra.
 
-![Tabela de atributos das 33 obras da maior área de Palmas](docs/figuras/intersecao_executor_tabela_palmas.png)
+Na conferência final, as rotinas do DSGTools não deixaram nenhum apontamento, nem em Campo Grande nem em Palmas.
+
+Atributos da maior área de Palmas, com a sugestão do programa, sem conferência na imagem:
+
+![Tabela de atributos das 33 obras da maior área de Palmas, com a sugestão do programa](docs/figuras/intersecao_executor_tabela_palmas.png)
 
 #### Revisor
 
-O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois perdidos são uma ponte e um vau trocados por bueiro. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois perdidos são uma ponte e um vau trocados por bueiro. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros. Ele e as figuras são da versão 0.1.0, que lia o OpenStreetMap. Na 0.2.0, só a parte de regra foi repetida, e as 43 indicações saíram de novo.
 
 **Campo Grande.** Os números do mapa não são os da tabela.
 
@@ -489,7 +495,7 @@ Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos d
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
-- Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
+- Tipos, nomes e endereços das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
 - Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
 - Limites: municípios e população do IBGE, unidades de conservação do ICMBio, publicação da ANA, e contribuidores do OpenStreetMap.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.

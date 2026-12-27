@@ -8,13 +8,16 @@ import os
 import re
 import uuid
 
-from qgis.core import QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsFeature, QgsField, QgsFields, QgsGeometry, QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes, NULL
+from qgis.core import Qgis, QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsFeature, QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes, NULL
 from qgis.PyQt.QtCore import QMetaType
 
 from .base import GEO, leia, limpo
-from .comum import BARRAGENS, BUEIRO, ELE, FER, HID, NIV, NIVEL, NOMES, PONTES, TIPO, VAUS, VIA, Comum, dec, familia, grande, inteiro, r1
+from .comum import BARRAGENS, BUEIRO, CLASSES, ELE, FER, HID, NIV, NIVEL, NOMES, PONTES, TIPO, VAUS, VIA, Comum, dec, familia, grande, inteiro, r1
 from .geometria import comprimento, corta, emenda, indice, linha, onde, ponto, ponto_em
 from .malha import Malha, numero
+
+FARELO = 5.0  # m²: laço, bico ou sobra de polígono menor que isso não aparece em 1:25.000
+INVALIDAS, VERTICES, REPETIDAS = "dsgtools:identifyandfixinvalidgeometries", "dsgtools:identifyunsharedvertexonintersectionsalgorithm", "dsgtools:identifyduplicatedgeometries"
 
 # valor inicial do que só serve à edição da carta
 INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, config_comprimento_simb=2, exibir_lado_simbologia=1, exibir_ponta_simbologia=1)
@@ -24,7 +27,7 @@ VAZIO_VIA = dict(tipo_elemento_viario=97, nome_elemento_viario=None, posicao_pis
 class Intersecao(Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
-    Códigos: X é cruzamento achado pelo programa; O é obra (ponte, vau, bueiro, túnel ou passagem em nível); F é obra dada por uma fonte (OpenStreetMap, DNIT...).
+    Códigos: X é cruzamento achado pelo programa; O é obra (ponte, vau, bueiro, túnel ou passagem em nível); F é obra dada por uma fonte (DNIT, carta antiga...).
     """
     TRABALHO = ("ob", "prox", "cz", "fontes", "justificados", "fora", "apaga")
 
@@ -33,11 +36,13 @@ class Intersecao(Comum):
         os.makedirs(self.pasta, exist_ok=True)
         self.par, self.modelos = leia("parametros.json"), leia("modelo_intersecao.json")
         self.escala = escala or self.par["escala_padrao"]
-        self.est = dict(area=None, crs=None, imagem=None, camadas={}, modelo="2.0", vistas={}, registro=[], ob={}, prox=1, cz={}, fontes={}, fontes_lidas=[], justificados=[], fora=[], apaga=[], inicio=None)
+        self.est = dict(area=None, crs=None, imagem=None, camadas={}, modelo="2.0", vistas={}, registro=[], ob={}, prox=1, cz={}, fontes={}, fontes_lidas=[], classes={}, consultas_osm=[], imagem_teste=None, dsgtools=None, justificados=[], fora=[], apaga=[], inicio=None)
         if os.path.exists(self._arq(self.ESTADO)):
             with open(self._arq(self.ESTADO), encoding="utf-8") as f:
                 self.est.update(json.load(f))
             self.escala = escala or self.est.get("escala", self.escala)
+            if any("ordem" not in f for f in self.est["fontes"].values()):  # pasta da versão 0.1.0: as fontes não tinham prioridade e vinham do OpenStreetMap
+                self.est.update(fontes={}, fontes_lidas=[])
 
     # ============================================================== estado
     def _guardar(self, acao=None, **dados):
@@ -76,14 +81,16 @@ class Intersecao(Comum):
         return {k: d.get(str(k), n) for k, n in NOMES.items() if str(k) in d or k in (BUEIRO, NIVEL)}
 
     # ============================================================= preparo
-    def definir(self, imagem=None, area=None, camadas=None):
+    def definir(self, imagem=None, area=None, camadas=None, teste=False):
         """Diz com que imagem, área e camadas trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id de uma ortoimagem local ou de um WMS já aberto no projeto. teste=True: só quando o operador disser que é teste; aceita o Google Satellite, e o relatório registra. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         camadas: só se o nome no projeto não for o da EDGV ou se houver duas com o mesmo nome. Exemplo: {"via": "minhas_vias", "ferrovia": ..., "drenagem": ..., "agua": ..., "elemento": ...}.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            r = self._define_imagem(imagem, teste)
+            if r:
+                return r
         if area is not None:
             velha = self.est["area"]
             if not self._le_area(area):
@@ -154,7 +161,7 @@ class Intersecao(Comum):
 
     def situacao(self):
         """Onde a tarefa está e o que falta."""
-        d = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self.est["imagem"], camadas={k: bool(v) for k, v in self.prerequisitos().items() if k != "faltam"})
+        d = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self._texto_imagem(), camadas={k: bool(v) for k, v in self.prerequisitos().items() if k != "faltam"})
         if self.est["area"]:
             c = collections.Counter(self._classe_cz(x) for x in self.est["cz"].values())
             d.update(cruzamentos=len(self.est["cz"]), por_classe=dict(c), por_decidir=len(self._abertos()), por_ver=len(self._por_ver()), obras=dict(collections.Counter(NOMES[o["tipo"]] for o in self.est["ob"].values())),
@@ -234,10 +241,12 @@ class Intersecao(Comum):
         falta = [n for n in ("via", "drenagem") if n in self.prerequisitos()["faltam"]]
         if falta or not self.est["area"]:
             return dict(erro="Defina a área e abra vias e drenagem antes." if not self.est["area"] else f"Falta abrir: {', '.join(falta)}.")
+        if medir and not self.est["imagem"]:
+            return dict(erro="Falta a imagem. Peça ao operador uma ortoimagem em arquivo local ou um WMS aberto no projeto e chame definir(imagem=...).")
         self._antes()
         self._prepara(True)
         for x in self.est["cz"].values():
-            if medir and self.est["imagem"] and x["t"] == "A" and not x["med"]:
+            if medir and x["t"] == "A" and not x["med"]:
                 x["med"] = self._mede(x)
         self._guardar("cruzamentos", total=len(self.est["cz"]))
         ab = self._abertos()
@@ -300,14 +309,61 @@ class Intersecao(Comum):
             at.update(nr_pistas=str(max(pistas, 1)), nr_faixas=str(max(faixas, 1)), posicao_pista=12 if pistas > 1 else 97)
         return at
 
-    def _usa_fontes(self, tipo, xs, at, de):
+    def _fontes_da_obra(self, tipo, xs, pts):
+        """Fontes da mesma família em cima da obra, da mais para a menos prioritária e, na mesma classe, da mais perto para a mais longe."""
+        g = linha(pts) if len(pts) > 1 else ponto(pts[0])
+        l = []
         for f in self.est["fontes"].values():
-            if familia(f["tipo"]) == familia(tipo) and any(self._fonte_em(f, self.est["cz"][k]) for k in xs):
-                rotulo = f"{f['fonte']} {f['ref']}"
-                de.setdefault("tipo", rotulo)
-                for a in ("nome", "material"):
-                    if f[a] and a not in de and not (a == "material" and at["material"] == 97):
-                        at[a], de[a] = f[a], rotulo
+            h = linha(f["linha"]) if len(f["linha"]) > 1 else ponto(f["p"])
+            if familia(f["tipo"]) == familia(tipo) and not f["sit"] and (any(self._fonte_em(f, self.est["cz"][k]) for k in xs) or not xs and h.distance(g) < self._v("fonte_perto_m")):
+                l.append((f["ordem"], h.distance(g), f))
+        return [f for _, _, f in sorted(l, key=lambda z: z[:2])]
+
+    def _usa_fontes(self, o):
+        """Nome e material das fontes: oficial, depois carta antiga, depois não oficial. O que já veio de fonte de classe pior é trocado; o que foi visto na imagem ou já estava no banco fica, e validar() mostra o desacordo."""
+        at, de, xs = o["at"], o["de"], [k for k in o["x"] if k in self.est["cz"]]
+        for f in self._fontes_da_obra(o["tipo"], xs, o["linha"]):
+            rotulo = f"{f['fonte']} {f['ref']}"
+            if de.get("tipo") in (None, "imagem"):
+                de["tipo"] = rotulo
+            for a in ("nome", "material"):
+                atual = self._classe_fonte(de.get(a)) if a in de else 9
+                if a == "material" and a in de and at[a] in (0, None):
+                    atual = 9
+                if f[a] and not (a == "material" and at["material"] == 97) and atual is not None and f["ordem"] < atual:
+                    at[a], de[a] = f[a], rotulo
+
+    def _pior(self, o, a, z, fonte):
+        """Recusa valor de fonte menos prioritária do que a que já preencheu o atributo. Devolve o texto da recusa ou None."""
+        nova, atual = self._classe_fonte(fonte), self._classe_fonte(o["de"].get(a))
+        if nova and atual and nova > atual and o["at"].get(a) not in (None, z):
+            return f"{a}: fica {o['at'][a]}, de {o['de'][a]}, que tem prioridade sobre {fonte}"
+        return None
+
+    def _escreve(self, o, nome, material, fonte):
+        """Nome e material dados na chamada, respeitando a prioridade das fontes."""
+        avisos = []
+        for a, z in (("nome", grande(nome)), ("material", material)):
+            if z is not None:
+                r = self._pior(o, a, z, fonte)
+                if r:
+                    avisos.append(r)
+                else:
+                    o["at"][a], o["de"][a] = z, fonte or "imagem"
+        return avisos
+
+    def _desacordos(self):
+        """Onde as fontes não concordam com o que está gravado: [dict(k, atributo, vale, de, outra, fonte, mais_prioritaria)]."""
+        out = []
+        for k, o in self.est["ob"].items():
+            for f in self._fontes_da_obra(o["tipo"], [q for q in o["x"] if q in self.est["cz"]], o["linha"]):
+                for a, vale in (("tipo", o["tipo"]), ("nome", o["at"].get("nome")), ("material", o["at"].get("material"))):
+                    if not f[a] or f[a] == vale or a == "material" and vale == 97:
+                        continue
+                    de = o["de"].get(a) or ("banco" if o["origem"] == "banco" else "valor inicial")
+                    c = self._classe_fonte(de) if a != "tipo" or not de.startswith(f["fonte"]) else 9
+                    out.append(dict(k=k, atributo=a, vale=vale, de=de, outra=f[a], fonte=f"{f['fonte']} {f['ref']}", mais_prioritaria=f["ordem"] < (c or 9)))
+        return out
 
     def _faz(self, tipo, xs, extremos=None, vista=None, nome=None, material=None, fonte=None, origem="imagem"):
         """Cria a obra sobre um ou mais cruzamentos. A obra que já havia ali é trocada."""
@@ -380,13 +436,11 @@ class Intersecao(Comum):
                     o.update(db=v["db"], gravada=v["gravada"])
             if v["at"].get("nome"):
                 o["at"]["nome"], o["de"]["nome"] = v["at"]["nome"], v["de"].get("nome", "banco")
-        self._usa_fontes(tipo, xs, o["at"], o["de"])
+        self._usa_fontes(o)
         o["de"].setdefault("tipo", "imagem")
         if fonte:
             o["de"]["tipo"] = fonte
-        for a, z in (("nome", grande(nome)), ("material", material)):
-            if z is not None:
-                o["at"][a], o["de"][a] = z, fonte or "imagem"
+        aviso = "; ".join(self._escreve(o, nome, material, fonte) + ([aviso] if aviso else [])) or None
         for q in xs:
             self.est["cz"][q].update(visto=True, fora=None)
         return {a: b for a, b in dict(id=f"O{k}", tipo=NOMES[tipo], cruzamentos=[f"X{q}" for q in xs], comprimento_m=round(comprimento(pts), 1) if len(pts) > 1 else None, trocou=[f"O{i}" for i in velhas], nome=o["at"]["nome"], aviso=aviso).items() if b}
@@ -433,7 +487,7 @@ class Intersecao(Comum):
     def tunel(self, x, extremos=None, vista=None, nome=None, material=None, fonte=None):
         """Túnel de via ou ferrovia por baixo da água. extremos: as duas bocas. Precisa de fonte, porque a imagem só mostra as bocas."""
         if not fonte:
-            return dict(erro="Diga a fonte: OpenStreetMap, DNIT, projeto, operador.")
+            return dict(erro="Diga a fonte: DNIT, projeto, carta antiga, operador.")
         return self._varios("tunel", x, lambda k: self._faz(101, [k], extremos, vista, nome, material, fonte), fonte=fonte)
 
     def barragem(self, x, dique=False, extremos=None, vista=None, nome=None, fonte=None):
@@ -504,17 +558,11 @@ class Intersecao(Comum):
         self._antes()
         k = self._cria(tipo, m, pts, [], self._atributos_iniciais(tipo, m, ks), dict(tipo=fonte or "imagem"), "avulsa")
         o = self.est["ob"][k]
-        for f in self.est["fontes"].values():
-            if familia(f["tipo"]) == familia(tipo) and linha(f["linha"]).distance(linha(pts)) < self._v("fonte_perto_m") if len(f["linha"]) > 1 else False:
-                for a in ("nome", "material"):
-                    if f[a]:
-                        o["at"][a], o["de"][a] = f[a], f"{f['fonte']} {f['ref']}"
-        for a, z in (("nome", grande(nome)), ("material", material)):
-            if z is not None:
-                o["at"][a], o["de"][a] = z, fonte or "imagem"
+        self._usa_fontes(o)
+        aviso = self._escreve(o, nome, material, fonte)
         self.est["justificados"].append(dict(id=k, tipo="sem_agua", motivo=motivo))
         self._guardar("avulsa", obra=f"O{k}", motivo=motivo)
-        return dict(id=f"O{k}", tipo=NOMES[tipo], comprimento_m=round(comprimento(pts), 1))
+        return dict(id=f"O{k}", tipo=NOMES[tipo], comprimento_m=round(comprimento(pts), 1), **(dict(aviso="; ".join(aviso)) if aviso else {}))
 
     def corrigir(self, o, extremos, vista=None):
         """Acerta o começo e o fim de uma obra, sem mudar os atributos."""
@@ -551,6 +599,9 @@ class Intersecao(Comum):
             return dict(erro="Diga a fonte do nome ou do tipo.")
         if tipo is not None and any(familia(self.est["ob"][k]["tipo"]) != familia(tipo) for k in ns):
             return dict(erro="Isso muda a obra, não só o atributo: chame ponte(), vau() ou bueiro() no cruzamento.")
+        pior = [f"O{k}, {r}" for k in ns for a, z in (("nome", grande(nome)), ("material", material), ("tipo", tipo)) if z is not None for r in [self._pior(dict(self.est["ob"][k], at=dict(self.est["ob"][k]["at"], tipo=self.est["ob"][k]["tipo"])), a, z, fonte)] if r]
+        if pior:
+            return dict(erro="Dado oficial vale mais que carta antiga, e carta antiga mais que dado não oficial. Se o valor atual está errado, diga ao operador.", detalhe=pior[:10])
         self._antes()
         for k in ns:
             x = self.est["ob"][k]
@@ -578,13 +629,15 @@ class Intersecao(Comum):
         return dict(excluidas=len(ns), por_decidir=len(self._abertos()))
 
     # ============================================================== fontes
-    def fontes(self, camada="osm", rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
-        """Lê obras de uma fonte: "osm" baixa do OpenStreetMap; ou o nome de uma camada do projeto (pontes do DNIT/SNV, carta antiga, cadastro do município).
+    def fontes(self, camada, classe, rotulo=None, campo_tipo=None, campo_nome=None, campo_material=None, mapa=None):
+        """Lê obras de uma camada aberta no projeto. classe: "oficial" (DNIT, IBGE, ANA...), "carta_antiga" (do Exército) ou "nao_oficial"; é a prioridade no nome e no material.
 
-        campo_tipo e mapa traduzem o tipo da camada: campo_tipo="tipo", mapa={"Ponte": 203, "Bueiro": 501}. Sem campo_tipo, tudo é ponte. A fonte ajuda, mas quem decide é a imagem.
+        campo_tipo e mapa traduzem o tipo da camada: campo_tipo="tipo", mapa={"Ponte": 203, "Bueiro": 501}. Sem campo_tipo, tudo é ponte. A fonte diz o que existe e os atributos; a posição e o comprimento saem da imagem em uso. Não lê o OpenStreetMap: para dúvida, consultar_osm().
         """
         self._prepara()
-        l = self._osm() if camada == "osm" else self._da_camada(camada, rotulo or camada, campo_tipo, campo_nome, mapa)
+        nome, l = self._le_fonte(camada, classe, rotulo, campo_tipo, campo_nome, campo_material, mapa)
+        if nome is None:
+            return l
         self._antes()
         ja, n = {(f["fonte"], f["ref"]) for f in self.est["fontes"].values()}, 0
         for f in l:
@@ -595,22 +648,25 @@ class Intersecao(Comum):
                 sit = "de outra subfase: passa sobre ou sob outra via e não há água por perto, é viaduto ou túnel de terra"
             self.est["fontes"][str(max(map(int, self.est["fontes"]), default=0) + 1)] = dict(f, sit=sit)
             n += 1
-        nome = "OpenStreetMap" if camada == "osm" else rotulo or camada
-        if nome not in self.est["fontes_lidas"]:
-            self.est["fontes_lidas"].append(nome)
+        lido = f"{nome} ({CLASSES[classe][1] if classe == 'carta_antiga' else classe.replace('nao_', 'não ')})"
+        self.est["fontes_lidas"] = [x for x in self.est["fontes_lidas"] if not x.startswith("nenhuma") and x != lido] + [lido]
         for o in self.est["ob"].values():  # completa o que já tinha sido decidido
-            if o["x"]:
-                antes = json.dumps(o["at"], sort_keys=True)
-                if o["at"]["material"] in (0, None) or not o["at"]["nome"]:
-                    at, de = dict(o["at"]), {a: v for a, v in o["de"].items() if a == "tipo" and v != "imagem" or a != "tipo" and o["at"].get(a)}
-                    self._usa_fontes(o["tipo"], [k for k in o["x"] if k in self.est["cz"]], at, de)
-                    o["at"], o["de"] = at, dict(o["de"], **de)
-                    if json.dumps(at, sort_keys=True) != antes:
-                        o["mudou"] = o["mudou"] or "at"
-        self._guardar("fontes", fonte=nome, obras=n)
+            antes = json.dumps(o["at"], sort_keys=True)
+            self._usa_fontes(o)
+            if json.dumps(o["at"], sort_keys=True) != antes:
+                o["mudou"] = o["mudou"] or "at"
+        self._guardar("fontes", fonte=lido, obras=n)
         soltas = [f"F{i}" for i, f in self.est["fontes"].items() if not f["sit"] and not any(self._fonte_em(f, x) for x in self.est["cz"].values())]
         return dict(lidas=len(l), novas=n, por_tipo=dict(collections.Counter(NOMES[f["tipo"]] for f in l)), longe_de_cruzamento=[dict(id=i, tipo=NOMES[(f := self.est["fontes"][i[1:]])["tipo"]], centro=r1(f["p"]), texto=f["texto"]) for i in soltas][:20],
                     o_que_fazer="fonte longe de cruzamento: olhe com ver(centro=...); use avulsa() se a obra existe, ou descartar_fonte()" if soltas else None)
+
+    def consultar_osm(self, x, motivo):
+        """Última saída para uma dúvida: o que o OpenStreetMap diz em volta de cruzamentos ou de pontos [[x, y]]. Devolve palavras, sem posição, e não escreve nada. A obra se desenha pela imagem."""
+        self._prepara()
+        if x and isinstance(x, (list, tuple)) and isinstance(x[0], (list, tuple)):
+            return self._consulta_osm([(str(r1(p)), p) for p in x], motivo)
+        ns, ruim = self._pega(x)
+        return ruim or self._consulta_osm([(f"X{k}", self.est["cz"][k]["p"]) for k in ns], motivo)
 
     def _fontes_abertas(self):
         """Fontes sem obra da mesma família por perto e não descartadas."""
@@ -771,6 +827,10 @@ class Intersecao(Comum):
             for j in ind.intersects(gs[i].boundingBox()):
                 if j > i and ob[ks[j]]["m"] == ob[k]["m"] and gs[i].intersection(gs[j].buffer(.3, 4)).length() > 1:
                     ap("repetida", f"Em cima de O{ks[j]}", k, ob[k]["linha"][0])
+        for d in self._desacordos():
+            if d["mais_prioritaria"]:
+                o = ob[d["k"]]
+                ap("incomum", f"{d['atributo']}: está {d['vale'] or 'vazio'} ({d['de']}), e {d['fonte']}, com prioridade, traz {d['outra']}. Use identificar() ou justifique", d["k"], o["linha"][len(o["linha"]) // 2], f"fonte_{d['atributo']}")
         for i in self._fontes_abertas():
             f = self.est["fontes"][i]
             perto = [f"X{k} ({', '.join(NOMES[ob[q[1:]]['tipo']] if q[0] == 'O' else q for q in self._resolve(x, k)) or 'por decidir'})" for k, x in cz.items() if self._fonte_em(f, x)]
@@ -778,7 +838,7 @@ class Intersecao(Comum):
         return out
 
     def justificar(self, o, tipo, motivo):
-        """Registra por que um apontamento de obra não é erro. tipo é o do apontamento (sem_agua, curta, fora); em 'incomum', o nome do atributo, 'comprimento', 'aterro' ou 'revestimento'."""
+        """Registra por que um apontamento de obra não é erro. tipo é o do apontamento (sem_agua, curta, fora); em 'incomum', o nome do atributo, 'comprimento', 'aterro', 'revestimento', 'fonte_tipo', 'fonte_nome' ou 'fonte_material'."""
         ns, ruim = self._pega(o, "ob")
         if ruim or not motivo:
             return ruim or dict(erro="Diga o motivo.")
@@ -952,14 +1012,15 @@ class Intersecao(Comum):
         for o in muda.values():
             o.update(mudou=False, db=o["db"] or dict(novo=1), gravada=dict(tipo=o["tipo"], linha=o["linha"]))
         self.est["apaga"] = []
+        fim = self.finalizar()
         if salvar:
-            for n in camadas:
+            for n in dict.fromkeys(list(camadas) + [VIA, FER, HID, ELE, self.par["camadas"]["agua"]]):
                 c = self._id_camada(n)
-                if not c.commitChanges():
+                if c is not None and c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._prepara(True)
         self._guardar("gravar", obras=len(ob), salvo=salvar, pendencias=pend)
-        return dict(obras=len(ob), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(obras=len(ob), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, dsgtools=fim, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
 
     def _no_comum(self, M, grupos):
         """Mesmo vértice, bit a bit, nas linhas dos dois grupos [(letra, códigos)] onde elas se cruzam."""
@@ -978,8 +1039,8 @@ class Intersecao(Comum):
                     M[a].vertice([i], v)
                     M[b].vertice([j], v)
 
-    def conferir(self, dsgtools=False):
-        """Relê o banco e confere com o trabalho e com as regras oficiais: cruzamento com água sem obra, ponta de obra solta e nó sem vértice comum. dsgtools=True roda também o DSGTools, se instalado."""
+    def conferir(self):
+        """Relê o banco e confere com o trabalho e com as regras oficiais: cruzamento com água sem obra, ponta de obra solta e nó sem vértice comum."""
         self._prepara(True)
         ob = self.est["ob"]
         no = [o for o in ob.values() if o["db"] and not o["mudou"]]
@@ -1005,25 +1066,203 @@ class Intersecao(Comum):
                                 nos += 1
         out = dict(no_trabalho=len(ob), no_banco=len(no), cruzamento_com_agua_sem_obra=sem, pontas_soltas=soltas, obra_na_ponta_da_linha=no_fim, cruzamento_sem_vertice_comum=nos)
         out["ok"] = len(no) == len(ob) and not soltas and not [k for k in sem if not self.est["cz"][k[1:]]["fora"]]
-        if dsgtools:
-            try:
-                out["dsgtools"] = self._dsgtools()
-            except Exception as x:  # o algoritmo oficial para na primeira geometria inválida
-                out["dsgtools"] = f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300]}"
         return out
 
-    def _dsgtools(self):
+    # ==================================================== rotinas finais do DSGTools
+    def finalizar(self):
+        """Roda na área de trabalho as duas rotinas do DSGTools e corrige o que elas apontam: geometria inválida (vértice duplicado, laço) e vértice não compartilhado. gravar() já chama; rode de novo se alguém mexeu nas linhas depois.
+
+        Trabalha em edição, sobre as feições que tocam a área. A forma não muda de modo visível: tira vértice repetido e laço ou bico com menos de 5 m², apaga linha sem comprimento e põe o vértice comum onde as linhas já se cruzam (até 2 cm).
+        """
         from qgis.core import QgsApplication
         reg = QgsApplication.processingRegistry()
-        if not reg.algorithmById("dsgtools:identifyunsharedvertexonintersectionsalgorithm"):
-            return "O DSGTools não está instalado ou ativo neste QGIS."
+        if any(reg.algorithmById(a) is None for a in (INVALIDAS, VERTICES)):
+            r = dict(erro="O DSGTools não está instalado ou ativo neste QGIS. As duas rotinas finais são obrigatórias: instale o complemento e chame finalizar().")
+        else:
+            try:
+                r = self._finaliza()
+            except Exception as x:
+                r = dict(erro=f"O DSGTools parou: {(str(x).strip().splitlines() or [type(x).__name__])[-1][:300]}")
+        self.est["dsgtools"] = r
+        self._prepara(True)
+        self._guardar("finalizar", **r)
+        return r
+
+    def _finaliza(self):
         import processing
-        ls = [c for c in (self._id_camada(n) for n in (VIA, FER, HID)) if c is not None]
-        p = {d.name() for d in reg.algorithmById("dsgtools:identifyunsharedvertexonintersectionsalgorithm").parameterDefinitions()}
-        d = dict(INPUT_LINES=ls, INPUT_POLYGONS=[], SELECTED=False, SEARCH_RADIUS=1e-5, FLAGS="memory:")
-        out = dict(vertice_nao_compartilhado=processing.run("dsgtools:identifyunsharedvertexonintersectionsalgorithm", {k: v for k, v in d.items() if k in p})["FLAGS"].featureCount())
-        out["geometrias_repetidas"] = sum(processing.run("dsgtools:identifyduplicatedgeometries", dict(INPUT=c, SELECTED=False, FLAGS="memory:"))["FLAGS"].featureCount() for c in ls + [x for x in [self._id_camada(ELE)] if x is not None and x.featureCount()])
-        return out
+        a = self._area()
+        cs, antes = [], {}
+        for n in (VIA, FER, HID, ELE, self.par["camadas"]["agua"]):
+            c = self._id_camada(n)
+            if c is None:
+                continue
+            t = self._tr(self.est["crs"], c.crs())
+            g = QgsGeometry(a)
+            g.transform(t)
+            antes[c.id()] = (c, c.selectedFeatureIds())
+            cs.append((c, g))
+
+        def seleciona():
+            for c, g in cs:
+                c.selectByIds([f.id() for f in c.getFeatures(QgsFeatureRequest().setFilterRect(g.boundingBox())) if f.hasGeometry() and f.geometry().intersects(g)])
+
+        def invalidas():
+            tem = {}
+            for c, _ in cs:
+                if c.selectedFeatureCount():
+                    fl = processing.run(INVALIDAS, dict(INPUT=c, SELECTED=True, IGNORE_CLOSED=False, TYPE=False, FLAGS="memory:"))["FLAGS"]
+                    if fl.featureCount():
+                        tem[c.id()] = fl.featureCount(), {int(f["featid"]) for f in fl.getFeatures() if str(f["featid"]).lstrip("-").isdigit()}
+            return tem
+
+        def soltos():
+            ls = [c for c, _ in cs if c.selectedFeatureCount() and c.geometryType() == Qgis.GeometryType.Line]
+            ps = [c for c, _ in cs if c.selectedFeatureCount() and c.geometryType() == Qgis.GeometryType.Polygon]
+            if not ls + ps:
+                return []
+            fl = processing.run(VERTICES, dict(INPUT_POINTS=[], INPUT_LINES=ls, INPUT_POLYGONS=ps, SELECTED=True, FLAGS="memory:"))["FLAGS"]
+            t, out = self._tr(fl.crs(), self.est["crs"]), []
+            for f in fl.getFeatures():
+                q = f.geometry().centroid().asPoint()
+                z = t.transform(q)
+                if self._dentro((z.x(), z.y())) or self._borda((z.x(), z.y())) < .1:
+                    out.append((q, fl.crs()))
+            return out
+        def corrige(tem):
+            """Primeiro o conserto miúdo, que não cria feição; se não bastou, o do próprio DSGTools."""
+            for i, (_, fids) in tem.items():
+                c, nomes = antes[i][0], antes[i][0].fields().names()
+                metro = 1 / 111000 if c.crs().isGeographic() else 1.0
+                if not c.isEditable() and not c.startEditing():
+                    raise RuntimeError(f"a camada {c.name()} não aceita edição")
+                for fid in fids:
+                    velha = c.getFeature(fid).geometry()
+                    g = self._conserta(velha, metro)
+                    if g is None:
+                        c.deleteFeature(fid)
+                        apagadas.append(f"{c.name()} {fid}")
+                    elif g.asWkb() != velha.asWkb():
+                        c.changeGeometry(fid, g)
+                    else:
+                        ja = {f.id() for f in c.getFeatures(QgsFeatureRequest().setNoAttributes())}
+                        c.selectByIds([fid])
+                        processing.run(INVALIDAS, dict(INPUT=c, SELECTED=True, IGNORE_CLOSED=False, TYPE=True, FLAGS="memory:"))
+                        for f in [f for f in c.getFeatures() if f.id() not in ja]:  # parte separada: feição própria, ou farelo que se joga fora
+                            if f.geometry().type() == Qgis.GeometryType.Polygon and f.geometry().area() < FARELO * metro ** 2:
+                                c.deleteFeature(f.id())
+                                continue
+                            u = str(uuid.uuid4())
+                            for a in ("id", "geocodigo"):
+                                if a in nomes:
+                                    c.changeAttributeValue(f.id(), nomes.index(a), u)
+        apagadas, ruins, achados, postos, pts = [], None, None, 0, []
+        try:
+            for _ in range(8):  # cada volta relê tudo: a rotina aponta uma feição por lugar, e um conserto pode mostrar outro
+                seleciona()
+                tem = invalidas()
+                ruins = sum(n for n, _ in tem.values()) if ruins is None else ruins
+                if tem:
+                    corrige(tem)
+                    continue
+                pts = soltos()
+                achados = len(pts) if achados is None else achados
+                feitos = sum(self._poe_vertice(cs, q, crs) for q, crs in pts)
+                postos += feitos
+                if not feitos:
+                    break
+            restam = [f"{antes[i][0].name()} {k}" for i, (_, fids) in tem.items() for k in fids]
+        finally:
+            for c, ids in antes.values():
+                c.selectByIds(ids)
+                c.triggerRepaint()
+        r = dict(geometrias_invalidas=ruins, invalidas_que_restam=len(restam), feicoes_invalidas=restam, sem_comprimento_apagadas=apagadas)
+        if restam:
+            return dict(r, erro=f"Há geometria inválida que não se corrige sozinha ({', '.join(restam)}), e a rotina de vértices não compartilhados não roda com ela. Corrija com o operador e chame finalizar().")
+        return dict(r, vertices_nao_compartilhados=achados, vertices_postos=postos, nao_compartilhados_que_restam=len(pts), onde_restam=[r1((z.x(), z.y())) for q, crs in pts[:10] for z in [self._tr(crs, self.est["crs"]).transform(q)]],
+                    repetidas=sum(processing.run(REPETIDAS, dict(INPUT=c, SELECTED=False, FLAGS="memory:"))["FLAGS"].featureCount() for c, _ in cs if c.geometryType() == Qgis.GeometryType.Line and c.featureCount()))
+
+    @staticmethod
+    def _conserta(g, metro):
+        """Tira vértice repetido (até 1 mm) e laço ou bico miúdo (até 30 m de volta e menos de 5 m² dentro) de linha ou polígono. None: linha sem comprimento. As pontas da linha não saem do lugar."""
+        def area(l):  # em volta do primeiro ponto, para não perder precisão
+            o = l[0]
+            return sum((a.x() - o.x()) * (b.y() - o.y()) - (b.x() - o.x()) * (a.y() - o.y()) for a, b in zip(l, l[1:])) / 2
+
+        def limpa(l, anel):
+            q = [l[0]]
+            for p in l[1:]:
+                if p.distance(q[-1]) > .001 * metro:
+                    q.append(p)
+            if len(q) > 1 or anel:
+                q[-1] = l[-1]
+            i = 0
+            while i < len(q) - 3:  # segmento que cruza outro logo adiante: laço ou bico de ida e volta
+                volta, corte = 0.0, None
+                for j in range(i + 2, len(q) - 1):
+                    volta += q[j - 1].distance(q[j])
+                    if volta > 30 * metro:
+                        break
+                    x = QgsGeometry.fromPolylineXY(q[i:i + 2]).intersection(QgsGeometry.fromPolylineXY(q[j:j + 2]))
+                    if not x.isEmpty() and x.type() == Qgis.GeometryType.Point and not x.isMultipart():
+                        x = x.asPoint()
+                        if abs(area([x, *q[i + 1:j + 1], x])) < FARELO * metro ** 2:
+                            corte = j, x
+                if corte:
+                    j, x = corte
+                    q[i + 1:j + 1] = [] if min(x.distance(q[i]), x.distance(q[j + 1])) < .001 * metro else [x]
+                i += 1
+            return q
+        if g.constGet().is3D():  # fica para o conserto do DSGTools, que guarda a altitude
+            return g
+        multi = g.isMultipart()
+        if g.type() == Qgis.GeometryType.Line:
+            ls = [q for l in (g.asMultiPolyline() if multi else [g.asPolyline()]) for q in [limpa(l, False)] if len(q) > 1 and QgsGeometry.fromPolylineXY(q).length() > .001 * metro]
+            if not ls:
+                return None
+            r = QgsGeometry.fromMultiPolylineXY(ls) if multi else QgsGeometry.fromPolylineXY(ls[0])
+        else:
+            ps = [[q for a in p for q in [limpa(a, True)] if len(q) > 3] for p in (g.asMultiPolygon() if multi else [g.asPolygon()])]
+            ps = [p for p in ps if p]
+            if not ps:
+                return g
+            r = QgsGeometry.fromMultiPolygonXY(ps) if multi else QgsGeometry.fromPolygonXY(ps[0])
+        return r
+
+    def _poe_vertice(self, cs, q, crs):
+        """Põe o mesmo vértice, bit a bit, em todo segmento que passa a até 2 cm do ponto. Vértice que já existe ali vai para o mesmo lugar. Devolve quantas feições mudaram."""
+        perto, com = [], None
+        for c, _ in cs:
+            p = QgsPointXY(self._tr(crs, c.crs()).transform(q)) if crs != c.crs() else QgsPointXY(q)
+            tol = .02 / 111000 if c.crs().isGeographic() else .02
+            for f in c.getFeatures(QgsFeatureRequest().setFilterRect(QgsRectangle(p.x() - tol, p.y() - tol, p.x() + tol, p.y() + tol))):
+                g = QgsGeometry(f.geometry())
+                if g.distance(QgsGeometry.fromPointXY(p)) <= tol:
+                    vs = [QgsPointXY(v) for v in g.vertices()]
+                    perto.append((c, f.id(), g, p, tol, vs))
+                    com = com or next(((c, v) for v in vs if v.distance(p) <= tol), None)  # se alguém já tem vértice ali, é ele que vale
+        n = 0
+        for c, fid, g, p, tol, vs in perto:
+            w = p if com is None else com[1] if com[0].crs() == c.crs() else QgsPointXY(self._tr(com[0].crs(), c.crs()).transform(com[1]))
+            mudou = False
+            for i in range(len(vs) - 1, -1, -1):  # do fim para o começo, para o número dos vértices não mudar
+                if vs[i].distance(p) <= tol:
+                    if (vs[i].x(), vs[i].y()) != (w.x(), w.y()):
+                        mudou = g.moveVertex(w.x(), w.y(), i) or mudou
+                elif i and g.adjacentVertices(i)[0] == i - 1 and vs[i - 1].distance(p) > tol and QgsGeometry.fromPolylineXY(vs[i - 1:i + 1]).distance(QgsGeometry.fromPointXY(p)) <= tol:
+                    mudou = g.insertVertex(w.x(), w.y(), i) or mudou
+            if mudou and (c.isEditable() or c.startEditing()) and c.changeGeometry(fid, g):
+                n += 1
+        return n
+
+    def _texto_dsgtools(self):
+        r = self.est["dsgtools"]
+        if not r:
+            return ["**Não rodaram.** Chame gravar() ou finalizar()."]
+        if "erro" in r:
+            return [f"**Não terminaram.** {r['erro']}"]
+        return [f"- Geometrias inválidas: {r['geometrias_invalidas']} apontadas, {r['invalidas_que_restam']} depois da correção{': ' + ', '.join(r['feicoes_invalidas']) if r['feicoes_invalidas'] else ''}." + (f" Linhas sem comprimento, apagadas: {', '.join(r['sem_comprimento_apagadas'])}." if r['sem_comprimento_apagadas'] else ""),
+                f"- Vértices não compartilhados: {r['vertices_nao_compartilhados']} apontados, {r['nao_compartilhados_que_restam']} depois da correção; {r['vertices_postos']} feições receberam vértice.",
+                f"- Linhas repetidas: {r['repetidas']}."]
 
     # ============================================================= corretor
     def carregar_do_destino(self):
@@ -1180,16 +1419,20 @@ class Intersecao(Comum):
         v, r, p = self.validar(False), self.resumo(), self.prerequisitos()
         cz = self.est["cz"]
         t = ["# Relatório da interseção de hidrografia com transporte", "", f'Modelo: {self.modelo["modelo"]} {self.modelo["versao"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².',
-             "", "## Pré-requisitos", ""] + [f"- {k}: {p[k] or 'não estava aberta'}." for k in ("via", "ferrovia", "drenagem", "agua")] + [f'- Fontes: {", ".join(self.est["fontes_lidas"]) or "nenhuma"}.', "", "## Resultado", "", "| Cruzamento | Quantos |", "|---|---|"]
+             "", self._texto_imagem() + " A posição e o comprimento das obras são os desta imagem e das linhas do banco.", "", "## Pré-requisitos", ""] + [f"- {k}: {p[k] or 'não estava aberta'}." for k in ("via", "ferrovia", "drenagem", "agua")] + [f'- Fontes: {", ".join(self.est["fontes_lidas"]) or "nenhuma"}.', "", "## Resultado", "", "| Cruzamento | Quantos |", "|---|---|"]
         t += [f"| {k} | {n} |" for k, n in r["cruzamentos"].items()] + ["", "| Obra | Quantas |", "|---|---|"] + [f"| {k} | {n} |" for k, n in r["obras"].items()]
         t += ["", f'- Resolvidos por viaduto, túnel ou passagem de outra subfase: {r["de_outra_subfase"]}.', f'- A sugestão do programa foi confirmada em {r["sugestao_confirmada"]} cruzamentos com água.',
               f'- Tempo do primeiro ao último passo, sem pausas de mais de 15 minutos: {dec(r["minutos"])} min para {dec(r["area_km2"], 2)} km².', "", "## Obras", "", "| Id | Tipo | Onde | Comprimento (m) | Nome | Material | Fonte |", "|---|---|---|---|---|---|---|"]
         t += [f'| {x["id"]} | {x["tipo"]} | {x["onde"]} | {dec(x["comprimento_m"]) if x["comprimento_m"] else "-"} | {x["nome"] or "-"} | {x["material"] or "-"} | {x["fonte"]} |' for x in self.ficha()]
         t += ["", "## Atributos", "", "| Camada | Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|---|"]
         t += [f'| {x["camada"]} | {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
+        t += ["", "## Fontes em desacordo", "", "Prioridade dos atributos: dado oficial, depois carta antiga do Exército, depois dado não oficial.", ""]
+        t += [f'- O{d["k"]}, {d["atributo"]}: ficou {d["vale"] or "vazio"}, de {d["de"]}; {d["fonte"]} traz {d["outra"]}.' for d in self._desacordos()] or ["Nenhuma."]
+        t += self._texto_osm()
         t += ["", "## O que ficou de fora", ""] + ([f'- X{k}, {self._quem(x)}, em {r1(x["p"])}: {x["fora"]}.' for k, x in cz.items() if x["fora"]] + [f'- {x["o"]} em {x["p"]}, excluída: {x["motivo"]}.' for x in self.est["fora"]]
                                                    + [f'- Fonte F{k}, {x["fonte"]} {x["ref"]}, {NOMES[x["tipo"]]}: {x["sit"]}.' for k, x in self.est["fontes"].items() if x["sit"]] or ["Nada."])
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["tipo"]}: {x["descricao"]} ({x["id"]}, {x["centro"]})' for x in v["exemplos"]] + [f'- Justificado, O{x["id"]}, {x["tipo"]}: {x["motivo"]}' for x in self.est["justificados"]]
+        t += ["", "## Rotinas finais do DSGTools", ""] + self._texto_dsgtools()
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={str(z)[:120]}" for k, z in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")
