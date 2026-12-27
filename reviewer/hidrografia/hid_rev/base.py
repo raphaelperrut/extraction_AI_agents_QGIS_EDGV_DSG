@@ -5,6 +5,7 @@ import datetime
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -92,6 +93,25 @@ def caixa_texto(P, x, y, w, h, t, cor="white", fundo=170):
     P.drawText(QRectF(x + 3, y, w - 3, h), int(Qt.AlignmentFlag.AlignVCenter), str(t))
 
 
+def e_google(camada):
+    """A camada vem de um servidor do Google? (o endereço pode estar codificado mais de uma vez)"""
+    s = camada.source()
+    for _ in range(3):
+        s = urllib.parse.unquote(s)
+    return bool(re.search(r"https?://[^/\s&]*google", s, re.I))
+
+
+def e_osm(camada):
+    """A camada vem do OpenStreetMap? Olha o endereço, o nome e os campos."""
+    s = urllib.parse.unquote(camada.source())
+    campos = {n.lower() for n in camada.fields().names()} if isinstance(camada, QgsVectorLayer) else set()
+    return bool(re.search(r"openstreetmap|overpass|geofabrik|(?<![a-z])osm(?![a-z])", f"{s} {camada.name()}", re.I)) or bool(campos & {"osm_id", "osm_way_id"})
+
+
+SO_TESTE = "O Google Satellite serve só para teste e exemplo, nunca para produção. Use a imagem local ou o WMS aberto no projeto; se não houver, peça ao operador."
+SO_CONSULTA = "O OpenStreetMap só pode ser consultado, por causa da licença: abra-o em ver(base=...) para tirar uma dúvida pontual, e desenhe pela imagem."
+
+
 class Tarefa:
     """Área, imagem, relevo e telas. O estado fica gravado na pasta, porque as variáveis não persistem entre chamadas."""
     ESTADO = "estado.json"
@@ -166,15 +186,36 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
+    def _usa_imagem(self, ref, teste=False):
+        """Guarda a imagem de trabalho. Devolve um erro se ela não puder ser usada."""
+        c = self._camada(ref)
+        if e_osm(c):
+            return dict(erro="O OpenStreetMap não é imagem. " + SO_CONSULTA)
+        if e_google(c) and not teste:
+            return dict(erro=SO_TESTE + " Para teste, a pedido do operador, informe teste=True.")
+        self.est.update(imagem=c.id(), teste=e_google(c), usou_google=e_google(c) or self.est.get("usou_google", False))
+        return None
+
+    def _confere_imagem(self, camadas):
+        """Barra o Google fora do modo de teste, venha de onde vier (ver(base=...), pasta de versão antiga)."""
+        if any(e_google(c) for c in camadas) and not self.est.get("teste"):
+            raise ValueError(SO_TESTE)
+
+    def _aviso_teste(self):
+        """Frase para o retorno e o relatório quando o Google foi usado nesta pasta, ou None."""
+        return "TESTE: esta pasta de trabalho usou o Google Satellite como imagem. O resultado não serve para produção." if self.est.get("usou_google") else None
+
+    def imagem_google(self, teste=False):
+        """Carrega o Google Satellite como XYZ. Só para teste ou exemplo, a pedido do operador: exige teste=True."""
+        if teste is not True:
+            return dict(erro=SO_TESTE)
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
+        self._usa_imagem(c, teste=True)
         self._grava_estado()
-        return dict(camada=c.id())
+        return dict(camada=c.id(), aviso=self._aviso_teste())
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""
@@ -250,6 +291,7 @@ class Tarefa:
         return tot
 
     def _render(self, x, y, lado, px, camadas):
+        self._confere_imagem(camadas)
         if len(camadas) == 1:
             q = self._quadros(camadas[0], x, y, lado, px)
             if q is not None:

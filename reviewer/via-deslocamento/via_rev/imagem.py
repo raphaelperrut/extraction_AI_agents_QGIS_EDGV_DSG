@@ -129,7 +129,7 @@ class Imagem:
 
         Processamento de imagem simples (médias ao longo da via), sem aprendizado de máquina.
         """
-        im = self._camada(self.est["imagem"])
+        im = self._imagem()
         ids = [e for e in (ids or self.vias) if e in self.vias]
         trechos = []
         for e in ids:

@@ -458,6 +458,8 @@ class Checagens:
             for p in self._sobra(seco, 200, 5.0):
                 if not obs or obs.startswith("imagem"):
                     self._ap("T09", "conferir", self._anel(p), [k], f"Terreno sujeito a inundação fora de {nome} em {dec(p.area() / 1e4, 2)} ha, " + (f"visto só na {obs[:90]}. Alaga mesmo?" if obs else "sem fonte em observacao: o que mostra que alaga?"), tipo="a")
+            if self.ordem_da_fonte(obs) == 3 and "desenh" not in obs.lower():
+                self._ap("T11", "erro", dentro(max((poligono(p) for p in partes_area(g)), key=lambda p: p.area())), [k], f"Contorno com fonte não oficial ({obs[:80]}): a geometria não pode ser copiada, só consultada. Desenhe pela imagem")
             d = self._longe_da_agua(g) if obs and not obs.startswith("imagem") and seco.area() > .5 * g.area() else None
             if d:
                 self._ap("T10", "conferir", dentro(max((poligono(p) for p in partes_area(g)), key=lambda p: p.area())), [k],

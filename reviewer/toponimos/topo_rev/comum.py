@@ -3,6 +3,7 @@
 import collections
 import json
 import math
+import os
 import re
 import urllib.error
 import urllib.request
@@ -263,9 +264,9 @@ class Comum(Tarefa):
         return [e for q in (QgsRectangle(r.xMinimum(), r.yMinimum(), c.x(), c.y()), QgsRectangle(c.x(), r.yMinimum(), r.xMaximum(), c.y()), QgsRectangle(r.xMinimum(), c.y(), c.x(), r.yMaximum()), QgsRectangle(c.x(), c.y(), r.xMaximum(), r.yMaximum()))
                 for e in self._osm_blocos(q, prof + 1)]
 
-    def _osm(self):
-        """Lugares e acidentes com nome no OpenStreetMap: ([fontes], quantos eram endereço de quadra ou lote)."""
-        r = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(self._area().boundingBox())
+    def _osm(self, ret):
+        """Lugares e acidentes com nome no OpenStreetMap: ([nomes], quantos eram endereço de quadra ou lote). Só para consultar_osm()."""
+        r = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(ret)
         d = {(e["type"], e["id"]): e for e in self._osm_blocos(r)}
         nos = {i: (e["lon"], e["lat"]) for (t, i), e in d.items() if t == "node"}
         t, out, lotes = self._tr("EPSG:4326", self.est["crs"]), [], 0
@@ -293,15 +294,71 @@ class Comum(Tarefa):
                 continue
             pts = [(q.x(), q.y()) for q in (t.transform(QgsPointXY(*p)) for p in pts)]
             sug = self._sugere(nome, m[2:4])
-            aberta = te == "way" and e["nodes"][0] != e["nodes"][-1]
-            if aberta and sug == ["R", SERRA]:
-                p, l = ponto_em(pts, comprimento(pts) / 2)[0], [list(q) for q in pts]
-            else:
-                p, l = ((min(q[0] for q in pts) + max(q[0] for q in pts)) / 2, (min(q[1] for q in pts) + max(q[1] for q in pts)) / 2), None
+            p = ((min(q[0] for q in pts) + max(q[0] for q in pts)) / 2, (min(q[1] for q in pts) + max(q[1] for q in pts)) / 2)
             if self._dentro(p):
-                pop = str(tg.get("population", "")).replace(".", "").replace(" ", "")
-                out.append(dict(p=list(p), linha=l, bruto=nome, nome=N.nome_proprio(nome), classe=sug[0], tipo=sug[1], fonte="OSM", ref=f"{te} {i}", texto=f"{m[0]}={m[1]}", populacao=int(pop) if pop.isdigit() else None))
+                out.append(dict(p=p, nome=N.nome_proprio(nome), classe=sug[0], tipo=sug[1], texto=f"{m[0]}={m[1]}"))
         return out, lotes
+
+    def consultar_osm(self, duvida, centro=None, raio=1500.0, vista=None):
+        """Olha o OpenStreetMap para tirar uma dúvida: se um nome existe, como se escreve, se faltou algum. Nada do que volta entra no trabalho nem no banco.
+
+        A licença do OSM (ODbL) não combina com copiar dele para a base. O nome tem de vir de fonte oficial, da carta antiga ou de campo, e o lugar se aponta na imagem.
+        duvida: o que se quer saber; vai para o relatório. centro: [x, y] em pixels da vista ou em UTM; sem ele, a área toda.
+        Em cada nome, ja_ha é o que o trabalho já tem com esse nome, e olhar_perto_de é arredondado a 100 m: serve para achar o lugar na imagem, não para desenhar.
+        """
+        if not str(duvida or "").strip():
+            return dict(erro="Diga a dúvida. O OpenStreetMap só se consulta para tirar dúvida.")
+        ret = self._area().boundingBox()
+        if centro is not None:
+            x, y = self._coord(centro, vista)
+            ret = QgsRectangle(x - raio, y - raio, x + raio, y + raio)
+        l, lotes = self._osm(ret)
+        meus, out, so = self._meus_nomes(), [], []
+        for o in sorted(l, key=lambda o: o["nome"]):
+            m = sorted((math.dist(o["p"], q), c, n) for c, n, q in meus if n and N.igual(o["nome"], n, self.par["genericos"]) and math.dist(o["p"], q) < self._v("mesmo_nome_longe_m"))
+            out.append(dict(nome=o["nome"], parece=f'{CLASSE[o["classe"]]}: {self._nome_tipo(o["classe"], o["tipo"]) if o["classe"] != "O" else o["tipo"]}', ja_ha=f"{m[0][1]} {m[0][2]} a {m[0][0]:.0f} m" if m else None, olhar_perto_de=[round(v, -2) for v in o["p"]]))
+            if not m and o["classe"] != "O":
+                so.append(o["nome"])
+        velho = self.est.setdefault("osm", [])
+        self.est["osm"] = [c for c in velho if c["duvida"] != duvida] + [dict(duvida=str(duvida), nomes=len(l), so_no_osm=sorted(set(so)))]
+        self._guardar("consultar_osm", duvida=duvida, nomes=len(l))
+        return dict(nomes=out, endereco_de_quadra_ou_lote=lotes, so_no_osm=sorted(set(so)), aviso="Só consulta. O que está em so_no_osm não entra no banco: procure o nome no IBGE e na carta, ou peça confirmação de campo.")
+
+    def _linhas_osm(self):
+        """Trecho do relatório sobre as consultas."""
+        l = self.est.get("osm") or []
+        if not l:
+            return ["O OpenStreetMap não foi consultado."]
+        return ["Consultado só para tirar dúvida. Nenhum nome, atributo ou posição foi copiado dele. Dados © colaboradores do OpenStreetMap, ODbL.", ""] + [f'- {c["duvida"]}: {c["nomes"]} nomes vistos.' + (f' Só no OpenStreetMap, a confirmar em campo ou em fonte oficial: {", ".join(c["so_no_osm"])}.' if c["so_no_osm"] else "") for c in l]
+
+    # ------------------------------------------------------- origem da fonte
+    @staticmethod
+    def _e_osm(texto):
+        return "Camada do OpenStreetMap não entra: a posição dele não se copia, por causa da licença. Para tirar dúvida, use consultar_osm()." if re.search(r"\bosm\b|open ?street ?map|geofabrik|overpass|\bosm_", N.simples(texto)) else None
+
+    def _proibida(self, texto):
+        """Motivo para não aceitar a fonte, ou None. O OpenStreetMap e o Google servem de consulta, não de fonte."""
+        t = N.simples(texto)
+        if self._e_osm(t) and not self._v("aceitar_nome_so_do_osm"):
+            return "O OpenStreetMap só serve de consulta, por causa da licença: use consultar_osm(). O nome tem de vir de fonte oficial, da carta antiga ou de campo."
+        if re.search(r"\bgoogle\b", t):
+            return "O Google não serve de fonte. O nome tem de vir de fonte oficial, da carta antiga ou de campo."
+        return None
+
+    def _origem(self, texto):
+        """'oficial', 'carta' ou None, pelo rótulo."""
+        t = N.simples(texto)
+        l = [o for o, ks in self.par["origem_da_fonte"].items() if o != "_leia" and any(re.search(rf"\b{re.escape(k)}\b", t) for k in ks)]
+        return l[0] if len(l) == 1 else None
+
+    def _ordem(self, x):
+        """Quem manda nos atributos: 0 fonte oficial, 1 carta antiga, 2 as outras."""
+        o = x.get("origem") or self._origem(x["fonte"]) or "outra"
+        return ["oficial", "carta", "outra"].index(o)
+
+    def _diz_tipo(self, y):
+        """A fonte informa o tipo da localidade? "Nome local" e o que se deduz do texto da carta não contam."""
+        return y["classe"] == "L" and y["tipo"] != 8 and y["texto"] not in ("", "lido na carta")
 
     def _campo(self, c, lista):
         n = {x.lower(): x for x in c.fields().names()}
@@ -364,23 +421,27 @@ class Comum(Tarefa):
                 out.append(dict(p=list(q), linha=l if s == ["R", SERRA] else None, bruto=str(bruto), nome=nome, classe=s[0], tipo=s[1], fonte=rotulo, ref=f"{c.name()} {f.id()}", texto=v, populacao=int(float(pop)) if str(pop or "").replace(".", "", 1).isdigit() else None))
         return dict(fontes=out, usados=dict(nome=campo_nome, categoria=campo_tipo, subcategoria=campo_sub, populacao=campo_populacao), categorias_sem_correspondencia=dict(sem), linhas_repetidas=juntos)
 
-    def fontes(self, camada=None, rotulo=None, campo_nome=None, campo_tipo=None, mapa=None, classe=None, tipo=None, campo_populacao=None):
-        """Lê nomes com posição e numera como F. Sem camada, busca no OpenStreetMap.
+    def fontes(self, camada=None, rotulo=None, campo_nome=None, campo_tipo=None, mapa=None, classe=None, tipo=None, campo_populacao=None, origem=None):
+        """Lê nomes com posição de uma camada aberta no projeto e numera como F.
 
-        camada: aberta no projeto (IBGE, FUNAI, INCRA, prefeitura, carta antiga em vetor). Campos de nome, categoria e população são procurados sozinhos; confira em 'usados'.
+        camada: IBGE, ANA, DNIT, FUNAI, INCRA, prefeitura, carta antiga em vetor. O OpenStreetMap não é fonte: veja consultar_osm().
+        origem: "oficial", "carta" ou "outra", nessa ordem de quem manda no nome e no tipo. Sai do rótulo quando ele traz IBGE, ANA, DNIT, "carta" etc.; senão, informe.
+        Campos de nome, categoria e população são procurados sozinhos; confira em 'usados'.
         mapa: {"valor da categoria": tipo da localidade, ou ["R", tipo]}. classe e tipo: os mesmos para toda a camada.
         """
-        self._antes()
-        rot, extra = rotulo or ("OSM" if camada is None else self._camada(camada).name()), {}
         if camada is None:
-            novos, lotes = self._osm()
-            extra = dict(ignorados_quadra_e_lote=lotes)
-        else:
-            r = self._da_camada(camada, rot, campo_nome, campo_tipo, mapa, classe, tipo, campo_populacao)
-            if "erro" in r:
-                return r
-            novos = r.pop("fontes")
-            extra = r
+            return dict(erro="Diga a camada: localidades do IBGE, outra fonte oficial ou carta antiga em vetor. Para tirar dúvida no OpenStreetMap, use consultar_osm(duvida).")
+        c = self._camada(camada)
+        rot = rotulo or c.name()
+        ruim = self._e_osm(f"{rot} {c.name()} {os.path.basename(c.source().split('|')[0])} {' '.join(c.fields().names())}") or self._proibida(rot)
+        origem = origem or self._origem(rot)
+        if ruim or origem not in ("oficial", "carta", "outra"):
+            return dict(erro=ruim or 'Diga a origem: "oficial" (IBGE, ANA, DNIT...), "carta" (carta antiga do Exército) ou "outra". Ela decide quem manda no nome e no tipo.')
+        self._antes()
+        r = self._da_camada(camada, rot, campo_nome, campo_tipo, mapa, classe, tipo, campo_populacao)
+        if "erro" in r:
+            return r
+        novos, extra = [dict(x, origem=origem) for x in r.pop("fontes")], dict(r, origem=origem)
         n = self._poe_fontes(novos, rot)
         self._guardar("fontes", fonte=rot, novos=len(n), **{k: v for k, v in extra.items() if v})
         return dict(novas=len(n), **extra, **self._depois_da_fonte(rot))
@@ -415,7 +476,7 @@ class Comum(Tarefa):
             if any(x["fonte"] == self.est["carta"]["rotulo"] and N.igual(x["nome"], nome) == "igual" and math.dist(x["p"], p) < 300 for x in self.est["fontes"].values()):
                 nao.append(dict(texto=it[0], porque="já lido, no quadro vizinho"))
                 continue
-            novos.append(dict(p=list(p), linha=l, bruto=it[0], nome=nome, classe=s[0], tipo=s[1], fonte=self.est["carta"]["rotulo"], ref=f"{vista} {p[0]:.0f},{p[1]:.0f}", texto="lido na carta", populacao=None))
+            novos.append(dict(p=list(p), linha=l, bruto=it[0], nome=nome, classe=s[0], tipo=s[1], fonte=self.est["carta"]["rotulo"], ref=f"{vista} {p[0]:.0f},{p[1]:.0f}", texto="lido na carta", populacao=None, origem="carta"))
         n = self._poe_fontes(novos, self.est["carta"]["rotulo"])
         self._guardar("ler", vista=vista, nomes=len(n))
         return dict(lidos={f"F{k}": self.est["fontes"][k]["nome"] for k in n}, **(dict(nao_entraram=nao) if nao else {}))

@@ -17,7 +17,7 @@ from qgis.PyQt.QtCore import QMetaType
 
 from .base import GEO, leia, limpo
 from .checagens import Checagens
-from .comum import FECHA_SD, NOME_HOSP, UF, Comum, dec
+from .comum import OFICIAL, OUTRA, e_osm, FECHA_SD, NOME_HOSP, UF, Comum, dec
 from .geometria import comprimento, linha, partes_area, partes_linha, poligono, ponto_em, une
 
 MARCA = "lim_rev"
@@ -62,7 +62,9 @@ class Revisor(Checagens, Comum):
         camadas: só se o nome no projeto não for o da EDGV ou se houver duas com o mesmo nome. Exemplo: {"drenagem": "meus_rios"}; os apelidos estão em dados/parametros.json.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            r = self._usa_imagem(imagem)
+            if r:
+                return r
         for n, ref in (camadas or {}).items():
             if n not in self.par["camadas"]:
                 return dict(erro=f"Classe desconhecida: {n}.", classes=list(self.par["camadas"]))
@@ -241,19 +243,26 @@ class Revisor(Checagens, Comum):
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return r
 
-    def conferir_fontes(self, fonte="ana", classe=None, camada=None, rotulo=None, campos=None, tipo=None, url=None):
-        """Compara territórios, nomes, tipos, geocódigos, população (Censo 2022) e traçado com uma fonte: "ana" (IBGE, ICMBio e FUNAI pela ANA), "osm", uma camada do projeto (camada= e classe=) ou um serviço WFS (url= e camada=). Chame uma vez por fonte. Tudo vai para a triagem."""
+    def conferir_fontes(self, fonte="ana", classe=None, camada=None, origem=None, rotulo=None, campos=None, tipo=None, url=None):
+        """Compara territórios, nomes, tipos, geocódigos, população (Censo 2022) e traçado com uma fonte: "ana" (IBGE, ICMBio e FUNAI pela ANA), "osm", uma camada do projeto (camada= e classe=) ou um serviço WFS (url= e camada=). Chame uma vez por fonte. Tudo vai para a triagem.
+
+        Com camada=, diga origem= "oficial", "carta" (carta antiga do Exército) ou "outra". No atributo em que duas fontes discordam, só a que manda mais aponta: oficial, carta antiga, não oficial. "osm" é só consulta: aponta território e atributo como dúvida, nunca o traçado."""
         try:
             if camada:
                 if classe not in ("municipio", "uf", "pais", "ti", "uc", "especial"):
                     return dict(erro='Diga a classe: "municipio", "uf", "pais", "ti", "uc" ou "especial".')
+                ordem = self._origem(origem)
+                if ordem is None:
+                    return dict(erro='Diga a origem da camada: "oficial", "carta" (carta antiga do Exército) ou "outra".')
                 c = self._wfs(url, camada) if url else self._camada(camada)
+                if e_osm(rotulo, c.name(), c.source()):
+                    ordem = OUTRA
                 rot = rotulo or c.name()
                 novos = self._da_camada(c, classe, rot, campos, tipo)
             elif fonte == "ana":
-                novos, rot = self._ana(), "ANA/SNIRH"
+                novos, rot, ordem = self._ana(), "ANA/SNIRH", OFICIAL
             elif fonte == "osm":
-                (novos, _), rot = self._osm(), "OSM"
+                (novos, _), rot, ordem = self._osm(), "OpenStreetMap", OUTRA
             else:
                 return dict(erro='Fonte desconhecida. Use "ana", "osm" ou camada=.')
         except RuntimeError as x:
@@ -264,6 +273,8 @@ class Revisor(Checagens, Comum):
         if ufs and not any(t["reg"] == "legal" and t["nivel"] == 2 for t in l):  # a malha municipal também dá as UFs
             l += [dict(reg="legal", nivel=2, classe="uf", nome=UF[u][1], uf=u, geocodigo=str(u), fonte=rot, wkt=une([t["g"] for t in novos if t.get("uf") == u and t["reg"] == "legal"]).asWkt(2)) for u in sorted(ufs)]
         self.est["fontes"] = [x for x in self.est["fontes"] if (x["fonte"], x["classe"]) not in {(t["fonte"], t["classe"]) for t in l}] + l
+        for t in l:
+            t["ordem"] = ordem
         cl = [classe] if camada else ["municipio", "uf", "uc", "ti"]
         self.est["consultas"] += [[rot, c] for c in cl if [rot, c] not in self.est["consultas"]]
         if rot not in self.est["fontes_lidas"]:
@@ -520,7 +531,7 @@ class Revisor(Checagens, Comum):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
         t = ["# Relatório da revisão de limites, áreas sem dados e pontos de controle", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km².',
-             "Feições: " + ", ".join(f"{k} {n}" for k, n in s["feicoes"].items()) + ".", "Limites, em km: " + (", ".join(f"{k} {dec(n, 2)}" for k, n in s["km"].items()) or "nenhum") + ".",
+             self._nota_imagem(), "Feições: " + ", ".join(f"{k} {n}" for k, n in s["feicoes"].items()) + ".", "Limites, em km: " + (", ".join(f"{k} {dec(n, 2)}" for k, n in s["km"].items()) or "nenhum") + ".",
              f'Fontes consultadas: {", ".join(s["fontes_lidas"]) or "nenhuma"}. Limites por olhar: {s["limites_por_ver"]}. Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.']
         t += [s[k] for k in ("aviso_camadas", "aviso_limites", "poligonos_vazios") if k in s]
         t += ["As camadas de limite, hidrografia, vias e cercas não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]

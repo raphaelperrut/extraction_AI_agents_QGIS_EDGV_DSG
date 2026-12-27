@@ -1,6 +1,6 @@
 # Agente executor de Área Edificada
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 26/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos, une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
@@ -33,21 +33,30 @@ Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.0
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/area-edificada` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado: o agente roda os algoritmos dele para conferir o fechamento.
+5. Instale e ative o **DSGTools**: ao gravar, o agente roda duas rotinas dele e corrige o que elas acham. Sem o complemento, o agente grava, mas avisa que o trabalho não terminou.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
 ## Usar
 
-Extraia antes as vias, a ferrovia e a hidrografia. Abra no QGIS o projeto com elas, a imagem, o banco e a moldura e peça, por exemplo:
+Extraia antes as vias, a ferrovia e a hidrografia. Abra no QGIS o projeto com elas, a imagem (local ou WMS), o banco e a moldura. Se tiver, abra também a carta antiga do Exército e a camada oficial de favelas. Depois peça, por exemplo:
 
 > Use o agente area-edificada. Extraia a área edificada na moldura selecionada, com a imagem "Ortoimagem" e o banco aberto. Pasta de trabalho: C:\trabalho\folha1_edif.
 
 > Use o agente area-edificada como corretor: resolva as flags abertas do revisor.
 
+**No fim, o agente roda as duas rotinas do DSGTools na área de trabalho:** geometrias inválidas, com vértices duplicados, e vértices não compartilhados. Ele corrige nas camadas de área edificada e insere o vértice que falta na via, na ferrovia ou no rio. O que é só entre vias, ferrovia e rios fica para o agente daquela subfase, e o relatório diz quantos são.
+
 As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz o que entrou, o que ficou fora e por quê.
 
-**Atenção:** ao gravar, o agente acrescenta à via, à ferrovia ou ao rio um vértice onde o delimitador encosta. A forma não muda. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools.
+**Atenção:** ao gravar, o agente acrescenta à via, à ferrovia ou ao rio um vértice onde o delimitador ou o polígono encosta. A forma não muda. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção. O agente recusa o Google e quadros XYZ da internet, a não ser que você diga que é um teste; aí o relatório sai marcado como TESTE.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA, prefeitura e outros órgãos); 2) cartas antigas do Exército, que você fornece; 3) dados não oficiais, como o OpenStreetMap e o Google Buildings. Aqui a ordem vale para `assentamento_precario` e, na 1.4.7, `nome`. A fonte de cada valor e as divergências vão para o relatório.
+- **OpenStreetMap:** só para consulta, para tirar dúvida, por causa da licença. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem. Camada do OpenStreetMap é recusada como limite da área edificada.
 
 ## Regras usadas
 
@@ -58,7 +67,7 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, 
 
 ## Resultado do teste
 
-Oeste de Campo Grande/MS, 4,16 km², QGIS 4.2.3 em Linux, imagem Google Satellite. Vias, ferrovia e hidrografia foram extraídas com os outros agentes.
+Oeste de Campo Grande/MS, 4,16 km², QGIS 4.2.3 em Linux, imagem Google Satellite. Vias, ferrovia e hidrografia foram extraídas com os outros agentes. As vias deste teste vieram da versão 0.1.2 do agente de vias, que ainda aproveitava a geometria do OpenStreetMap. Os delimitadores foram desenhados sobre a imagem. O contorno que segue vias (47%) ainda não foi medido com vias refeitas pela regra nova.
 
 | | |
 |---|---|
@@ -70,12 +79,23 @@ Oeste de Campo Grande/MS, 4,16 km², QGIS 4.2.3 em Linux, imagem Google Satellit
 | Contorno: vias, delimitador, moldura, ferrovia | 47%, 32%, 15%, 5% |
 | Furos | 0 |
 | Erros nas regras | 0 |
+| Vértices não compartilhados, antes e depois da correção | 177 e 21 |
+| Geometrias inválidas, antes e depois | 1 e 0 |
+
+Dos 21 vértices que restaram, 19 são entre a via e a ferrovia, de outras subfases, e 2 ficam na moldura, onde a via sai da área em ângulo fechado. Nas camadas de área edificada não restou nenhum.
 
 O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, montou os mesmos 3 polígonos, sem delimitador sobrando, polígono inválido, centroide em conflito, ponta solta ou buraco menor que o mínimo.
 
-**Tempo.** 22 s de máquina para os 4,16 km², com a imagem já baixada. O tempo da IA olhando e corrigindo não foi medido.
+**Tempo.** 15 s de máquina para os 4,16 km², com a imagem já baixada e as rotinas do DSGTools incluídas. O tempo da IA olhando e corrigindo não foi medido.
 
 ## Novidades
+
+**0.4.0**
+- Produção só com imagem local ou WMS do projeto. O Google Satellite exige pedido explícito de teste.
+- Fontes dos atributos em ordem: dado oficial, carta antiga do Exército, dado não oficial. A mais fraca não troca o valor da mais forte, e a divergência vai para o relatório.
+- OpenStreetMap só para consulta; recusado como limite.
+- Ao gravar, roda as duas rotinas do DSGTools (geometria inválida e vértice não compartilhado) e corrige.
+- Mudou a chamada: `precario_da_fonte(camada, fonte, tipo)`; em `edificada()`, `precario` e `nome` pedem `fonte` e `tipo`.
 
 **0.3.0**
 - Avenida, alça ou canteiro sem construção não liga mais duas áreas edificadas. `passagens()` acha os trechos finos e a validação cobra uma decisão sobre cada um.
@@ -97,10 +117,13 @@ O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, m
 - O resultado depende das linhas de entrada: rua que falta junta quadras; rua fora do lugar corta casas.
 - Na área de teste o córrego corre dentro da mata e não limita a mancha. O fechamento por rio só foi visto no teste sem internet.
 - O indício de telhado confunde terra nua, pasto seco e tanque com construção. Por isso toda proposta precisa ser olhada.
-- Assentamento precário não se decide pela imagem: precisa de fonte.
+- Assentamento precário não se decide pela imagem: precisa de fonte. A ordem das fontes só foi testada com camadas simuladas, sem carta antiga nem dado oficial reais.
+- O agente reconhece camada do OpenStreetMap pelo nome, pela origem e pelos campos. Se alguém copiar as linhas para uma camada nova, ele não tem como saber.
+- Imagem local só passa por conferência de nome e origem: quem abre a imagem responde pela licença dela.
 
 ## Licenças e créditos
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação e fluxo: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Serve só para teste e exemplo; o agente não as usa em produção.
+- OpenStreetMap: dados © colaboradores do OpenStreetMap, licença ODbL. Só para consulta; nada dele é copiado.

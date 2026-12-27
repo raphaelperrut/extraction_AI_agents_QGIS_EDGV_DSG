@@ -8,7 +8,7 @@ Revisa o banco limpo (nenhum erro certo), insere erros numa cópia, revisa de no
 import json, os, sys
 A = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(A, ".."), A]
-from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsApplication, QgsFeature, QgsGeometry, QgsProject, QgsRasterLayer, QgsVectorLayer
 app = QgsApplication([], False)
 app.initQgis()
 from hid_rev import Revisor
@@ -37,6 +37,30 @@ r, v = revisa(os.path.join(D, "banco.gpkg"), os.path.join(D, "rev_limpo"))
 for x in r.est["ap"]:
     print("  ", x["cod"], x["grav"], x["desc"])
 assert v["erros"] == 0, "o banco limpo não pode ter erro certo"
+# nomes: vale a fonte de maior prioridade, em qualquer ordem; o Google e o OpenStreetMap são recusados
+assert "erro" in r.imagem_google()
+banco = QgsVectorLayer(f"{D}/banco.gpkg|layername=elemnat_trecho_drenagem_l", "x", "ogr")
+
+
+def fonte_de_nomes(titulo, nome):                         # os próprios trechos com nome no banco, com outro nome
+    q = QgsVectorLayer(f"LineString?crs={banco.crs().authid()}&field=nome:string", titulo, "memory")
+    for f in banco.getFeatures("nome = 'Rio Oficial'"):
+        n = QgsFeature(q.fields())
+        g = QgsGeometry(f.geometry())
+        g.convertToSingleType()
+        n.setGeometry(g)
+        n["nome"] = nome
+        q.dataProvider().addFeatures([n])
+    QgsProject.instance().addMapLayer(q)
+    return q.id()
+
+
+F02 = lambda: [x["desc"] for x in r.est["ap"] if x["cod"] == "F02"]
+carta, ofi, osm = fonte_de_nomes("MI 1644", "Rio da Carta"), fonte_de_nomes("rios", "Rio Oficial"), fonte_de_nomes("rios OSM", "Rio Livre")
+assert "erro" in r.comparar_ana(osm, "nome", fonte="ANA") and "erro" in r.comparar_ana(carta, "nome")
+assert "erro" not in r.comparar_ana(carta, "nome", fonte="carta antiga") and F02() and all('na fonte carta antiga é "Rio da Carta"' in x for x in F02()), F02()
+assert "erro" not in r.comparar_ana(ofi, "nome", fonte="IBGE") and not F02(), F02()
+assert "erro" not in r.comparar_ana(carta, "nome", fonte="carta antiga") and not F02(), F02()
 copia, gab = os.path.join(D, "com_erros.gpkg"), os.path.join(D, "gabarito.json")
 for a in (copia, gab):
     if os.path.exists(a):

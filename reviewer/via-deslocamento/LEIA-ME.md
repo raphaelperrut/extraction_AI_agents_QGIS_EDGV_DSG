@@ -1,6 +1,6 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 27/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -30,11 +30,18 @@ Se o agente executor já funciona no seu computador, basta o passo 4. O agente u
 
 ## Usar
 
-Abra no QGIS o projeto com a imagem, o banco e a moldura e peça:
+Abra no QGIS o projeto com a imagem, o banco, a moldura e, se houver, os dados oficiais e as cartas antigas, e peça:
 
 > Use o agente revisor-via-deslocamento. Revise as vias na moldura selecionada, com a imagem "Ortoimagem". Pasta de trabalho: C:\trabalho\folha1_revisao.
 
 As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção. O agente recusa a camada do Google, a não ser que o operador peça um teste, e o relatório registra isso.
+- **Geometria:** é sempre a da imagem em uso. Linha diferente da de uma fonte não é erro; linha fora da via na imagem é.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (DNIT, IBGE, ANA, ANP e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap. Quando duas fontes discordam, fica a mais forte, e a flag diz qual foi.
+- **OpenStreetMap:** só para consulta, no fim da revisão, para tirar dúvida, com o motivo no relatório. Nenhuma geometria dele é copiada, nem ajustada: ele só marca um retângulo onde olhar, e o agente desenha a feição sobre a imagem. Diferença com ele só vira flag depois de conferida.
 
 ## Como a flag é preenchida
 
@@ -57,7 +64,34 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
+### Versão 0.3.0: imagem, ordem das fontes e OpenStreetMap só como consulta
+
+Mesmas áreas da 0.2.0, com erros novos em lugares sorteados. O agente revisou sem abrir o gabarito: primeiro só pelas regras e pela imagem, e no fim uma consulta ao OpenStreetMap.
+
+| | Cubatão (1,47 km²) | Serra do Mar (2,08 km²) | Total (3,55 km²) |
+|---|---|---|---|
+| Vias | 85 | 38 | 123 |
+| Outras feições de transporte | 14 | 3 | 17 |
+| Erros inseridos | 44 | 26 | 70 |
+| Achados | 41 | 26 | 67 |
+| Erros de obra, duto e demais transportes, achados | 12 de 13 | 6 de 6 | 18 de 19 |
+| Flags criadas | 50 | 28 | 78 |
+| Flags fora do gabarito | 8 | 2 | 10 |
+| Camada de vias alterada | não | não | não |
+
+- Tempo: 3 min 33 s para as duas áreas, 3,55 km², da abertura do banco às flags salvas.
+- Não achou, em Cubatão: um duto enterrado de 425 m que faltava ao lado de outro; uma rua pavimentada anotada como terra; e uma ponta que passa 6,4 m do cruzamento. Nesta última há flag no lugar certo, mas com a causa errada ("ponta sem ligação"), e por isso não conta.
+- O OpenStreetMap decidiu um dos 67 acertos: levou o agente a olhar de novo uma estrada anotada como terra, e a imagem mostrou pavimento.
+- Das 10 flags a mais, três são consequência de erros inseridos (a ponta citada acima e dois ângulos da passarela deslocada). Três são alarmes falsos: ziguezague em trilhas de mata, que o agente devia ter descartado. Quatro são dúvidas dos dados de origem: dois trechos de pista dupla com eixos a menos de 50 m, uma rua sem nome e uma passagem que talvez falte.
+- O teste usou o Google Satellite, em modo de teste. O agente revisou sem dado oficial e sem carta antiga.
+- Os bancos revisados são do executor 0.2.0, que ainda aproveitava a geometria do OpenStreetMap. As áreas eram conhecidas do teste anterior; o lugar dos erros, não.
+
+**Dado oficial real, em separado.** As faces de logradouros do Censo 2022 (IBGE) foram comparadas com as 85 vias de Cubatão, no banco sem erros inseridos, em 0,3 s. O agente trouxe para conferir 19 diferenças de nome (12 em ruas sem nome no banco) e 6 lugares onde talvez falte via. O IBGE não cobre 22 das vias, e isso não é apontado como erro. Essas diferenças não foram conferidas na imagem nem em campo. O teste levou a três ajustes: "Rua 2" e "Rua Dois" passaram a valer como o mesmo nome, as duas faces de uma rua contam uma vez, e a fonte que cobre só parte da malha não serve para dizer que uma via não existe. Com o OpenStreetMap, as respostas nos bancos do teste ficaram iguais às de antes dos ajustes. DNIT e carta antiga do Exército só foram testados com dados simulados, em `testes/teste_sintetico.py`.
+
+
 ### Versão 0.2.0: vias, viadutos, túneis, dutos e demais transportes
+
+Números das versões 0.2.0 e 0.1.0, não refeitos. Elas comparavam a área inteira com o OpenStreetMap, e a flag de via ou duto que falta trazia a linha dele. A 0.3.0 não faz mais isso.
 
 Bancos do agente executor 0.2.0 em Cubatão/SP e na Serra do Mar/SP, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
 
@@ -107,11 +141,11 @@ Vias extraídas pelo agente executor em Campo Grande/MS, com erros inseridos em 
 - Trecho dentro de túnel também não se confere na imagem; o agente compara com a fonte e olha as bocas.
 - Regra acha erro de rede e de preenchimento. Linha fora da via, faixas e revestimento errados dependem de a IA olhar com atenção.
 - `medir()` acusa muita coisa certa; por isso nada dela vira flag sem conferência.
-- O OpenStreetMap pode estar errado ou velho. O agente aponta a diferença; não diz quem tem razão.
+- As fontes também podem estar erradas ou velhas, sobretudo o OpenStreetMap. O agente aponta a diferença; não diz quem tem razão.
 
 ## Licenças e créditos
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação. Convertidas para `via_rev/dados/modelo_via.json`.
-- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL. Só consulta; nenhuma geometria é copiada.
+- Google Satellite: só em teste e nas figuras de exemplo. Na produção, use a imagem local ou o WMS carregado no projeto.

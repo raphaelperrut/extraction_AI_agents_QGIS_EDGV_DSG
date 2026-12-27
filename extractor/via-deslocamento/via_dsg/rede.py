@@ -423,7 +423,7 @@ class Rede:
         at, fonte = dict(self.arestas[base]["at"]), dict(self.arestas[base]["fonte"])
         soma = {}
         for lado, es in (("a", set(cadeia)), ("b", lado_b)):
-            v = [self.arestas[e].get("faixas_osm") for e in es if e in self.arestas and self.arestas[e].get("faixas_osm")]
+            v = [self.arestas[e].get("faixas_fonte") for e in es if e in self.arestas and self.arestas[e].get("faixas_fonte")]
             if v:
                 soma[lado] = max(set(v), key=v.count)
         nos = {self.arestas[e][k] for e in troca for k in "ab"}
@@ -482,7 +482,7 @@ class Rede:
         novos = []
         extra = dict(eixo_de_pista_dupla=True, separacao_m=round(larg, 1), visto=False)
         if len(soma) == 2:
-            extra["faixas_osm"] = soma["a"] + soma["b"]
+            extra["faixas_fonte"] = soma["a"] + soma["b"]
         for (s0, a), (s1, b) in zip(paradas, paradas[1:]):
             if s1 - s0 < 0.5:
                 self.funde_nos(a, b)

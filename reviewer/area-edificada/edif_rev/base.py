@@ -5,6 +5,7 @@ import datetime
 import json
 import math
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -23,12 +24,44 @@ from .faces import comprimento, ponto_em
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
 GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
+FONTES = dict(operador=0, oficial=1, carta=2, nao_oficial=3)          # nos atributos, vale o número menor
+NOME_FONTE = dict(operador="operador", oficial="dado oficial", carta="carta antiga do Exército", nao_oficial="dado não oficial")
 CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", O="#b0b0b0", L="#ff2fd0", G="#ff2020")
 
 
 def leia(nome):
     with open(os.path.join(AQUI, "dados", nome), encoding="utf-8") as f:
         return json.load(f)
+
+
+def tipo_imagem(c):
+    """(o que é a imagem, serve para produção). Produção: arquivo local ou WMS/WMTS que o operador abriu no projeto."""
+    s, prov = urllib.parse.unquote(urllib.parse.unquote(c.source())), c.providerType()
+    arq = s.split("|")[0]
+    if prov == "gdal" and arq.lower().endswith((".xml", ".vrt")) and os.path.isfile(arq):  # o arquivo pode só apontar para um servidor
+        with open(arq, encoding="utf-8", errors="ignore") as f:
+            s += f.read(200000)
+    s = s.lower()
+    if re.search(r"google\w*\.|gstatic\.", s) or "google" in os.path.basename(arq).lower():
+        return "Google", False
+    if "openstreetmap" in s:
+        return "OpenStreetMap", False
+    if prov == "wms":
+        if "type=mbtiles" in s:
+            return "arquivo local", True
+        return ("quadros XYZ da internet", False) if "type=xyz" in s else ("WMS", True)
+    if prov == "gdal":
+        remota = re.search(r"https?://|/vsi(curl|s3|gs|az)|<gdal_wms", s)
+        return ("imagem da internet", False) if remota else ("arquivo local", True)
+    return ("banco de imagens", True) if prov == "postgresraster" else (prov, False)
+
+
+def eh_osm(c):
+    """A camada vem do OpenStreetMap? Reconhece pelos campos, pelo nome e pela origem."""
+    campos = {n.lower() for n in c.fields().names()}
+    onde = " ".join([c.name(), os.path.basename(c.source().split("|")[0]), *re.findall(r"layername=([^|]+)", c.source())]).lower()
+    return bool(campos & {"osm_id", "osm_way_id", "osm_type", "full_id", "@id"} or re.search(r"(^|[^a-z])osm([^a-z]|$)", onde)
+                or re.search(r"openstreetmap|overpass|geofabrik", c.source().lower() + onde))
 
 
 def limpo(v):
@@ -166,15 +199,53 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
+    def _usa_imagem(self, c, teste=False):
+        """Adota a imagem. Devolve um erro se ela não serve para produção e o operador não disse que é teste."""
+        tipo, serve = tipo_imagem(c)
+        if tipo == "OpenStreetMap":
+            return dict(erro="O mapa do OpenStreetMap não é imagem para extração. Peça ao operador a imagem local ou o WMS.")
+        if not serve and not teste:
+            return dict(erro=f"{c.name()}: {tipo}. Na produção só vale arquivo local ou WMS que o operador abriu no projeto; peça a ele. Só se ele disser que é um teste, use teste=True.")
+        ja = self.est.setdefault("imagens", [])
+        if any(x["teste"] == serve for x in ja):
+            return dict(erro="Esta pasta de trabalho já usou imagem de " + ("teste" if serve else "produção") + ". Não misture: comece outra pasta.")
+        if not any(x["nome"] == c.name() and x["tipo"] == tipo for x in ja):
+            ja.append(dict(nome=c.name(), tipo=tipo, teste=not serve))
+        self.est["imagem"] = c.id()
+        return None
+
+    def _imagem(self):
+        """A camada de imagem em uso, conferida."""
+        if not self.est["imagem"]:
+            raise ValueError("Falta a imagem. Peça ao operador que abra no projeto a imagem local ou o WMS e chame definir(imagem=...).")
+        c = self._camada(self.est["imagem"])
+        r = self._usa_imagem(c, any(x["teste"] for x in self.est.get("imagens", [])))
+        if r:
+            raise ValueError(r["erro"])
+        return c
+
+    def _em_teste(self):
+        return any(x["teste"] for x in self.est.get("imagens", []))
+
+    def _texto_imagem(self):
+        """Linhas do relatório sobre a imagem."""
+        l = self.est.get("imagens", [])
+        t = ["Imagem: " + ("; ".join(f'{x["nome"]} ({x["tipo"]})' for x in l) or "nenhuma") + "."]
+        return t + (["", "**TESTE: a imagem não é de produção. Não use este resultado como produto.**"] if self._em_teste() else [])
+
+    def imagem_google(self, teste=False):
+        """Só para teste e exemplo: carrega o Google Satellite. Na produção, use a imagem do projeto."""
+        if not teste:
+            return dict(erro="O Google Satellite não serve para produção. Peça ao operador a imagem local ou o WMS. Só se ele disser que é um teste, use imagem_google(teste=True).")
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
+        r = self._usa_imagem(c, True)
+        if r:
+            return r
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
         self._grava_estado()
-        return dict(camada=c.id())
+        return dict(camada=c.id(), aviso="Imagem só de teste: o relatório e a gravação vão dizer isso.")
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""

@@ -10,7 +10,7 @@ import uuid
 import numpy as np
 from qgis.core import (
     QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeature,
-    QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes, NULL)
+    QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsPoint, QgsPointXY, QgsProject, QgsRectangle, QgsSpatialIndex, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes, NULL)
 from qgis.PyQt.QtCore import QMetaType
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter
 
@@ -143,16 +143,16 @@ class Vegetacao(Comum):
         if c.providerType() == "ogr":
             return c.source().split("|")[0]
         return re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source())
-    def definir(self, imagem=None, area=None, banco=None, linhas=None, bioma=None):
+    def definir(self, imagem=None, area=None, banco=None, linhas=None, bioma=None, teste=False):
         """Diz com que imagem, área, banco, linhas e bioma trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da ortoimagem local ou do WMS abertos no QGIS; teste=True aceita mosaico da internet, só para experimentar. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: camada delimitador_vegetacao_l do banco de destino; o centroide e o polígono são achados pelo nome.
         linhas: nomes das camadas que fecham os polígonos, se não forem as da EDGV Topo já abertas no projeto. Exemplo: {"R": ["minhas_vias"]}.
         bioma: cerrado, mata_atlantica, caatinga, amazonia, pampa ou pantanal. Só muda a sugestão de tipo para a vegetação aberta.
         """
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+        if imagem and (e := self._usa_imagem(imagem, teste or self.est.get("teste"))):
+            return e
         if bioma is not None:
             if bioma not in self.par["biomas"]["valor"]:
                 return dict(erro="Bioma desconhecido.", biomas=list(self.par["biomas"]["valor"]))
@@ -165,8 +165,12 @@ class Vegetacao(Comum):
                 self.est["area"] = velha
                 self._a = None
                 return dict(erro="Esta pasta já tem trabalho de outra área: use outra pasta.")
+        velhas = self.est["camadas_limite"]
         if linhas is not None:
             self.est["camadas_limite"] = linhas
+        if (osm := self._limites_de_osm()):
+            self.est["camadas_limite"] = velhas
+            return dict(erro=f"Geometria não oficial não fecha polígono: {', '.join(osm)}. O OSM e parecidos só servem de consulta. Use as vias, a hidrografia e a área edificada extraídas pela imagem.")
         if banco:
             ref = self._camada(banco)
             dest = {n: next((c.id() for c in QgsProject.instance().mapLayersByName(n) if self._fonte(c) == self._fonte(ref)), None) for n in self.modelos["2.0"]["camadas"]}
@@ -330,12 +334,22 @@ class Vegetacao(Comum):
             self.est["decisoes"].append(dict(p=list(dentro(g)), v=v, inund=inund, **extra))
         return dict(faces=len(ids))
 
+    def _pior_fonte(self, fonte, atuais, tipo):
+        """Fonte mais fraca não troca o que uma mais forte disse: oficial, depois carta antiga, depois não oficial. A imagem e o operador não entram na fila."""
+        n = self.ordem_da_fonte(fonte)
+        ruim = [f"{k} ({f})" for k, f, v in atuais if n and v is not None and v != tipo and (self.ordem_da_fonte(f) or 9) < n]
+        if ruim:
+            return dict(erro=f"{fonte} vem depois da fonte que já decidiu: {', '.join(ruim[:8])}. Dado oficial vale mais que carta antiga, e carta antiga mais que dado não oficial. Se a imagem desmente a fonte, use fonte=\"imagem\" e diga o que se vê.")
+
     def tipo(self, ids, tipo, motivo, inundacao=None, fonte="imagem"):
         """Diz o tipo de faces inteiras. motivo: o que se vê na imagem, ou o que a fonte diz. inundacao=1 só com fonte."""
         x = self._confere_tipo(tipo, inundacao)
         if x or not motivo:
             return x or dict(erro="Diga o motivo.")
         ids = self._numeros(ids)
+        f = self._faces()
+        if (e := self._pior_fonte(fonte, [(i, f[i].get("fonte"), f[i]["v"]) for i in ids if i in f], int(tipo))):
+            return e
         self._antes()
         r = self._decide(ids, int(tipo), inundacao or NAO, motivo=motivo, fonte=fonte)
         if "erro" not in r:
@@ -344,10 +358,15 @@ class Vegetacao(Comum):
         return r
 
     def inundacao_da_fonte(self, camada, fonte):
-        """Traz para o terreno sujeito a inundação os polígonos de uma camada (várzea, mancha de cheia da ANA) e marca sujeito_inundacao Sim nas faces cobertas em mais da metade."""
+        """Traz para o terreno sujeito a inundação os polígonos de uma camada oficial ou de carta antiga (várzea, mancha de cheia da ANA) e marca sujeito_inundacao Sim nas faces cobertas em mais da metade.
+
+        O contorno da fonte é um começo: confira na imagem em uso e chame conferir_tsi(), ou exclua e desenhe. OSM e outras fontes não oficiais não entram: consulte e desenhe com desenhar_tsi().
+        """
         c, gs, area = self._camada(camada), [], self._area()
         if not fonte:
             return dict(erro="Diga a fonte: nome e data.")
+        if 3 in (self.ordem_da_fonte(fonte), self._origem_da_camada(c)):
+            return dict(erro="Geometria de fonte não oficial (OSM e parecidos) não é copiada. Veja a camada só como referência e desenhe pela imagem com desenhar_tsi().")
         t = self._tr(c.crs(), self.est["crs"])
         for f in c.getFeatures():
             g = QgsGeometry(f.geometry())
@@ -361,7 +380,8 @@ class Vegetacao(Comum):
         ids, _ = self._alinha_inundacao()
         self._guardar("inundacao_da_fonte", novos=novos, faces=ids, fonte=fonte)
         fora = [k for k, x in self._faces().items() if x["v"] in SEM_INUNDACAO and self._coberta(x["g"])]
-        return dict(novos=[f"T{n}" for n in novos], faces_que_passaram_a_sim=ids, ficam_nao_pela_regra_oficial=fora, terrenos=len(self._tsi()))
+        return dict(novos=[f"T{n}" for n in novos], faces_que_passaram_a_sim=ids, ficam_nao_pela_regra_oficial=fora, terrenos=len(self._tsi()),
+                    proximo="ver(centro=...) em cada um: o contorno casa com a imagem? conferir_tsi([ids]) ou excluir_tsi() e desenhar_tsi()" if novos else None)
 
     # ============================================ terreno sujeito a inundação
     def _novo_tsi(self, aneis, motivo, fonte, origem):
@@ -418,7 +438,7 @@ class Vegetacao(Comum):
             cobre = not u.isEmpty() and x["g"].intersection(u).area() > self.par["tsi"]["valor"]["cobre"] * x["m2"]
             if cobre == (x.get("inund") == SIM) or not cobre and not x.get("pelo_tsi"):
                 continue
-            fonte = next((self.est["tsi"][n]["fonte"] for n, g in us if g.intersects(x["g"])), None) if cobre else None
+            fonte = min((self.est["tsi"][n]["fonte"] for n, g in us if g.intersects(x["g"])), key=lambda t: self.ordem_da_fonte(t) or 9, default=None) if cobre else None
             for d in self.est["decisoes"]:
                 if x["g"].contains(ponto(d["p"])):
                     d.update(inund=SIM if cobre else NAO, fonte_inund=fonte, pelo_tsi=cobre)
@@ -451,6 +471,18 @@ class Vegetacao(Comum):
         self._guardar("desenhar_tsi", id=n, motivo=motivo, fonte=fonte)
         meu = next((x for x in self._tsi(True) if str(n) in x["t"]), None)
         return dict(id=f"T{n}", ha=round(meu["m2"] / 1e4, 2) if meu else 0, unido_a=[f"T{i}" for i in meu["t"] if i != str(n)] + meu["faces"] if meu else [], menor_que_o_minimo=bool(meu and meu["pequeno"]), faces_que_passaram_a_sim=sim, faces_que_voltaram_a_nao=nao)
+
+    def conferir_tsi(self, ids):
+        """Diz que o contorno T, vindo de fonte, foi visto e casa com a imagem em uso."""
+        ids = [str(i) for i in self._numeros(ids, "Tt")]
+        ruim = [f"T{i}" for i in ids if i not in self.est["tsi"]]
+        if ruim:
+            return dict(erro=f"Não existe: {', '.join(ruim)}.")
+        self._antes()
+        for i in ids:
+            self.est["tsi"][i]["conferido"] = True
+        self._guardar("conferir_tsi", ids=ids)
+        return dict(conferidos=len(ids))
 
     def excluir_tsi(self, ids, motivo):
         """Apaga polígonos T. O terreno que vem de brejo ou pântano só sai mudando o tipo da face."""
@@ -595,6 +627,8 @@ class Vegetacao(Comum):
         falta = [k for k in ids if str(k) not in self.est["regioes"]]
         if falta:
             return dict(erro="Região inexistente.", regioes=falta)
+        if (e := self._pior_fonte(fonte, [(f"R{k}", (x := self.est["regioes"][str(k)]).get("fonte"), x["tipo"]) for k in ids], int(tipo))):
+            return e
         self._antes()
         for k in ids:
             self.est["regioes"][str(k)].update(tipo=int(tipo), inund=inundacao or NAO, motivo=motivo, fonte=fonte, olhar=False)
@@ -1244,6 +1278,8 @@ class Vegetacao(Comum):
                 e.append(("incomum", "Terreno sujeito a inundação " + (f"a {larg_agua:.0f} m da" if larg_agua < 9999 else "sem") + " hidrografia: falta um rio, ou o terreno só alaga com a chuva?", f"T{x['t'][0]}" if x["t"] else x["faces"][0], q))
         usados = {n for x in self._tsi(True) for n in x["t"]}
         for n, x in self.est["tsi"].items():
+            if x["origem"] == "fonte" and not x.get("conferido") and n in usados:
+                e.append(("tsi", f"Contorno copiado de {x['fonte']}: confira se casa com a imagem e chame conferir_tsi(), ou exclua e desenhe", f"T{n}", dentro(poligono(x["aneis"]))))
             if n not in usados:
                 e.append(("tsi", "Terreno sujeito a inundação todo dentro de massa d'água ou fora da área: apague com excluir_tsi()", f"T{n}", tuple(x["aneis"][0][0])))
         d = self.modelo["camadas"][CENTRO]
@@ -1394,6 +1430,10 @@ class Vegetacao(Comum):
         """
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
+        if self.est["imagem"] and (e := self._confere_imagem(self._camada(self.est["imagem"]), self.est.get("teste"))):
+            return e
+        if (osm := self._limites_de_osm()):
+            return dict(erro=f"Geometria não oficial fechando polígono: {', '.join(osm)}. Tire essas camadas ou diga as certas em definir(linhas=...).")
         _, tsi_fora = self._tsi_do_banco()
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"]).items() if x}
@@ -1412,6 +1452,8 @@ class Vegetacao(Comum):
                 aviso = f"{len(fora_)} polígono(s) de {POLIG} passam da moldura e não foram tocados (fid {', '.join(map(str, fora_[:20]))}): confira a sobreposição ou refaça no DSGTools."
         if tsi_fora:
             aviso = " ".join(x for x in (aviso, f"{len(tsi_fora)} terreno(s) sujeito(s) a inundação ({TSI}) passam da moldura e não foram tocados (fid {', '.join(map(str, tsi_fora[:20]))}): confira a sobreposição.") if x)
+        if self.est.get("teste"):
+            aviso = " ".join(x for x in (aviso, "Teste com imagem da internet: não usar na produção.") if x)
         if TSI not in self.est["destino"] and self._tsi():
             aviso = " ".join(x for x in (aviso, s["aviso_tsi"]) if x)
         postos, sem = collections.Counter(), []
@@ -1459,8 +1501,15 @@ class Vegetacao(Comum):
             c.endEditCommand()
             cont[n] = len(fs)
         vert = {self._camada(i).name(): q for i, q in postos.items()}
+        antes = {i for i, c in QgsProject.instance().mapLayers().items() if isinstance(c, QgsVectorLayer) and c.isEditable()}
+        rot = self.rotinas_finais(vertices)
+        if not rot["rodou"]:
+            aviso = " ".join(x for x in (aviso, rot["aviso"]) if x)
+        elif not rot["ok"]:
+            aviso = " ".join(x for x in (aviso, "As rotinas finais do DSGTools ainda apontam defeito: veja rotinas_finais." + ("" if vertices else " Com vertices=False, os vértices que faltam nas outras camadas não foram postos.")) if x)
         if salvar:
-            for i in list(postos) + [self.est["destino"][n] for n in cont]:
+            tocadas = [i for i, c in QgsProject.instance().mapLayers().items() if isinstance(c, QgsVectorLayer) and c.isEditable() and i not in antes]
+            for i in dict.fromkeys(list(postos) + [self.est["destino"][n] for n in cont] + tocadas):
                 c = self._camada(i)
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {c.name()}.", detalhe=c.commitErrors())
@@ -1468,7 +1517,195 @@ class Vegetacao(Comum):
         self._lim = None  # as vias podem ter ganhado vértices
         self._guardar("gravar", feicoes=cont, salvo=salvar, pendencias=pend)
         conf = self.conferir()
-        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_finais=rot, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+
+    def _na_area(self, c, crs, valida=False):
+        """Cópia em memória das feições da camada que tocam a área de trabalho e {fid da cópia: fid de origem}. valida=True conserta a cópia, porque a rotina de vértices do DSGTools para na primeira geometria inválida."""
+        area, t = self._area().buffer(.05, 2), self._tr(c.crs(), self.est["crs"])
+        r = self._tr(self.est["crs"], c.crs()).transformBoundingBox(area.boundingBox())
+        m = QgsVectorLayer(f"{QgsWkbTypes.displayString(c.wkbType())}?crs={crs.authid()}", c.name(), "memory")
+        fs, de = [], []
+        for f in c.getFeatures(QgsFeatureRequest().setFilterRect(r).setNoAttributes()):
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            if g.isEmpty() or not g.intersects(area):
+                continue
+            g = QgsGeometry(f.geometry())
+            if c.crs() != crs:
+                g.transform(self._tr(c.crs(), crs))
+            if valida:
+                g.removeDuplicateNodes(1e-8 if crs.isGeographic() else .001)
+                if not g.isGeosValid():
+                    g = self._conserta(g)
+            q = QgsFeature()
+            q.setGeometry(g)
+            fs.append(q)
+            de.append(f.id())
+        _, fs = m.dataProvider().addFeatures(fs)
+        return m, {q.id(): i for q, i in zip(fs, de)}
+
+    @staticmethod
+    def _conserta(g):
+        """Geometria válida do mesmo tipo; as lascas que o conserto solta são descartadas."""
+        v = g.makeValid()
+        if g.type() != QgsWkbTypes.GeometryType.PolygonGeometry:
+            return v
+        ps = [poligono(p) for p in partes_area(v)]
+        maior = max((p.area() for p in ps), default=0)
+        return QgsGeometry.collectGeometry([p for p in ps if p.area() > 1e-6 * maior])
+
+    def rotinas_finais(self, vertices=True, corrigir=True):
+        """Última etapa do executor: roda no DSGTools, na área de trabalho, a rotina de geometria inválida e a de vértice não compartilhado, corrige o que elas apontam e roda de novo.
+
+        Geometria inválida ou vértice duplicado: corrige nas camadas de vegetação e de terreno sujeito a inundação; nas de outras subfases só tira vértice duplicado e informa o resto.
+        Vértice não compartilhado: insere o vértice onde uma linha ou polígono da vegetação encosta em outra feição. A forma não muda (tolerância de 2 cm). vertices=False não toca nas camadas de outras subfases.
+        """
+        from qgis.core import QgsApplication
+        algs = ("dsgtools:identifyandfixinvalidgeometries", "dsgtools:identifyunsharedvertexonintersectionsalgorithm", "dsgtools:identifyunsharedvertexonsharededgesalgorithm")
+        if falta := [a for a in algs if not QgsApplication.processingRegistry().algorithmById(a)]:
+            self.est["rotinas"] = dict(rodou=False, aviso="As rotinas finais do DSGTools NÃO rodaram: o complemento não está instalado ou ativo neste QGIS. Ative-o e chame rotinas_finais().")
+            self._grava_estado()
+            return dict(self.est["rotinas"], faltam=falta)
+        import processing
+        minhas = {n: self._camada(self.est["destino"][n]) for n in (DELIM, POLIG, TSI, CENTRO) if n in self.est["destino"]}
+        crs = minhas[DELIM].crs()
+        meus = {c.id() for c in minhas.values()}
+        outras = {c.id(): c for c in [c for x in "RFHAO" for c in self._camadas_de(x)] + [c for c, _ in self._mascaras_abertas()] if c.id() not in meus}
+        todas = list(outras.values()) + list(minhas.values())
+        tol = 2e-7 if crs.isGeographic() else .02
+        ida, area = self._tr(crs, self.est["crs"]), self._area().buffer(.05, 2)
+
+        ordem = {c.id(): i for i, c in enumerate(todas)}  # a coordenada que vale é a das outras subfases, depois a do delimitador
+
+        def edita(c, fid, g):
+            if not c.isEditable() and not c.startEditing():
+                return False
+            c.beginEditCommand("Agente de vegetação: rotinas finais")
+            ok = c.changeGeometry(fid, g)
+            c.endEditCommand()
+            return ok
+
+        def invalidas():
+            ruins, n = [], collections.Counter()
+            for c in todas:
+                m, de = self._na_area(c, crs)
+                if not de:
+                    continue
+                for f in processing.run(algs[0], dict(INPUT=m, SELECTED=False, IGNORE_CLOSED=False, TYPE=False, FLAGS="memory:"))["FLAGS"].getFeatures():
+                    p = f.geometry()
+                    n[c.name()] += 1
+                    # o apontamento traz o fid no texto; pela posição serve para qualquer versão do DSGTools
+                    ruins += [(c, de[q.id()]) for q in m.getFeatures(QgsFeatureRequest().setFilterRect(p.boundingBox().buffered(tol)))]
+            return ruins, n
+
+        def soltos():
+            """Pontos apontados na área, separados em: os que encostam na vegetação e os que são só de outras subfases."""
+            fs = [(c, de[q.id()], q.geometry()) for c in todas if c.id() != minhas[CENTRO].id() for m, de in [self._na_area(c, crs, True)] for q in m.getFeatures()]
+            ls, ps = [], []
+            for c in todas:
+                if c.id() != minhas[CENTRO].id():
+                    m, de = self._na_area(c, crs, True)
+                    if de:
+                        (ls if m.geometryType() == QgsWkbTypes.GeometryType.LineGeometry else ps).append(m)
+            pts = {}
+            for alg, extra in ((algs[1], dict(INPUT_POINTS=[])), (algs[2], dict(SEARCH_RADIUS=tol))):
+                for f in processing.run(alg, dict(INPUT_LINES=ls, INPUT_POLYGONS=ps, SELECTED=False, FLAGS="memory:", **extra))["FLAGS"].getFeatures():
+                    p = f.geometry().asPoint() if not f.geometry().isMultipart() else f.geometry().asMultiPoint()[0]
+                    if area.contains(QgsGeometry.fromPointXY(ida.transform(p))):
+                        pts[(p.x(), p.y())] = p
+            ind = QgsSpatialIndex()
+            for i, (_, _, g) in enumerate(fs):
+                q = QgsFeature(i)
+                q.setGeometry(g)
+                ind.addFeature(q)
+            nossos, alheios = [], []
+            for p in pts.values():
+                pg = QgsGeometry.fromPointXY(p)
+                perto = [i for i in ind.intersects(QgsRectangle(p.x() - tol, p.y() - tol, p.x() + tol, p.y() + tol)) if fs[i][2].distance(pg) <= tol]
+                vs = [(ordem[fs[i][0].id()], d2, i, (v.x(), v.y())) for i in perto for v, _, _, _, d2 in [fs[i][2].closestVertex(p)] if d2 <= tol * tol]
+                certo = QgsPointXY(*min(vs)[3]) if vs else p
+                minhas_aqui = [i for i in perto if fs[i][0].id() in meus]
+                # todas têm vértice ali e o nosso já é o que vale: o desencontro é entre as camadas de outras subfases
+                resolvido = len(vs) == len(perto) and all(fs[i][2].closestVertex(certo)[4] == 0 for i in minhas_aqui) and all(not 0 < fs[i][2].closestVertex(certo)[4] <= (tol / 20) ** 2 for i in perto if i not in minhas_aqui)
+                (nossos if minhas_aqui and not resolvido else alheios).append((certo, perto))
+            return fs, nossos, alheios
+
+        ruins, inv0 = invalidas()
+        consertadas, limpas = 0, collections.Counter()
+        if corrigir:
+            for c, fid in {(c.id(), i): (c, i) for c, i in ruins}.values():
+                if c.id() == minhas[CENTRO].id():
+                    continue
+                g = QgsGeometry(c.getFeature(fid).geometry())
+                if c.id() not in meus:  # de outra subfase só sai o vértice duplicado; o resto é do agente dela
+                    if vertices and g.removeDuplicateNodes(tol / 20) and edita(c, fid, g):
+                        limpas[c.name()] += 1
+                    continue
+                if not g.removeDuplicateNodes(tol / 20) and g.isGeosValid():
+                    continue  # vizinha do ponto apontado, sem defeito
+                if not g.isGeosValid():
+                    g = self._conserta(g)
+                if not g.isEmpty():
+                    consertadas += edita(c, fid, g)
+        postos, ajustes, v0 = collections.Counter(), 0, None
+        for volta in range(5):
+            fs, nossos, alheios = soltos()
+            if v0 is None:
+                v0 = (len(nossos), len(alheios))
+            if not nossos or not corrigir or volta == 4:
+                break
+            fazer, mudou = collections.defaultdict(list), False
+            for p, perto in nossos:
+                for i in perto:
+                    fazer[i].append(p)
+            for i, pts in fazer.items():
+                c, fid, _ = fs[i]
+                meu = c.id() in meus
+                if not meu and not vertices:
+                    continue
+                g, n, a = QgsGeometry(c.getFeature(fid).geometry()), 0, 0
+                t = self._tr(crs, c.crs()) if c.crs() != crs else None
+                for p in pts:
+                    p = t.transform(p) if t else p
+                    _, k, _, _, d2 = g.closestVertex(p)
+                    if d2 == 0:
+                        continue
+                    if d2 <= tol * tol:
+                        if meu or d2 <= (tol / 20) ** 2:  # a mesma coordenada, só que com arredondamento diferente; nas outras subfases, só até 1 mm
+                            a += g.moveVertex(p.x(), p.y(), k)
+                        continue
+                    d2, _, dep, _ = g.closestSegmentWithContext(p, 0.0)
+                    if 0 <= d2 <= tol * tol:
+                        z = QgsPoint(p)
+                        if g.constGet().is3D():
+                            u, w = g.vertexAt(dep - 1), g.vertexAt(dep)
+                            f = u.distance(z) / (u.distance(w) or 1)
+                            z = QgsPoint(p.x(), p.y(), u.z() + f * (w.z() - u.z()))
+                        n += g.insertVertex(z, dep)
+                if not n and not a:
+                    continue
+                if meu:
+                    g.removeDuplicateNodes(tol / 20)
+                if edita(c, fid, g):
+                    postos[c.name()] += n
+                    ajustes += a
+                    mudou = True
+            if not mudou:
+                break
+        _, inv1 = invalidas() if corrigir else (0, inv0)
+        nomes = {c.name() for c in minhas.values()}
+
+        def parte(n, minha):
+            return {k: q for k, q in n.items() if (k in nomes) == minha}
+        r = dict(rodou=True, geometria_invalida=dict(antes=sum(parte(inv0, True).values()), feicoes_corrigidas=consertadas, depois=sum(parte(inv1, True).values()), vertice_duplicado_tirado_de_outras_subfases=dict(limpas), em_camadas_de_outras_subfases=parte(inv1, False)),
+                 vertice_nao_compartilhado=dict(antes=v0[0], vertices_inseridos=dict(postos), coordenadas_igualadas=ajustes, depois=len(nossos), so_entre_camadas_de_outras_subfases=len(alheios), onde_nas_outras=[r1((q.x(), q.y())) for q in (ida.transform(p) for p, _ in alheios[:20])]))
+        if nossos:
+            r["vertice_nao_compartilhado"]["onde"] = [r1((q.x(), q.y())) for q in (ida.transform(p) for p, _ in nossos[:20])]
+        r["ok"] = not r["geometria_invalida"]["depois"] and not nossos
+        self.est["rotinas"] = r
+        self._lim = None
+        self._grava_estado()
+        return r
 
     def _poligonos_do_banco(self, camada=POLIG):
         """Polígonos da camada no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
@@ -1489,6 +1726,7 @@ class Vegetacao(Comum):
 
         dsgtools=True roda também os algoritmos oficiais, se o complemento estiver instalado.
         """
+        self._limites()
         cd, cc = (self._camada(self.est["destino"][n]) for n in (DELIM, CENTRO))
         crs, ls = cd.crs(), []
         b = self._area().boundingBox().buffered(5)
@@ -1706,7 +1944,7 @@ class Vegetacao(Comum):
     def relatorio(self):
         """relatorio.md na pasta de trabalho."""
         v, r, s = self.validar(False), self.resumo(), self.situacao()
-        t = ["# Relatório da extração de vegetação", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km². Bioma informado: {self.est["bioma"] or "não informado"}.',
+        t = ["# Relatório da extração de vegetação", ""] + (["**TESTE: imagem da internet. Este resultado não serve para produção.**", ""] if self.est.get("teste") else []) + [ f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km². Bioma informado: {self.est["bioma"] or "não informado"}.',
              f'Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', "", "## Resultado", "", "| Tipo | Polígonos | Manchas contínuas | Hectares |", "|---|---|---|---|"]
         t += [f'| {k} | {x["poligonos"]} | {x["manchas"]} | {dec(x["ha"])} |' for k, x in r["por_tipo"].items()]
         t += ["", f'- Vegetação e terreno exposto: {dec(r["vegetacao_km2"], 2)} km². Água, área edificada e área sem dados: {dec(r["mascara_km2"], 2)} km².', f'- Centroides: {r["centroides"]}, um em cada polígono.',
@@ -1730,6 +1968,19 @@ class Vegetacao(Comum):
         t += [f'- Ficou de fora, menor que o mínimo: {x["m2"]:.0f} m² em {r1(dentro(x["g"]))}.' for x in self._tsi(True) if x["pequeno"]]
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["tipo"]}: {x["descricao"]} em {x["centro"]}' for x in v["exemplos"]]
         t += [f'- Justificado em {r1(x["p"])}: {x["motivo"]}' for x in self.est["justificados"]]
+        if q := self.est.get("rotinas"):
+            t += ["", "## Rotinas finais do DSGTools", ""]
+            if not q["rodou"]:
+                t.append(q["aviso"])
+            else:
+                i, u = q["geometria_invalida"], q["vertice_nao_compartilhado"]
+                t += ["| Rotina | Apontamentos antes | O que foi corrigido | Apontamentos depois |", "|---|---|---|---|",
+                      f'| Geometria inválida ou vértice duplicado | {i["antes"]} | {i["feicoes_corrigidas"]} feições | {i["depois"]} |',
+                      f'| Vértice não compartilhado | {u["antes"]} | {sum(u["vertices_inseridos"].values())} vértices inseridos, {u["coordenadas_igualadas"]} coordenadas igualadas | {u["depois"]} |', ""]
+                t += [f"- Vértice duplicado tirado de {k}; feições: {n}." for k, n in i["vertice_duplicado_tirado_de_outras_subfases"].items()]
+                t += [f"- Vértices inseridos em {k}: {n}." for k, n in u["vertices_inseridos"].items() if n]
+                if i["em_camadas_de_outras_subfases"] or u["so_entre_camadas_de_outras_subfases"]:
+                    t.append(f'- Ficam para os agentes dessas subfases: {sum(i["em_camadas_de_outras_subfases"].values())} geometrias inválidas e {u["so_entre_camadas_de_outras_subfases"]} vértices não compartilhados entre as camadas delas, perto de ' + (", ".join(map(str, u["onde_nas_outras"][:10])) or "-") + ".")
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {x}" for k, x in self.est["vistas"].items() if x != "conferida"] or ["Nenhuma."])
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={str(z)[:120]}" for k, z in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:

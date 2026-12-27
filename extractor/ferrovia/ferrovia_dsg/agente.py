@@ -25,18 +25,18 @@ from qgis.PyQt.QtCore import QByteArray, QMetaType, QSize, Qt, QUrl, QUrlQuery, 
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
 from qgis.PyQt.QtNetwork import QNetworkRequest
 
-from . import atributos as A, obras as O
+from . import atributos as A, dsgtools as T, fontes as F, obras as O
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_ferrovia_l"
 GEO = "EPSG:4674"
-AGENTE_HTTP = b"QGIS ferrovia_dsg/0.2"
+AGENTE_HTTP = b"QGIS ferrovia_dsg/0.3"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
 DNIT_FERROVIAS = "vgeo:vw_dif_ferrovias"
 DNIT_WFS = "https://servicos.dnit.gov.br/dnitgeo/geoserver/ows"
-GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
+DE_CARTA = ("nome", "tipo", "bitola", "eletrificada", "jurisdicao", "administracao", "concessionaria", "nome_elemento_viario")
 VISUAIS = ("nr_linhas", "situacao_fisica", "tipo_elemento_viario")  # o que a imagem mostra
 
 
@@ -111,7 +111,7 @@ class Ferrovia:
         self.modelos = _json("modelo_ferrovia.json")
         self.empresas = _json("concessionarias.json")
         self.est = dict(area=None, crs=None, imagem=None, destino=None, modelo="2.0", vistas={}, registro=[],
-                        excluidas=[], exclui_ids=[], planejadas=[], absorvidas=[], dnit=None)
+                        excluidas=[], exclui_ids=[], planejadas=[], absorvidas=[], dnit=None, teste=False, consultas=[], cartas=[], entorno=[])
         self.rede = Rede()
         self._ler()
 
@@ -236,14 +236,22 @@ class Ferrovia:
             if a.get("valores") and i >= 0:
                 c.setEditorWidgetSetup(i, QgsEditorWidgetSetup("ValueMap", {"map": [{f"{n} ({k})": k} for k, n in a["valores"].items()]}))
 
-    def definir(self, imagem=None, destino=None, area=None):
+    def definir(self, imagem=None, destino=None, area=None, teste=False):
         """Diz com que imagem, camada de destino e área trabalhar.
 
         imagem/destino: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus,
         nome de uma camada de polígono (moldura) ou "tela" (o que está visível).
+        A imagem é a que o operador carregou: arquivo local ou WMS. Google e outros mapas de internet são recusados;
+        teste=True os aceita só para teste, e o relatório avisa.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            c = self._camada(imagem)
+            erro = F.recusa_imagem(c, teste)
+            if erro:
+                return dict(erro=erro)
+            self.est.update(imagem=c.id(), teste=F.imagem_publica(c))
+        elif not self.est["imagem"]:
+            return dict(erro="Diga qual é a imagem: a ortoimagem local ou o WMS que o operador carregou no projeto. Se não há nenhuma, pare e peça a ele.", imagens_no_projeto=F.candidatas())
         if destino:
             c = self._camada(destino)
             nomes = {f.name() for f in c.fields()}
@@ -276,15 +284,6 @@ class Ferrovia:
             s["sistema"] = f"{cr.authid()} {cr.description()}"
         return s
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ (conferir os termos de uso para produção)."""
-        c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
-        if not c.isValid():
-            return dict(erro="Não foi possível abrir o Google Satellite.")
-        QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
-        self._guardar()
-        return dict(camada=c.id())
 
     def situacao(self):
         """Onde a tarefa está e o que falta."""
@@ -298,7 +297,7 @@ class Ferrovia:
                     atributos_presumidos=sum(1 for r in at.values() if self._presumidos(r)),
                     sem_prova_na_imagem=sum(1 for r in at.values() if not r.get("existe")),
                     obras=len(ob["obras"]), obras_por_olhar=len(ob["por_olhar"]), cruzamentos_por_decidir=len(ob["cruzamentos_por_decidir"]),
-                    divergencias=sum(1 for r in at.values() if r.get("div")), planejadas_fora=len(self.est["planejadas"]))
+                    divergencias=sum(1 for r in at.values() if r.get("div")), dnit_a_escolher=sum(1 for r in at.values() if r.get("dnit_duvida")), planejadas_fora=len(self.est["planejadas"]))
 
     def _area(self, metrica=True):
         g = QgsGeometry.fromWkt(self.est["area"])
@@ -322,10 +321,14 @@ class Ferrovia:
             return q if volta.transform(p).distance(volta.transform(q)) < 0.5 else p
         return f
 
-    def baixar_osm(self, folga=300):
-        """Baixa as ferrovias do OpenStreetMap da área (também as planejadas, para saber o que NÃO extrair) e carrega no projeto.
+    def consultar_osm(self, duvida, folga=300):
+        """Consulta o OpenStreetMap para tirar uma dúvida que a imagem, os dados oficiais e as cartas não resolveram.
 
-        Traz junto as ruas, rodovias e águas perto dos trilhos, para achar viaduto, túnel e ponte: obras()."""
+        duvida: o que se quer saber; vai para o relatório. Nada daqui entra na rede: a linha aparece em roxo pontilhado em
+        ver(consulta=True), só para saber onde olhar, e quem desenha é você, sobre a imagem, com nova_via(). Depois chame comparar_consulta().
+        """
+        if len(str(duvida or "").strip()) < 8:
+            return dict(erro="Escreva a dúvida que a consulta vai resolver.")
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
@@ -336,11 +339,86 @@ class Ferrovia:
         except (RuntimeError, ValueError):
             # Overpass fora do ar ou bloqueado: a API principal serve áreas pequenas; divide em quadros
             d, origem = self._osm_api(b), "API do OpenStreetMap"
+        return dict(servidor=origem, **self._usa_consulta(d, duvida))
+
+    def _usa_consulta(self, d, duvida):
         d, perto = self._separa(d)
-        for nome, x in (("osm.json", d), ("osm_entorno.json", perto)):
+        for nome, x in (("consulta_osm.json", d), ("consulta_osm_entorno.json", perto)):
             with open(self._arq(nome), "w", encoding="utf-8") as f:
                 json.dump(x, f, ensure_ascii=False)
-        return dict(servidor=origem, vias_e_aguas_perto=sum(e["type"] == "way" for e in perto["elements"]), **self._mostra_osm(d))
+        area = self._area()
+        self.est["planejadas"] = [x for x in self.est["planejadas"] if x.get("fonte") != "osm"]
+        for p, t, cond, wid in self._linhas_consulta():
+            if cond != "usar":
+                g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p]).intersection(area)
+                if not g.isEmpty() and g.length() > 1:
+                    self.est["planejadas"].append(dict(origem=wid, fonte="osm", condicao=cond, motivo=A.condicao(t)[1], nome=t.get("name"), m=round(g.length()), pts=p))
+        self.est["consultas"].append(duvida)
+        self._guardar("consultar_osm", duvida=duvida)
+        return dict(vias_e_aguas_perto=sum(e["type"] == "way" for e in perto["elements"]), **self._mostra_osm(d), proximo="comparar_consulta()")
+
+    def _linhas_consulta(self):
+        """[(pontos em metros, tags, condição, id)] da consulta ao OpenStreetMap; vazio se não houve consulta."""
+        if not os.path.exists(self._arq("consulta_osm.json")):
+            return []
+        with open(self._arq("consulta_osm.json"), encoding="utf-8") as f:
+            d = json.load(f)["elements"]
+        t, pos, out = self._tr("EPSG:4326", self.est["crs"]), {}, []
+        for e in d:
+            if e["type"] == "node":
+                p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+                pos[e["id"]] = (p.x(), p.y())
+        for w in d:
+            if w["type"] == "way":
+                p, c = [pos[n] for n in w["nodes"] if n in pos], A.condicao(w.get("tags", {}))[0]
+                if len(p) > 1 and c != "fora":
+                    out.append((p, w.get("tags", {}), c, str(w["id"])))
+        return out
+
+    def comparar_consulta(self, folga=45.0):
+        """Confronta o seu desenho com a consulta ao OpenStreetMap e devolve só perguntas, nada é alterado.
+
+        olhar: onde a consulta tem linha e você não desenhou nada perto; veja na imagem e use nova_via() ou descartar_consulta(n, motivo).
+        atributos: o que ela diz onde nem fonte oficial nem carta têm valor; se fizer sentido, atribuir(ids, fonte="osm", ...).
+        """
+        area, sep = self._area(), self.minimo("separacao_linhas_mm")
+        eixos = [(self.rede.pts(e), max(sep, 100) if r["at"].get("tipo_elemento_viario") in (O.TUNEL, O.SOB_VIA) else max(sep, folga)) for e, r in self.rede.arestas.items()]
+        nossa = QgsGeometry.unaryUnion([QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p]).buffer(w, 6) for p, w in eixos] or [QgsGeometry.fromWkt("Polygon EMPTY")])
+        uteis, olhar = [x for x in self._linhas_consulta() if x[2] == "usar"], []
+        ja = {x["n"]: x["motivo"] for x in self.est.get("consulta_descartada", [])}
+        for p, t, _, wid in uteis:
+            g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p]).intersection(area)
+            r = g if g.isEmpty() else g.difference(nossa)
+            if not r.isEmpty() and r.length() >= 25:
+                q = r.pointOnSurface().asPoint()
+                olhar.append(dict(n=wid, m=round(r.length()), nome=t.get("name"), servico=t.get("service"), centro=(round(q.x(), 1), round(q.y(), 1)), motivo=ja.get(wid)))
+        sug = collections.defaultdict(list)
+        for e, r in self.rede.arestas.items():
+            p, votos = self.rede.pts(e), collections.Counter()
+            L = comprimento(p)
+            n = max(3, int(L // 25))
+            for k in range(n):
+                q, an = ponto_em(p, L * (k + .5) / n)
+                m = min(((projeta(q, z[0]), i) for i, z in enumerate(uteis)), default=None, key=lambda x: x[0][0])
+                if m and m[0][0] < folga and abs(math.cos(an - m[0][3])) > .9:
+                    votos[m[1]] += 1
+            if not votos:
+                continue
+            at, fo, ex = A.do_osm(uteis[votos.most_common(1)[0][0]][1], self.modelo, self.empresas)
+            for k, v in at.items():
+                atual = r["at"].get(k)
+                if fo[k] == "osm" and k not in VISUAIS + ("posicao_relativa",) and v not in (None, 0) and v != atual and (F.nivel(r["fonte"].get(k)) == 9 or atual in (None, 0, A.A_PREENCHER)) \
+                        and not (k == "nome_elemento_viario" and r["at"].get("tipo_elemento_viario") not in O.OBRAS):
+                    sug[(k, str(v))].append(e)
+        return dict(olhar=[x for x in olhar if not x["motivo"]], descartadas=[x for x in olhar if x["motivo"]], atributos=[dict(campo=k, valor=v, vias=l) for (k, v), l in sug.items()])
+
+    def descartar_consulta(self, n, motivo):
+        """A linha n da consulta não existe na imagem, ou não cabe na escala. O motivo vai para o relatório."""
+        if len(str(motivo or "").strip()) < 8:
+            return dict(erro="Diga o que a imagem mostra.")
+        self.est.setdefault("consulta_descartada", []).extend(dict(n=str(i), motivo=motivo) for i in ([n] if isinstance(n, (int, str)) else n))
+        self._guardar("descartar_consulta", n=n, motivo=motivo)
+        return dict(faltam=len(self.comparar_consulta()["olhar"]))
 
     @staticmethod
     def _separa(d):
@@ -361,9 +439,9 @@ class Ferrovia:
             if len(pts) > 1 and cond != "fora":
                 c[cond] += 1
                 fs.append((QgsGeometry.fromPolylineXY(pts), [str(w["id"]), cond] + [t.get(k) for k in ("railway", "name", "official_name", "gauge", "electrified", "operator", "service")]))
-        self._memoria("OSM ferrovias (original)", "LineString", "EPSG:4326",
-                      ["osm_id", "condicao", "railway", "name", "official_name", "gauge", "electrified", "operator", "service"], fs, "#ffd400", 0.4)
-        return dict(linhas_osm=len(fs), por_condicao=dict(c))
+        self._memoria("CONSULTA OpenStreetMap (não copiar)", "LineString", "EPSG:4326",
+                      ["osm_id", "condicao", "railway", "name", "official_name", "gauge", "electrified", "operator", "service"], fs, "#b060ff", 0.3)
+        return dict(linhas_na_consulta=len(fs), por_condicao=dict(c))
 
     def camadas_dnit(self, filtro="ferrovi|patio"):
         """Lista as camadas do GeoServer do DNIT cujo nome ou título combina com o filtro."""
@@ -406,57 +484,145 @@ class Ferrovia:
         self._guardar()
         return dict(camada=c.id(), feicoes=c.featureCount(), campos=c.fields().names(),
                     linhas=[{k: str(_limpo(v) or "") for k, v in f.attributeMap().items() if k in ("Linha", "Concessionaria", "Bitola", "Sentido")} for f in list(c.getFeatures())[:20]],
-                    proximo="montar_rede() e atributos_dnit()")
+                    proximo="desenhe com nova_via() e depois chame atributos_dnit()")
 
-    def montar_rede(self, camada=None, campos=None):
-        """Monta a rede candidata só com linhas que a fonte dá como construídas.
+    def usar_carta(self, camada, campos=None):
+        """Carta antiga do Exército: vetor (EDGV) ou folha escaneada e georreferenciada, já aberta no projeto.
 
-        Sem argumentos usa o osm.json baixado. Com camada (nome/id), usa as linhas dela; campos traduz para as chaves
-        do OSM, ex.: {"railway": "tipo", "name": "nome", "gauge": "bitola"}. Planejada, projetada, em construção e
+        Vetor: atributos_carta() passa os atributos onde não há dado oficial; campos traduz os nomes, ex.: {"nome": "nm_linha"}.
+        Folha escaneada: leia com ver_carta() e use atribuir(ids, fonte="carta", ...).
+        """
+        c = self._camada(camada)
+        vetor = isinstance(c, QgsVectorLayer)
+        if vetor and F.e_osm(c):
+            return dict(erro="Esta camada é do OpenStreetMap, não uma carta. Use consultar_osm(duvida).")
+        self.est["cartas"] = [x for x in self.est["cartas"] if x["id"] != c.id()] + [dict(id=c.id(), nome=c.name(), vetor=vetor, campos=campos or {})]
+        self._guardar("usar_carta", camada=c.name())
+        return dict(carta=c.name(), tipo="vetor" if vetor else "folha", proximo="atributos_carta()" if vetor else "ver_carta(centro=(x, y))")
+
+    def usar_entorno(self, camada, tipo):
+        """Vias ("via") ou águas ("agua") de camada do projeto, oficial ou já extraída, para achar onde a ferrovia cruza algo: obras()."""
+        c = self._camada(camada)
+        if tipo not in ("via", "agua"):
+            return dict(erro='tipo é "via" ou "agua".')
+        if F.e_osm(c):
+            return dict(erro="Esta camada é do OpenStreetMap. Use consultar_osm(duvida).")
+        self.est["entorno"] = [x for x in self.est["entorno"] if x["id"] != c.id()] + [dict(id=c.id(), nome=c.name(), tipo=tipo)]
+        self._guardar("usar_entorno", camada=c.name(), tipo=tipo)
+        return dict(cruzamentos_por_decidir=self.obras()["cruzamentos_por_decidir"])
+
+    def _linhas_carta(self):
+        """[(pontos em metros, atributos com nome da EDGV, nome da carta)] das cartas em vetor."""
+        out, area = [], self._area().boundingBox().buffered(300)
+        for x in self.est["cartas"]:
+            c = QgsProject.instance().mapLayer(x["id"])
+            if not x["vetor"] or c is None:
+                continue
+            t, nomes = self._tr(c.crs(), self.est["crs"]), {f.name() for f in c.fields()}
+            for f in c.getFeatures(QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(area))):
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                at = {k: _limpo(f[x["campos"].get(k, k)]) for k in DE_CARTA if x["campos"].get(k, k) in nomes}
+                for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
+                    if len(p) > 1:
+                        out.append(([(q.x(), q.y()) for q in p], {k: v for k, v in at.items() if v not in (None, "", 0, A.A_PREENCHER, A.NAO_APLICA)}, x["nome"]))
+        return out
+
+    def atributos_carta(self):
+        """Atributos da carta antiga onde não há dado oficial. Onde a carta contradiz o oficial, vale o oficial e o relatório conta."""
+        linhas, lim = self._linhas_carta(), self.par["distancia_carta_m"]["valor"]
+        if not linhas:
+            return dict(erro="Nenhuma carta em vetor com linhas na área. Use usar_carta(camada); folha escaneada se lê com ver_carta().")
+        feitas, sem, contra = collections.Counter(), [], []
+        for e, r in self.rede.arestas.items():
+            p = self.rede.pts(e)
+            cand = [(d, x, n) for d, x, n in ((self._junto(p, q), x, n) for q, x, n in linhas) if d <= lim]
+            if not cand:
+                sem.append(e)
+                continue
+            _, x, n = min(cand, key=lambda c: c[0])
+            for k, v in x.items():
+                velho = r["at"].get(k)
+                if k == "nome_elemento_viario" and r["at"].get("tipo_elemento_viario") not in O.OBRAS:
+                    continue
+                if F.nivel(r["fonte"].get(k)) > 2 or velho in (None, 0, A.A_PREENCHER):
+                    r["at"][k], r["fonte"][k] = v, "carta"
+                    feitas[k] += 1
+                elif str(velho) != str(v) and not (k == "nome" and A.parecido(velho, v) >= .75):
+                    contra.append(dict(via=e, campo=k, fica=velho, de=r["fonte"][k], carta=v))
+        self.est["contra_carta"] = contra
+        self._guardar("atributos_carta", preenchidos=dict(feitas), sem_correspondente=sem)
+        return dict(preenchidos=dict(feitas), sem_correspondente=sem, carta_diverge=contra)
+
+    def _junto(self, p, q):
+        """Distância média da linha p à linha q; soma 150 m onde os rumos não combinam."""
+        L, ds = comprimento(p), []
+        for k in range(5):
+            m, an = ponto_em(p, L * (k + .5) / 5)
+            d, _, _, a2 = projeta(m, q)
+            ds.append(d + (0 if abs(math.cos(an - a2)) > 0.8 else 150))
+        return float(np.mean(ds))
+
+    def ver_carta(self, centro, lado=600.0, px=800):
+        """A imagem e a carta antiga lado a lado, no mesmo lugar: imagem à esquerda, carta à direita. Para ler nome e símbolo na folha."""
+        cs = [QgsProject.instance().mapLayer(x["id"]) for x in self.est["cartas"]]
+        cs = [c for c in cs if c is not None]
+        if not cs:
+            return dict(erro="Nenhuma carta aberta: usar_carta(camada).")
+        tot = QImage(px * 2 + 4, px, QImage.Format.Format_RGB32)
+        tot.fill(QColor("black"))
+        P = QPainter(tot)
+        P.drawImage(0, 0, self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])]))
+        P.drawImage(px + 4, 0, self._render(centro[0], centro[1], lado, px, cs))
+        P.end()
+        png = self._arq("carta.png")
+        tot.save(png)
+        return dict(png=png, metros_por_pixel=round(lado / px, 2))
+
+
+    def montar_rede(self, camada, campos=None, fonte="oficial"):
+        """Opcional: parte das linhas de uma base oficial ou carta antiga detalhada, em vez de desenhar do zero.
+
+        A posição continua sendo a da imagem: leve cada linha para os trilhos com ver_faixa() e puxar(). Não serve para o DNIT, que é
+        grosseiro, e recusa camada do OpenStreetMap. fonte: "oficial" ou "carta". campos traduz para as chaves
+        usadas aqui, ex.: {"railway": "tipo", "name": "nome", "gauge": "bitola"}. Planejada, projetada, em construção e
         removida não entram na rede: ficam guardadas à parte, aparecem tracejadas em ver() e vão para o relatório.
         """
+        c = self._camada(camada)
+        if F.e_osm(c):
+            return dict(erro="Geometria do OpenStreetMap não entra no banco, nem ajustada. Desenhe sobre a imagem com nova_via().")
         self.rede = Rede()
         area = self._area()
         pos, vias = {}, []
-        if camada is None:
-            with open(self._arq("osm.json"), encoding="utf-8") as f:
-                d = json.load(f)
-            t = self._tr("EPSG:4326", self.est["crs"])
-            for e in d["elements"]:
-                if e["type"] == "node":
-                    p = t.transform(QgsPointXY(e["lon"], e["lat"]))
-                    pos[e["id"]] = (p.x(), p.y())
-            vias = [([n for n in w["nodes"] if n in pos], w.get("tags", {}), w["id"]) for w in d["elements"] if w["type"] == "way"]
-        else:
-            c = self._camada(camada)
-            t, cel = self._tr(c.crs(), self.est["crs"]), {}
-            ret = QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(area.boundingBox()))
-            for f in c.getFeatures(ret):
-                g = QgsGeometry(f.geometry())
-                g.transform(t)
-                tags = {k: str(f[v]) for k, v in (campos or {}).items() if _limpo(f[v]) not in (None, "")}
-                texto = " ".join(str(_limpo(x) or "") for x in f.attributes())
-                if A.PAPEL.search(texto):  # qualquer campo que diga planejada, projetada, em estudo
-                    tags["railway"] = "proposed"
-                elif A.OBRA.search(texto):
-                    tags["railway"] = "construction"
-                elif tags.get("railway") not in set(A.TIPO_OSM) | A.PLANEJADA | A.REMOVIDA | {"construction"}:
-                    tags["railway"] = "rail"
-                for parte in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
-                    ids = []
-                    for p in parte:
-                        k = (round(p.x(), 1), round(p.y(), 1))
-                        cel.setdefault(k, len(cel))
-                        pos.setdefault(cel[k], (p.x(), p.y()))
-                        ids.append(cel[k])
-                    vias.append((ids, tags, f.id()))
+        t, cel = self._tr(c.crs(), self.est["crs"]), {}
+        ret = QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(area.boundingBox()))
+        for f in c.getFeatures(ret):
+            g = QgsGeometry(f.geometry())
+            g.transform(t)
+            tags = {k: str(f[v]) for k, v in (campos or {}).items() if _limpo(f[v]) not in (None, "")}
+            texto = " ".join(str(_limpo(x) or "") for x in f.attributes())
+            if A.PAPEL.search(texto):  # qualquer campo que diga planejada, projetada, em estudo
+                tags["railway"] = "proposed"
+            elif A.OBRA.search(texto):
+                tags["railway"] = "construction"
+            elif tags.get("railway") not in set(A.TIPO_OSM) | A.PLANEJADA | A.REMOVIDA | {"construction"}:
+                tags["railway"] = "rail"
+            for parte in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]):
+                ids = []
+                for p in parte:
+                    k = (round(p.x(), 1), round(p.y(), 1))
+                    cel.setdefault(k, len(cel))
+                    pos.setdefault(cel[k], (p.x(), p.y()))
+                    ids.append(cel[k])
+                vias.append((ids, tags, f.id()))
         uteis, fora = [], []
         for ns, tags, wid in vias:
             cond, motivo = A.condicao(tags)
             if cond == "fora" or len(ns) < 2:
                 continue
             if cond == "usar":
-                uteis.append((ns, A.do_osm(tags, self.modelo, self.empresas), wid))
+                at, fo, ex = A.do_osm(tags, self.modelo, self.empresas)
+                uteis.append((ns, (at, {k: fonte if v == "osm" else v for k, v in fo.items()}, ex), wid))
                 continue
             g = QgsGeometry.fromPolylineXY([QgsPointXY(*pos[n]) for n in ns])
             if g.intersects(area):
@@ -482,7 +648,7 @@ class Ferrovia:
         self.rede.remove_minimas(self.minimo("raio_topologia_mm"))
         self.rede.limpa_nos()
         self.est.update(vistas={}, cortar=True, planejadas=fora, absorvidas=[])
-        self._guardar("montar_rede", fonte=camada or "osm.json", vias=len(self.rede.arestas), fora=len(fora))
+        self._guardar("montar_rede", fonte=c.name(), vias=len(self.rede.arestas), fora=len(fora))
         return dict(vias=len(self.rede.arestas), nao_construidas_fora=[{k: x[k] for k in ("condicao", "nome", "motivo", "m")} for x in fora],
                     com_suspeita=[e for e, r in self.rede.arestas.items() if r.get("suspeita")], proximo="atributos_dnit(), juntar_linhas()")
 
@@ -504,10 +670,11 @@ class Ferrovia:
         return out, papel
 
     def atributos_dnit(self):
-        """Passa concessionária, bitola, administração e jurisdição do DNIT para as linhas correspondentes.
+        """Passa concessionária, bitola, nome, administração e jurisdição do DNIT para as linhas que você desenhou.
 
-        A geometria do DNIT é grosseira e não é copiada. O nome da linha só entra se combinar com o do OpenStreetMap ou se
-        este não tiver nome. Onde DNIT e OpenStreetMap se contradizem fica uma divergência aberta: veja divergencias() e use decidir().
+        Dado oficial vale mais que carta antiga e que fonte não oficial: troca o que veio delas. A geometria do DNIT é grosseira e
+        não é usada. Onde duas linhas do DNIT passam perto e dizem coisas diferentes, o trecho fica em a_escolher: olhe a
+        ligação dos trilhos na imagem e chame escolher_dnit(ids, linha).
         """
         if not self.est["dnit"]:
             return dict(erro="Chame baixar_dnit() ou usar_dnit(arquivo) antes.")
@@ -518,29 +685,26 @@ class Ferrovia:
             g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p])
             if g.intersects(area):
                 self.est["planejadas"].append(dict(origem="DNIT", condicao="planejada", motivo="campo do DNIT", nome=x.get("Linha"), m=round(g.intersection(area).length()), pts=p))
-        lim, feitas, sem, avisos, inter = self.par["distancia_dnit_m"]["valor"], 0, [], {}, []
+        lim, folga = self.par["distancia_dnit_m"]["valor"], self.par["duvida_dnit_m"]["valor"]
+        feitas, sem, avisos, inter, trocou = 0, [], {}, [], []
         for e, r in self.rede.arestas.items():
-            p = self.rede.pts(e)
-            L, cand = comprimento(p), []
+            cand = {}
             for q, x in linhas:
-                ds = []
-                for k in range(5):
-                    m, an = ponto_em(p, L * (k + .5) / 5)
-                    d, _, _, a2 = projeta(m, q)
-                    ds.append(d + (0 if abs(math.cos(an - a2)) > 0.8 else 150))
-                d = float(np.mean(ds))
-                if d <= lim:
-                    s = max([A.parecido(n, x.get("Linha")) for n in r.get("nomes", [])] or [0])
-                    emp = (self.empresas.get(x.get("Concessionaria")) or {}).get("nome")
-                    # nome igual vale mais que alguns metros: linhas vizinhas ficam mais perto umas das outras que o erro do DNIT
-                    nota = d - 200 * (s >= .75) - 60 * bool(emp and emp == r["at"].get("concessionaria")) + 40 * (x.get("Sentido") == "Interrompido" and r["at"]["situacao_fisica"] != 1)
-                    cand.append((nota, d, s, x))
+                d = self._junto(self.rede.pts(e), q)
+                k = tuple(x.get(c) for c in ("Linha", "Concessionaria", "Bitola"))
+                if d <= lim and (k not in cand or d < cand[k][0]):
+                    cand[k] = (d, x)
+            r.pop("dnit_duvida", None)
+            if r.get("dnit_fixo"):
+                cand = {k: v for k, v in cand.items() if A.parecido(k[0], r["dnit_fixo"]) >= .95} or cand
             if not cand:
                 sem.append(e)
                 continue
-            _, d, s, x = min(cand, key=lambda c: c[0])
-            emp = self.empresas.get(x.get("Concessionaria")) or {}
-            novos, div = {}, {}
+            l = sorted(cand.values(), key=lambda c: c[0])
+            d, x = l[0]
+            if len(l) > 1 and l[1][0] - d < folga and not r.get("dnit_fixo"):
+                r["dnit_duvida"] = [dict(linha=y.get("Linha"), empresa=y.get("Concessionaria"), bitola=y.get("Bitola"), distancia_m=round(z)) for z, y in l if z - d < folga]
+            emp, novos, div = self.empresas.get(x.get("Concessionaria")) or {}, {}, {}
             b = A.bitola_dnit(x.get("Bitola"))
             if b:
                 novos["bitola"] = b
@@ -553,42 +717,52 @@ class Ferrovia:
             if emp.get("aviso"):
                 avisos[x["Concessionaria"]] = emp["aviso"]
             nome = A.nome_linha(x.get("Linha"))
-            atual = r["at"].get("nome")
-            if nome and not atual and not r.get("servico"):
+            if nome and not r.get("servico"):
                 novos["nome"] = nome
-            elif nome and atual and s < .75:
-                div["nome"] = dict(dnit=nome, osm=atual)
-            elif nome and atual and r["fonte"]["nome"] == "osm":
-                r["fonte"]["nome"] = "dnit+osm"
             for k, v in novos.items():
+                if k in r.get("decididos", []) or F.nivel(r["fonte"].get(k)) == 0:
+                    continue
                 velho = r["at"].get(k)
-                if r["fonte"].get(k) == "osm" and velho not in (None, 0, A.A_PREENCHER, v):
-                    div[k] = dict(dnit=v, osm=velho)
-                elif not str(r["fonte"].get(k)).startswith(("imagem", "decidido")):
-                    r["fonte"][k] = "dnit+osm" if r["fonte"].get(k) == "osm" and velho == v else "dnit"
-                    r["at"][k] = v
+                if F.nivel(r["fonte"].get(k)) in (2, 3) and str(velho) != str(v):
+                    trocou.append(dict(via=e, campo=k, sai=velho, de=r["fonte"][k], entra=v))
+                r["at"][k], r["fonte"][k] = v, "dnit"
             if x.get("Sentido") == "Interrompido":
                 inter.append(e)
                 if r["fonte"]["situacao_fisica"] == "padrao":
-                    div["situacao_fisica"] = dict(dnit="tráfego interrompido", osm="em uso")
+                    div["situacao_fisica"] = dict(dnit="tráfego interrompido", atual="construída")
             r["div"] = div
             r["dnit"] = dict(linha=x.get("Linha"), empresa=x.get("Concessionaria"), bitola=x.get("Bitola"), sentido=x.get("Sentido"), id=x.get("id_ferrovia"), distancia_m=round(d))
             feitas += 1
         self._guardar("atributos_dnit", vias=feitas, sem_correspondente=sem)
-        return dict(vias=feitas, sem_correspondente_no_dnit=sem, trafego_interrompido=inter, avisos=avisos, divergencias=self.divergencias())
+        return dict(vias=feitas, sem_correspondente_no_dnit=sem, trafego_interrompido=inter, avisos=avisos, trocados_pelo_oficial=trocou,
+                    a_escolher={e: r["dnit_duvida"] for e, r in self.rede.arestas.items() if r.get("dnit_duvida")}, divergencias=self.divergencias())
 
-    def incluir_obra(self, origem, prova):
-        """Só a pedido do operador: traz uma linha em construção (não planejada), com situacao_fisica 4. prova: o que a imagem mostra."""
+    def escolher_dnit(self, ids, linha):
+        """Diz a que linha do DNIT o trecho pertence (nome como está em a_escolher), pelo que se vê na ligação dos trilhos."""
+        lim, linhas = self.par["distancia_dnit_m"]["valor"], self._linhas_dnit()[0]
+        falta = [e for e in ([ids] if isinstance(ids, int) else ids) if e not in self.rede.arestas]
+        if falta:
+            return dict(erro=f"Trechos que não existem: {falta}. O número muda depois de dividir ou de finalizar_geometria().")
+        for e in [ids] if isinstance(ids, int) else ids:
+            perto = sorted({str(x.get("Linha")) for q, x in linhas if self._junto(self.rede.pts(e), q) <= lim})
+            if not any(A.parecido(n, linha) >= .95 for n in perto):
+                return dict(erro=f'"{linha}" não passa a menos de {lim} m do trecho {e}, no mesmo rumo. Perto dele o DNIT tem: {", ".join(perto) or "nada"}.')
+        for e in [ids] if isinstance(ids, int) else ids:
+            self.rede.arestas[e]["dnit_fixo"] = linha
+        self._guardar("escolher_dnit", ids=ids, linha=linha)
+        x = self.atributos_dnit()
+        return dict(a_escolher=x["a_escolher"], ficou={e: self.rede.arestas[e].get("dnit") for e in ([ids] if isinstance(ids, int) else ids)})
+
+    def incluir_obra(self, origem, prova, pontos, vista=None):
+        """Só a pedido do operador: linha em construção (não planejada) que a imagem mostra, desenhada por você, com situacao_fisica 4."""
         x = next((x for x in self.est["planejadas"] if x["origem"] == str(origem)), None)
         if not x or x["condicao"] != "obra":
             return dict(erro="Só linha em construção pode entrar. Planejada não entra: não existe no terreno.")
-        at = A.padrao(self.modelo)
-        at.update(situacao_fisica=4, nome=A.nome_proprio(x["nome"]))
-        n = [self.rede.novo_no(x["pts"][0]), self.rede.novo_no(x["pts"][-1])]
-        e = self.rede.nova_aresta(n[0], n[1], x["pts"][1:-1], at, {k: "padrao" for k in at} | dict(situacao_fisica="osm+imagem"), origem=x["origem"], visto=False, existe=prova)
-        self.est["planejadas"].remove(x)
-        self._guardar("incluir_obra", id=e, prova=prova)
-        return dict(id=e)
+        r = self.nova_via(pontos, vista, prova=prova, mesmo_planejada=True, situacao_fisica=4)
+        if "erro" not in r:
+            self.est["planejadas"].remove(x)
+            self._guardar("incluir_obra", id=r["id"], prova=prova)
+        return r
 
     def _sobre_plano(self, p, folga=15.0):
         """Nome da linha não construída que o traçado p acompanha, se houver."""
@@ -700,7 +874,7 @@ class Ferrovia:
         cont = self._conta_linhas()
         self._guardar("juntar_linhas", absorvidas=len(saem), ficaram=len(R.arestas))
         return dict(absorvidas=len(saem), devolvidas_para_ligar=devolvidas, ramais_ligados_na_principal=ligadas, separacao_m=sep, vias=len(R.arestas), nr_linhas=cont,
-                    aviso="Confira nr_linhas na imagem com ver_trilhos(): o OpenStreetMap pode não ter todas as linhas do pátio.")
+                    aviso="Confira nr_linhas na imagem com ver_trilhos(): a base pode não ter todas as linhas do pátio.")
 
     def _quebram(self, ficam, saem, geo, perto, passo=10.0):
         """A linha absorvida mais comprida cuja falta obriga a dar uma volta entre os seus dois extremos, ou None."""
@@ -870,7 +1044,7 @@ class Ferrovia:
                     este, resto = l[0], l[-1]
                 else:
                     este = resto
-                R.arestas[este]["at"]["nr_linhas"], R.arestas[este]["fonte"]["nr_linhas"] = b[2], "osm"
+                R.arestas[este]["at"]["nr_linhas"], R.arestas[este]["fonte"]["nr_linhas"] = b[2], "contagem"
         # pedaço curto entre dois nós segue os vizinhos na mesma direção
         g = R.liga()
         for e, r in R.arestas.items():
@@ -902,7 +1076,7 @@ class Ferrovia:
         return dict(total=len(out), por_ver=len(por), proximas=por[:12], lado_m=lado, centros={n: (round(x, 1), round(y, 1)) for n, x, y in out})
 
     def _quadros(self, im, x, y, lado, px):
-        """Monta a vista com os quadros de uma camada XYZ (Google e afins), baixados aqui mesmo.
+        """Monta a vista com os quadros de uma camada XYZ , baixados aqui mesmo.
 
         O desenho do QGIS chamado por fora da tela deixa quadros em branco quando a rede engasga. Devolve None
         quando a camada não é XYZ ou falta quadro; aí o QGIS desenha.
@@ -984,12 +1158,13 @@ class Ferrovia:
         a = r["at"]
         return "#ff2fd0" if a.get("situacao_fisica") != 3 else "#00e5ff" if a.get("nr_linhas") in (2, 3) else "#ffe600"
 
-    def ver(self, janela=None, centro=None, lado=None, vetor=True, ids=True, px=1200, limpa_ao_lado=False, absorvidas=False, arquivo=None, realce=False):
+    def ver(self, janela=None, centro=None, lado=None, vetor=True, ids=True, px=1200, limpa_ao_lado=False, absorvidas=False, arquivo=None, realce=False, dnit=True, consulta=False):
         """Desenha a imagem com a rede por cima e devolve o PNG para o agente OLHAR.
 
         janela: código de janelas(); ou centro=(x, y) em UTM e lado em metros; sem nada, a área inteira. As réguas trazem pixels de 100 em 100; use os
         pixels nas outras funções junto com o nome da vista. Vermelho tracejado: linha que a fonte dá como planejada, em obra
-        ou removida, que NÃO está na rede. absorvidas=True mostra em branco as linhas contadas em nr_linhas.
+        ou removida, que NÃO está na rede. Laranja tracejado: traçado grosseiro do DNIT, só indica que há linha por perto. consulta=True:
+        roxo pontilhado, a consulta ao OpenStreetMap, para saber onde olhar; nunca copie, desenhe sobre os trilhos. absorvidas=True mostra em branco as linhas contadas em nr_linhas.
         limpa_ao_lado põe a imagem sem vetor à esquerda.
         """
         lado = lado or self.est.get("lado", 500.0)
@@ -1025,6 +1200,14 @@ class Ferrovia:
             for x in self.est["absorvidas"] if absorvidas else []:
                 P.setPen(QPen(QColor("white"), 1))
                 P.drawPolyline(QPolygonF([tela(q) for q in x["pts"]]))
+            if dnit and self.est["dnit"] and QgsProject.instance().mapLayer(self.est["dnit"]):
+                P.setPen(QPen(QColor("#ff9020"), 1, Qt.PenStyle.DashLine))
+                for q, _ in self._linhas_dnit()[0]:
+                    P.drawPolyline(QPolygonF([tela(k) for k in q]))
+            for q, _, cond, _ in self._linhas_consulta() if consulta else []:
+                if cond == "usar" and toca(q):
+                    P.setPen(QPen(QColor("#c070ff"), 2, Qt.PenStyle.DotLine))
+                    P.drawPolyline(QPolygonF([tela(k) for k in q]))
             for x in self.est["planejadas"]:
                 if toca(x["pts"]):
                     P.setPen(QPen(QColor("#ff2020"), 2, Qt.PenStyle.DashLine))
@@ -1249,6 +1432,36 @@ class Ferrovia:
         return m
 
     @staticmethod
+    def _volta(p):
+        """Índice do primeiro ponto a partir do qual a linha dá mais de 80° de volta: trem não faz isso, é clique fora de ordem."""
+        for i in range(1, len(p) - 1):
+            a, b = (math.atan2(p[k + 1][1] - p[k][1], p[k + 1][0] - p[k][0]) for k in (i - 1, i))
+            if abs(math.remainder(b - a, 2 * math.pi)) > math.radians(80):
+                return i + 1
+        return None
+
+    @staticmethod
+    def _por_pontos(pts, passo=8.0):
+        """Curva suave que passa por todos os pontos dados (Catmull-Rom centrípeta), com vértices simplificados a 10 cm."""
+        q = [p for i, p in enumerate(pts) if i == 0 or math.dist(p, pts[i - 1]) > 0.05]
+        if len(q) < 3:
+            return q
+        e = [tuple(2 * a - b for a, b in zip(q[0], q[1]))] + q + [tuple(2 * a - b for a, b in zip(q[-1], q[-2]))]
+        out = [q[0]]
+        for i in range(1, len(e) - 2):
+            t = [0.0]
+            for a, b in zip(e[i - 1: i + 2], e[i: i + 3]):
+                t.append(t[-1] + max(1e-6, math.dist(a, b)) ** 0.5)
+            z = [np.array(k, float) for k in e[i - 1: i + 3]]
+            n = max(1, math.ceil(math.dist(e[i], e[i + 1]) / passo))
+            for k in range(1, n + 1):
+                u = t[1] + (t[2] - t[1]) * k / n
+                a = [(t[m + 1] - u) / (t[m + 1] - t[m]) * z[m] + (u - t[m]) / (t[m + 1] - t[m]) * z[m + 1] for m in range(3)]
+                b = [(t[m + 2] - u) / (t[m + 2] - t[m]) * a[m] + (u - t[m]) / (t[m + 2] - t[m]) * a[m + 1] for m in range(2)]
+                out.append(tuple(((t[2] - u) / (t[2] - t[1]) * b[0] + (u - t[1]) / (t[2] - t[1]) * b[1]).tolist()))
+        return simplifica(out, 0.1)
+
+    @staticmethod
     def _curva(pts, sigma=12.0, passo=4.0):
         """Tira as quebras entre vértices, sem mexer nas pontas. Numa curva de 300 m de raio o traçado anda uns 25 cm."""
         L = comprimento(pts)
@@ -1368,7 +1581,8 @@ class Ferrovia:
         return dict(nos=len(alvo), mediana_m=round(float(np.median(d)), 2) if d else 0, maximo_m=round(max(d), 2) if d else 0)
 
     def _coord(self, p, vista):
-        """Pixel da vista -> UTM. Sem vista, p já é UTM."""
+        """Pixel da vista -> UTM. (x, y, "vista") traz a vista no próprio ponto. Sem vista, p já é UTM."""
+        vista = p[2] if len(p) > 2 else vista
         if not vista:
             return (float(p[0]), float(p[1]))
         x, y, lado, px = self.est["vista"][vista]
@@ -1553,6 +1767,9 @@ class Ferrovia:
     def redesenhar(self, id, pontos, vista=None):
         """Troca o traçado de uma via (os extremos dela vão junto, com tudo o que chega neles)."""
         p = [self._coord(q, vista) for q in pontos]
+        if (volta := self._volta(p)) is not None:
+            return dict(erro=f"O ponto {volta} (contando do zero) volta para trás. Tire-o ou ponha os pontos em ordem.")
+        p = self._por_pontos(p)
         r = self.rede.arestas[id]
         a, b = self.rede.nos[r["a"]], self.rede.nos[r["b"]]
         if math.dist(p[0], a) + math.dist(p[-1], b) > math.dist(p[-1], a) + math.dist(p[0], b):
@@ -1569,6 +1786,8 @@ class Ferrovia:
         if d > tol:
             return dict(erro=f"Nenhum nó a {tol} m do ponto; o mais próximo está a {d:.1f} m.")
         self.rede.move_nos({i: b})
+        if not self._area().contains(QgsGeometry.fromPointXY(QgsPointXY(*b))):
+            self.est["cortar"] = True
         self._guardar("mover_no", no=i)
         return dict(no=i, deslocamento_m=round(math.dist(a, b), 2), vias=[e for e, r in self.rede.arestas.items() if i in (r["a"], r["b"])])
 
@@ -1590,10 +1809,16 @@ class Ferrovia:
         return dict(no=a)
 
     def nova_via(self, pontos, vista=None, tol=6.0, prova="desenhada sobre os trilhos vistos na imagem", mesmo_planejada=False, **atributos):
-        """Desenha uma linha construída que falta nas fontes. Extremos a até tol metros de outra linha são ligados a ela, com nó.
+        """Desenha uma linha sobre os trilhos que você vê. pontos: pixels da vista, a cada 40 a 100 m, mais juntos na curva.
+
+        Linha que passa por várias vistas: ponha a vista em cada ponto, (x, y, "vista"). A linha passa por todos os pontos, em curva suave. Extremos a até tol metros de outra linha são ligados a ela, com nó.
+        Comece e termine um pouco fora da moldura quando a linha a atravessa: o corte é feito no fim. Depois afine com ver_faixa() e puxar().
 
         Recusa linha que corre sobre traçado planejado: se os trilhos já estão lá, passe mesmo_planejada=True e a prova."""
         p = [self._coord(q, vista) for q in pontos]
+        if (volta := self._volta(p)) is not None:
+            return dict(erro=f"O ponto {volta} (contando do zero) volta para trás. Tire-o ou ponha os pontos em ordem, sem repetir o pedaço comum a duas vistas.")
+        p = self._por_pontos(p)
         plano = self._sobre_plano(p)
         if plano and not mesmo_planejada:
             return dict(erro=f"O traçado acompanha uma linha que a fonte dá como não construída ({plano}). Só desenhe se os trilhos aparecem na imagem.")
@@ -1607,7 +1832,8 @@ class Ferrovia:
         if r:
             del self.rede.arestas[e]
             return r
-        self._guardar("nova_via", id=e)
+        self.est["cortar"] = True
+        self._guardar("nova_via", id=e, pontos=len(pontos))
         return dict(id=e, comprimento_m=round(comprimento(self.rede.pts(e)), 1), ligada=[len(self.rede.liga()[i]) > 1 for i in n])
 
     def ligar_ponta(self, id, perto=None):
@@ -1631,20 +1857,20 @@ class Ferrovia:
         return {e: (self.rede.pts(e), r["at"].get("tipo_elemento_viario")) for e, r in self.rede.arestas.items()}
 
     def _cruza(self):
-        """Cruzamentos da rede com rua, rodovia e água do OpenStreetMap, na área, com a decisão já tomada."""
-        if not os.path.exists(self._arq("osm_entorno.json")):
-            return []
-        with open(self._arq("osm_entorno.json"), encoding="utf-8") as f:
-            d = json.load(f)["elements"]
-        with open(self._arq("osm.json"), encoding="utf-8") as f:
-            o = json.load(f)["elements"]
-        t = self._tr("EPSG:4326", self.est["crs"])
+        """Cruzamentos da rede com vias e águas das camadas de usar_entorno() e da consulta, na área, com a decisão já tomada."""
+        vias, trilhos = O.camadas_do_entorno(self.est.get("entorno", []), self._tr, self.est["crs"], self._area().boundingBox().buffered(100)), {}
+        if os.path.exists(self._arq("consulta_osm_entorno.json")):
+            d, o = [], []
+            for nome, l in (("consulta_osm_entorno.json", d), ("consulta_osm.json", o)):
+                with open(self._arq(nome), encoding="utf-8") as f:
+                    l += json.load(f)["elements"]
+            t = self._tr("EPSG:4326", self.est["crs"])
 
-        def m(e):
-            p = t.transform(QgsPointXY(e["lon"], e["lat"]))
-            return (p.x(), p.y())
-        pos, trilhos = {e["id"]: m(e) for e in d if e["type"] == "node"}, {e["id"]: m(e) for e in o if e["type"] == "node"}
-        vias = [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
+            def m(e):
+                p = t.transform(QgsPointXY(e["lon"], e["lat"]))
+                return (p.x(), p.y())
+            pos, trilhos = ({e["id"]: m(e) for e in x if e["type"] == "node"} for x in (d, o))
+            vias += [([pos[n] for n in w["nodes"] if n in pos], w["tags"], w["nodes"]) for w in d if w["type"] == "way"]
         area, out = self._area(), []
         for x in O.cruzamentos(self._linhas_ev(), [v for v in vias if len(v[0]) > 1], trilhos):
             if area.contains(QgsGeometry.fromPointXY(QgsPointXY(*x["ponto"]))):
@@ -1720,8 +1946,8 @@ class Ferrovia:
         if material is not None:
             at["material_construcao_elemento_viario"] = material
         if nome:
-            at["nome_elemento_viario"] = nome
-        x = self._atribui(e, dict(at, **medidas), fonte if fonte.startswith("imagem") else f"imagem+{fonte}")
+            medidas["nome_elemento_viario"] = nome
+        x = self._atribui(e, at, "imagem") or (self._atribui(e, medidas, fonte) if medidas else None)
         if x:
             return x
         velho["obra_prova"] = prova
@@ -1815,20 +2041,25 @@ class Ferrovia:
         return dict(vias=len(ids), sem_prova=[e for e, r in self.rede.arestas.items() if not r.get("existe")])
 
     def divergencias(self):
-        """Onde o DNIT e o OpenStreetMap se contradizem, ainda sem decisão."""
+        """O que o DNIT diz e o desenho não confirma (tráfego interrompido), ainda sem decisão."""
         g = collections.defaultdict(list)
         for e, r in self.rede.arestas.items():
             for k, v in (r.get("div") or {}).items():
-                g[(k, str(v["dnit"]), str(v["osm"]))].append(e)
-        return [dict(campo=k, dnit=d, osm=o, vias=l) for (k, d, o), l in g.items()]
+                g[(k, str(v["dnit"]), str(v["atual"]))].append(e)
+        return [dict(campo=k, dnit=d, atual=o, vias=l) for (k, d, o), l in g.items()]
 
-    def decidir(self, ids, campo, valor, motivo, fonte="decidido"):
-        """Fecha uma divergência: grava o valor escolhido e o motivo, que vai para o relatório."""
-        if not str(motivo or "").strip():
+    def decidir(self, ids, campo, valor, motivo, fonte="imagem"):
+        """Grava um valor com o motivo, que vai para o relatório. É o único jeito de deixar uma fonte inferior no lugar de uma superior."""
+        if len(str(motivo or "").strip()) < 8:
             return dict(erro="Diga o motivo.")
-        r = self.atribuir(ids, fonte=fonte, **{campo: valor})
+        ids = [ids] if isinstance(ids, int) else ids
+        troca = sorted({f'{self.rede.arestas[e]["at"].get(campo)} ({self.rede.arestas[e]["fonte"].get(campo)})' for e in ids
+                        if e in self.rede.arestas and F.nivel(self.rede.arestas[e]["fonte"].get(campo)) < F.nivel(fonte) and self.rede.arestas[e]["at"].get(campo) not in (None, valor)})
+        r = self.atribuir(ids, fonte=fonte, forcar=True, **{campo: valor})
         if "erro" not in r:
-            self.est["registro"].append(dict(acao="decidir", campo=campo, valor=valor, motivo=motivo, vias=ids))
+            for e in ids:
+                self.rede.arestas[e]["decididos"] = sorted(set(self.rede.arestas[e].get("decididos", [])) | {campo})
+            self.est["registro"].append(dict(acao="decidir", campo=campo, valor=valor, motivo=motivo + (f' CONTRARIA A PRIORIDADE DAS FONTES: fica {fonte} no lugar de {", ".join(troca)}' if troca else ""), vias=ids))
             self._guardar()
         return r
 
@@ -1849,9 +2080,18 @@ class Ferrovia:
         r["at"] = A.coerencia(r["at"])
         return None
 
-    def atribuir(self, ids, fonte="imagem", **atributos):
-        """Preenche atributos. fonte: "imagem", "dnit", "osm", "carta antiga"... É o que o relatório vai citar."""
+    def atribuir(self, ids, fonte="imagem", forcar=False, **atributos):
+        """Preenche atributos. fonte: "imagem", "dnit", "antt", "carta", "osm"... É o que o relatório vai citar.
+
+        Prioridade: oficial (DNIT, ANTT, IBGE), carta antiga, não oficial. Valor de fonte inferior não substitui o de fonte superior:
+        se o oficial está errado naquele lugar, use decidir(), com o motivo.
+        """
         ids = [ids] if isinstance(ids, int) else ids
+        for e in ids if not forcar else ():
+            for k, v in atributos.items():
+                r = self.rede.arestas.get(e) or dict(at={}, fonte={})
+                if F.nivel(r["fonte"].get(k)) < F.nivel(fonte) and r["at"].get(k) not in (None, 0, A.A_PREENCHER, v):
+                    return dict(erro=f'{k} do trecho {e} é {r["at"][k]}, de fonte que tem prioridade ({r["fonte"][k]}). Se estiver errada neste lugar, use decidir(ids, "{k}", valor, motivo, fonte="{fonte}").')
         for e in ids:
             if e not in self.rede.arestas:
                 return dict(erro=f"Via {e} não existe.")
@@ -1874,7 +2114,7 @@ class Ferrovia:
 
     def _presumidos(self, r):
         """Atributos visuais que ainda estão no valor da fonte ou padrão, sem ninguém ter olhado."""
-        return [k for k in VISUAIS if "imagem" not in str(r["fonte"].get(k)) and r["fonte"].get(k) not in ("banco", "decidido")]
+        return [k for k in VISUAIS if "imagem" not in str(r["fonte"].get(k)) and r["fonte"].get(k) != "banco" and k not in r.get("decididos", [])]
 
     def _feicao(self, e, campos):
         r = self.rede.arestas[e]
@@ -1974,7 +2214,7 @@ class Ferrovia:
                 elif at.get("valores") and v is not None and v != A.A_PREENCHER and str(v) not in at["valores"]:
                     erros.append(("atributo", f'{at["nome"]} - valor {v} fora do domínio', e, meio))
             if _limpo(f["bitola"]) == 0:
-                erros.append(("incomum", "bitola - Desconhecida: procure no DNIT, na ANTT ou no OpenStreetMap", e, meio))
+                erros.append(("incomum", "bitola - Desconhecida: procure no DNIT, na ANTT ou na carta antiga", e, meio))
             if not _limpo(f["nome"]) and not at_[e].get("servico"):
                 erros.append(("incomum", "nome - linha sem nome: procure no DNIT", e, meio))
             plano = self._sobre_plano(p)
@@ -1990,6 +2230,10 @@ class Ferrovia:
                 giro = abs(math.degrees(math.atan2(math.sin(giro), math.cos(giro))))
                 if giro > self.par["quebra_graus"]["valor"]:
                     erros.append(("geometria", f"Quebra de {giro:.0f}° num vértice: trilho faz curva, não ângulo", e, p[i]))
+        nos = [q for p, _, _, _ in self._linhas_consulta() for q in p]
+        for e in at_ if nos else ():
+            if F.e_copia(self.rede.pts(e), nos):
+                erros.append(("geometria", "Vértices iguais aos do OpenStreetMap: a linha tem de ser desenhada sobre a imagem", e, ponto_em(self.rede.pts(e), comprimento(self.rede.pts(e)) / 2)[0]))
         lim = self.minimo("ponta_solta_min_mm")
         for n, e, c, b in self._pontas():
             if not b and c < lim:
@@ -2028,8 +2272,13 @@ class Ferrovia:
                 erros.append(("incomum", f'tipo_elemento_viario {x["tipo"]}: {x["sugestao"][1]}', e, ponto_em(self.rede.pts(e), comprimento(self.rede.pts(e)) / 2)[0]))
         for n, eu in soltas:
             q = self.rede.nos[n]
-            if borda.distance(QgsGeometry.fromPointXY(QgsPointXY(*q))) < 0.5:
+            db = borda.distance(QgsGeometry.fromPointXY(QgsPointXY(*q)))
+            if db < 0.5:
                 continue  # cortada na moldura: a ligação pode estar na folha vizinha
+            if db < 25:
+                erros.append(("rede", f"A linha para a {db:.1f} m da moldura: leve a ponta para fora dela com mover_no() e chame finalizar_geometria(), que corta", eu, q))
+            elif db < 100:
+                erros.append(("incomum", f"A linha acaba a {db:.0f} m da moldura: os trilhos continuam até ela? Olhe na imagem", eu, q))
             for e in at_:
                 if e != eu and projeta(q, self.rede.pts(e))[0] < 10:
                     erros.append(("rede", f"Ponta a {projeta(q, self.rede.pts(e))[0]:.1f} m da via {e}, sem ligação", eu, q))
@@ -2054,7 +2303,7 @@ class Ferrovia:
         val, sit = self.validar(), self.situacao()
         pend = {k: v for k, v in dict(erros=val["erros"], janelas_por_ver=sit["janelas_por_ver"], atributos_presumidos=val["presumidos"],
                                               sem_prova_na_imagem=sit["sem_prova_na_imagem"], obras_por_olhar=sit["obras_por_olhar"],
-                                              cruzamentos_por_decidir=sit["cruzamentos_por_decidir"], divergencias=sit["divergencias"]).items() if v}
+                                              cruzamentos_por_decidir=sit["cruzamentos_por_decidir"], divergencias=sit["divergencias"], dnit_a_escolher=sit["dnit_a_escolher"]).items() if v}
         if pend and not mesmo_com_pendencias:
             return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend)
         c = self._camada(self.est["destino"])
@@ -2102,10 +2351,38 @@ class Ferrovia:
             return dict(erro="O QGIS recusou as feições.", detalhe=c.lastError() if hasattr(c, "lastError") else None)
         c.endEditCommand()
         self.est.update(gravadas=ids, exclui_ids=[])
-        if salvar and not c.commitChanges():
+        dsg = self.conferir_dsgtools(salvar=salvar)
+        if salvar and c.isEditable() and not c.commitChanges():
             return dict(erro="Falha ao salvar na camada.", detalhe=c.commitErrors())
         self._guardar("gravar", vias=len(ids), salvo=salvar, substituidas=len(velhas), pendencias=pend)
-        return dict(vias=len(ids), substituidas=len(velhas), salvo=salvar, pendencias=pend, relatorio=self.relatorio()["arquivo"])
+        return dict(vias=len(ids), substituidas=len(velhas), salvo=salvar, pendencias=pend, dsgtools=dsg, aviso="TESTE: imagem de internet, não serve para produção" if self.est.get("teste") else None, relatorio=self.relatorio()["arquivo"])
+
+    def conferir_dsgtools(self, corrigir=True, camadas=None, salvar=False):
+        """Conferência final, na área de trabalho, com as rotinas do DSGTools: geometrias inválidas e vértices não compartilhados.
+
+        gravar() já chama. Corrige o que elas apontam (tira vértice repetido, insere o vértice que falta sem mudar o traçado) e roda de novo.
+        Nas vizinhas do mesmo banco (vias, drenagem) só insere vértice; camadas escolhe quais, [] não mexe em nenhuma. a_mao: olhe na imagem,
+        corrija com redesenhar() e grave de novo.
+        """
+        c = self._camada(self.est["destino"])
+        if (m := T.falta()):
+            self.est["dsgtools"] = dict(erro=m)
+            self._guardar()
+            return self.est["dsgtools"]
+        viz = T.vizinhas(c) if camadas is None else [self._camada(x) for x in camadas]
+        try:
+            r, abertas = T.conferir(c, viz, self._area(), lambda crs: self._tr(self.est["crs"], crs), corrigir)
+        except Exception as x:
+            self.est["dsgtools"] = dict(erro=f"O DSGTools parou e a conferência final NÃO foi feita: {str(x).strip().splitlines()[-1][:300]}")
+            self._guardar()
+            return self.est["dsgtools"]
+        if salvar:
+            r["nao_salvas"] = [x.name() for x in {k.id(): k for k in [c, *abertas]}.values() if x.isEditable() and not x.commitChanges()]
+        elif abertas:
+            r["em_edicao"] = [x.name() for x in abertas]
+        self.est["dsgtools"] = r
+        self._guardar("conferir_dsgtools", antes=r["antes"], depois=r["depois"])
+        return r
 
     def carregar_do_destino(self):
         """Modo corretor: traz as vias da camada de destino, na área, para corrigir com as mesmas ferramentas."""
@@ -2188,13 +2465,23 @@ class Ferrovia:
             km[(a["at"].get("nome") or "sem nome", a["at"].get("concessionaria") or "-", dom["bitola"].get(str(a["at"].get("bitola")), "a preencher"),
                 dom["nr_linhas"].get(str(a["at"].get("nr_linhas")), "-"), dom["situacao_fisica"].get(str(a["at"].get("situacao_fisica")), "-"))] += comprimento(r.pts(e)) / 1000
         j = self.janelas(self.est.get("lado", 500.0))
-        t = ["# Relatório da extração de ferrovia", "",
+        im = QgsProject.instance().mapLayer(self.est["imagem"] or "")
+        t = ["# Relatório da extração de ferrovia", ""]
+        if self.est.get("teste"):
+            t += ["**TESTE: imagem de internet (Google ou semelhante). Este resultado não serve para produção.**", ""]
+        t += [f'Imagem: {im.name() if im else "?"} ({F.tipo_imagem(im) if im and hasattr(im, "providerType") else "?"}). A geometria foi desenhada sobre ela.',
              f'Modelo: {self.modelo["modelo"]} {self.modelo["versao"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}.',
              f'Trechos: {len(r.arestas)}, {_dec(sum(km.values()))} km. Janelas conferidas: {j["total"] - j["por_ver"]} de {j["total"]}.', "",
              "## Linhas", "", "| Nome | Concessionária | Bitola | Linhas | Situação | km |", "|---|---|---|---|---|---|"]
         t += ["| " + " | ".join(k) + f" | {_dec(v)} |" for k, v in sorted(km.items(), key=lambda x: -x[1])]
         t += ["", "## Não construídas: ficaram fora do banco", ""]
         t += [f'- {x["condicao"]}: {x["nome"] or "sem nome"}, {x["m"]} m na área ({x["motivo"]}; origem {x["origem"]})' for x in self.est["planejadas"]] or ["As fontes não trazem nenhuma nesta área."]
+        t += ["", "## Consultas ao OpenStreetMap", ""] + ([f"- {q}" for q in self.est["consultas"]] or ["Nenhuma."])
+        if self.est["consultas"]:
+            d = [f'{x["atributo"]}: {x["fontes"]}' for x in self.tabela_atributos() if "osm" in x["fontes"]]
+            t += ["", "Só para tirar dúvida: nenhuma geometria foi copiada nem ajustada. " + (f"Atributos que ficaram com o valor dele, por falta de fonte oficial e de carta: {'; '.join(d)}." if d else "Nenhum atributo ficou com valor dele.")]
+        t += ["", "## Cartas antigas", ""] + ([f'- {x["nome"]} ({"vetor" if x["vetor"] else "folha"})' for x in self.est["cartas"]] or ["Nenhuma foi fornecida."])
+        t += [f'- {x["campo"]} do trecho {x["via"]}: a carta diz {x["carta"]}; fica {x["fica"]} ({x["de"]})' for x in self.est.get("contra_carta", [])]
         t += ["", "## Prova de que a linha existe", ""]
         g = collections.defaultdict(list)
         for e, a in r.arestas.items():
@@ -2206,22 +2493,39 @@ class Ferrovia:
         t += [f'| {e} | {x["tipo"]} {x["obra"]} | {x["nome"] or "-"} | {mat.get(str(x["material"]), "-")} | {x["m"]}{" (abaixo do mínimo)" if x["m"] < self.minimo("obra_min_mm") else ""} | {", ".join(x["cruza"]) or "-"} | {x["prova"] or "NÃO CONFERIDA"} |' for e, x in ob]
         cr = collections.Counter(x["decisao"] or x["relacao"] for x in self._cruza() if x["papel"] == "via")
         t += ["", "Cruzamentos com rua e rodovia: " + (", ".join(f"{k} ({n})" for k, n in cr.most_common()) or "nenhum na fonte") + "."]
-        t += ["", "## Decisões onde as fontes divergem", ""] + (self._decisoes() or ["Nenhuma."])
-        t += [f'- EM ABERTO: {x["campo"]}: DNIT {x["dnit"]}; OpenStreetMap {x["osm"]}; trechos {x["vias"]}' for x in self.divergencias()]
+        t += ["", "## Decisões sobre as fontes", ""] + (self._decisoes() or ["Nenhuma."])
+        t += [f'- EM ABERTO: {x["campo"]}: DNIT {x["dnit"]}; no desenho {x["atual"]}; trechos {x["vias"]}' for x in self.divergencias()]
         t += ["", "## Atributos preenchidos", "", "| Atributo | Preenchidos | Vazios | Valores | De onde veio |", "|---|---|---|---|---|"]
         t += [f'| {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
         t += ["", '"padrao" é valor inicial, que ninguém conferiu.', "", "## Validação", "", f'Erros: {val["erros"]}. Valores incomuns a confirmar: {val["incomuns"]}.', ""]
         t += [f'- {x["tipo"]}: {x["descricao"]} ({x["n"]})' for x in val["resumo"]]
+        t += ["", "## Conferência final com o DSGTools", ""] + self._conferencia()
         c = self.completude()
-        if c:
-            t += ["", "## Completude em relação às fontes", "", "| Situação | Metros no OpenStreetMap |", "|---|---|"] + [f"| {k} | {m} |" for k, m in c["resumo"].items()]
-            t += ["", f'Linhas desenhadas pela imagem, que as fontes não tinham: {c["so_na_imagem"]}.'] + [f"- No DNIT e não extraída: {x}" for x in c["dnit_sem_extracao"]]
+        t += ["", "## Completude", ""] + [f"- No DNIT ou na carta e não extraída: {x}" for x in c["sem_extracao"]] or []
+        t += [f'- Consulta, a olhar na imagem: {x["nome"] or "sem nome"}, {x["m"]} m em {x["centro"]}' for x in c["consulta_a_olhar"]]
+        t += [f'- Consulta, fora do banco: {x["nome"] or x["servico"] or "sem nome"}, {x["m"]} m: {x["motivo"]}' for x in c["consulta_descartada"]]
+        t += [] if any(c.values()) else ["Nada das fontes ficou de fora. O que só a imagem mostra foi procurado nas janelas."]
         t += ["", "## Retiradas", ""] + (_retiradas(self.est["excluidas"]) or ["Nenhuma."])
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferida"] or ["Nenhuma."])
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={v}" for k, v in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")
         return dict(arquivo=self._arq("relatorio.md"), km=round(sum(km.values()), 2), erros=val["erros"])
+
+    def _conferencia(self):
+        d = self.est.get("dsgtools")
+        if not d or d.get("erro"):
+            return [(d or {}).get("erro") or "Ainda não foi feita: ela roda em gravar()."]
+        a, b = d["antes"], d["depois"]
+        t = ["| Rotina | Antes | Depois |", "|---|---|---|", f'| Geometrias inválidas | {a["geometrias_invalidas"]} | {b["geometrias_invalidas"]} |',
+             f'| Vértices não compartilhados | {a["vertices_nao_compartilhados"]} | {b["vertices_nao_compartilhados"]} |', "",
+             f'Camadas vizinhas conferidas junto: {", ".join(d["vizinhas"]) or "nenhuma aberta no projeto"}.']
+        t += [f"- Vértices inseridos em {k}, sem mudar o traçado: {n}" for k, n in d["vertices"].items()]
+        t += [f"- Geometrias refeitas: {d['corrigidas']}"] if d["corrigidas"] else []
+        t += [f'- Não aceitou edição, falta o vértice nela: {", ".join(d["sem_edicao"])}'] if d["sem_edicao"] else []
+        t += [f"- Feições com defeito em {k}, que não entraram na conferência dos vértices e são do agente dela: {n}" for k, n in d["vizinhas_com_defeito"].items()]
+        t += [f'- Em outro sistema de coordenadas, fora da conferência: {", ".join(d["fora_do_sistema"])}'] if d["fora_do_sistema"] else []
+        return t + [f'- A corrigir olhando a imagem: feição {x["fid"]}, {x["motivo"]}, em {x["ponto"]}' for x in d["a_mao"]]
 
     def tabela_atributos(self):
         """Um resumo por atributo: quantos trechos preenchidos, com que valores e de que fonte."""
@@ -2239,73 +2543,23 @@ class Ferrovia:
                             fontes=", ".join(f"{v}: {q}" for v, q in fon.most_common()) or "-"))
         return out
 
-    def completude(self, folga=12.0):
-        """Compara cada linha do OpenStreetMap e do DNIT na área com o resultado e diz o que ficou de fora e por quê.
+    def completude(self):
+        """O que o DNIT, as cartas e a consulta têm na área e não está no seu desenho. O que nenhuma fonte tem se acha em varrer()."""
+        area, falta = self._area(), []
 
-        Só pega o que as fontes conhecem. Linha que existe só na imagem tem de ser procurada com os olhos.
-        """
-        if not os.path.exists(self._arq("osm.json")):
-            return None
-        with open(self._arq("osm.json"), encoding="utf-8") as f:
-            d = json.load(f)
-        area, t = self._area(), self._tr("EPSG:4326", self.est["crs"])
-        pos = {e["id"]: t.transform(QgsPointXY(e["lon"], e["lat"])) for e in d["elements"] if e["type"] == "node"}
-
-        def faixa(ls, w):
-            return QgsGeometry.unaryUnion([QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in l]).buffer(w, 6) for l in ls] or [QgsGeometry.fromWkt("Polygon EMPTY")])
-        nossa = faixa([self.rede.pts(e) for e in self.rede.arestas], folga)
-        eixo = faixa([self.rede.pts(e) for e in self.rede.arestas], self.minimo("separacao_linhas_mm") + 5)
-        movida = faixa([self.rede.pts(e) for e in self.rede.arestas], 45).combine(
-            faixa([self.rede.pts(e) for e, r in self.rede.arestas.items() if r["at"].get("tipo_elemento_viario") in (O.TUNEL, O.SOB_VIA)], 100))
-        contadas = {str(x["origem"]) for x in self.est["absorvidas"]}
-        motivos = collections.defaultdict(set)
-        for x in self.est["excluidas"]:
-            motivos[str(x["origem"])].add(re.sub(r"solta de \d+ m", "solta", x["motivo"]))
-        res, faltam = collections.Counter(), []
-        rotulo = dict(planejada="não construída: planejada", obra="não construída: em obra", removida="removida: trilhos retirados")
-        for w in d["elements"]:
-            p = [pos[n] for n in w.get("nodes", []) if n in pos] if w["type"] == "way" else []
-            cond = A.condicao(w.get("tags", {}))[0]
-            if len(p) < 2 or cond == "fora":
-                continue
-            g = QgsGeometry.fromPolylineXY(p).intersection(area)
-            if g.isEmpty() or g.length() < 1:
-                continue
-            if cond != "usar":
-                res[rotulo[cond]] += g.length()
-                continue
-            r = g.difference(nossa)
-            f = 0 if r.isEmpty() else r.length()
-            res["extraída"] += g.length() - f
-            if f and str(w["id"]) in contadas:
-                r2 = r.difference(eixo)
-                f2 = 0 if r2.isEmpty() else r2.length()
-                res["contada em nr_linhas da linha principal"] += f - f2
-                r, f = r2, f2
-            if f > 8:
-                # a linha da fonte que foi levada para os trilhos continua inteira ao lado da nossa
-                q = r.difference(movida) if str(w["id"]) not in contadas and str(w["id"]) not in motivos else r
-                fq = 0 if q.isEmpty() else q.length()
-                res["extraída, levada da posição da fonte para os trilhos da imagem"] += f - fq
-                r, f = q, fq
-            if f > 8:
-                m = "; ".join(sorted(motivos.get(str(w["id"]), []))) or ("linha de pátio que acompanhava outra que foi retirada" if str(w["id"]) in contadas else "SEM MOTIVO REGISTRADO")
-                res["retirada: " + m] += f
-                q = r.pointOnSurface().asPoint()
-                faltam.append(dict(m=round(f), nome=w["tags"].get("name"), servico=w["tags"].get("service"), motivo=m, centro=(round(q.x(), 1), round(q.y(), 1))))
-            elif f:
-                res["sobra de ajuste (menos de 8 m por linha)"] += f
-        faltam.sort(key=lambda x: -x["m"])
-        dn = []
-        if self.est["dnit"] and QgsProject.instance().mapLayer(self.est["dnit"]):
-            largo = faixa([self.rede.pts(e) for e in self.rede.arestas], self.par["distancia_dnit_m"]["valor"])
-            for p, x in self._linhas_dnit()[0]:
+        def faixa(w):
+            return QgsGeometry.unaryUnion([QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in self.rede.pts(e)]).buffer(w, 6) for e in self.rede.arestas] or [QgsGeometry.fromWkt("Polygon EMPTY")])
+        dn = self._linhas_dnit()[0] if self.est["dnit"] and QgsProject.instance().mapLayer(self.est["dnit"]) else []
+        for w, l in ((self.par["distancia_dnit_m"]["valor"], [(p, f'{x.get("Linha")} ({x.get("Concessionaria")}, DNIT)') for p, x in dn]),
+                     (self.par["distancia_carta_m"]["valor"], [(p, f'{x.get("nome") or "sem nome"} ({n})') for p, x, n in self._linhas_carta()])):
+            largo = faixa(w) if l else None
+            for p, nome in l:
                 g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p]).intersection(area)
                 r = g.difference(largo) if not g.isEmpty() else g
                 if not r.isEmpty() and r.length() > 50:
-                    dn.append(f'{x.get("Linha")} ({x.get("Concessionaria")}), {r.length():.0f} m')
-        so = [e for e, r in self.rede.arestas.items() if r.get("origem") == "agente"]
-        return dict(resumo={k: round(x) for k, x in res.most_common()}, faltam=faltam, dnit_sem_extracao=dn, so_na_imagem=len(so), ids_so_na_imagem=so)
+                    falta.append(f"{nome}, {r.length():.0f} m")
+        c = self.comparar_consulta() if self.est["consultas"] else dict(olhar=[], descartadas=[])
+        return dict(sem_extracao=falta, consulta_a_olhar=c["olhar"], consulta_descartada=c["descartadas"])
 
     def _memoria(self, nome, geom, crs, campos, feicoes, cor, larg):
         p = QgsProject.instance()

@@ -12,7 +12,11 @@ Você é o revisor. Encontra erros nas classes de planimetria (ocupação do sol
 2. Flag diz o que está errado e onde. Se há dúvida, escreva como pergunta; não afirme o que não viu.
 3. Não descarte sem olhar. Todo descarte leva motivo e vai para o relatório.
 4. Só registre como vista a janela que você abriu e olhou.
-5. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+5. **Imagem:** a que está no projeto do QGIS, arquivo local ou WMS. Sem imagem, pare e peça uma ao operador. O Google Satellite só abre com `teste=True`, e só se o operador disser que é teste; em produção, nunca.
+6. **Quem manda:** na geometria, a imagem em uso. No atributo, dado oficial, depois carta antiga do Exército, depois dado não oficial (OpenStreetMap, Google Buildings). Feição que só difere do OpenStreetMap **não está errada**: é dúvida para olhar na imagem.
+7. **OpenStreetMap** só para tirar dúvida, com `consultar_osm()`. Geometria copiada dele é erro (K01), por causa da licença.
+8. Não rode as rotinas do DSGTools: isso é do executor, que é quem modifica.
+9. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
 
 ## Como chamar
 
@@ -34,11 +38,17 @@ Código da feição: letra da classe, forma (`p`, `l`, `a`) e `fid`. `Ep12` é p
 ```python
 print(r.definir("infra_elemento_energia_p", imagem="nome da camada", area="aux_moldura_a"))
 ```
-As outras camadas do mesmo banco entram sozinhas. Sem imagem: `r.imagem_google()`. Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
+As outras camadas do mesmo banco entram sozinhas. Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
 
 **2. Regras.** `r.verificar()`: geometria, mínimos, rede de energia, água, via, repetição e atributos. O que é erro certo vira flag; o resto vai para a triagem.
 
-**3. Fontes.** `r.conferir_fontes()` compara com o OpenStreetMap; com camada aberta no projeto, `r.conferir_fontes(camada="linhas_aneel", classe="infra_elemento_energia", tipo=303)`.
+**3. Fontes e cópia.** Uma chamada por camada aberta no projeto, com a origem (`"oficial"`, `"carta"` ou `"nao_oficial"`):
+```python
+r.conferir_fontes("linhas_aneel", classe="infra_elemento_energia", tipo=303, origem="oficial")
+r.conferir_copia()                                  # geometria igual à do OpenStreetMap; precisa de internet
+r.consultar_osm("isto é subestação?", vista="vista_B2")   # só para dúvida
+```
+Sem dado oficial nem carta: `r.definir(sem_fontes="motivo")`, que vai para o relatório.
 
 **4. Imagem.** `r.medir()` procura campo, painel e solo escavado sem feição, e feição que não parece o que diz ser. Uns dois minutos em 16 km². **É só suspeita**, e a maioria não é erro.
 
@@ -78,7 +88,8 @@ Vão no campo `observacao`, com a feição.
 | A01, A02, A03 | vazio, 9999 ou fora do domínio; contra a regra oficial; valor incomum, a conferir |
 | S01 | a fonte traz, o banco não |
 | S02, S03 | tipo ou nome diferente do da fonte |
-| S04, S05 | sem apoio em nenhuma fonte; longe do lugar da fonte |
+| S04, S05 | sem apoio em nenhuma fonte; longe do lugar da fonte (vale o que a imagem mostra) |
+| K01 | geometria copiada do OpenStreetMap: redesenhar pela imagem |
 | I01 | parece haver campo, painel ou solo escavado sem feição |
 | I02, I03 | a imagem não mostra o que a feição diz; há um sinal parecido ao lado |
 | V01 | visto por você |

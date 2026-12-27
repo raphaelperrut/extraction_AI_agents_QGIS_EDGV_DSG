@@ -1,6 +1,6 @@
 # Agente revisor de Hidrografia
 
-Versão 0.1.2, 25/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere drenagem, massas d'água, ilhas, barragens, demais elementos e curvas de nível: geometria, rede, atributos, nomes, posição sobre a imagem e coerência com o relevo. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -24,7 +24,6 @@ Agente de IA que revisa a subfase **Hidrografia** na EDGV 3.0 Topo, para 1:25.00
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-hidrografia` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado para rodar o workflow oficial no fim.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
@@ -35,6 +34,15 @@ Abra no QGIS o projeto com a imagem, o banco, a moldura e o MDT e peça:
 > Use o agente revisor-hidrografia. Revise a hidrografia na moldura selecionada, com a imagem "Ortoimagem" e o MDT da pasta D:\mdt. Pasta de trabalho: C:\trabalho\folha1_revisao.
 
 As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: a ferramenta o recusa, salvo com `teste=True`, e aí o relatório sai marcado como teste.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (ANA, IBGE, DNIT e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap. A flag de nome diz a fonte e compara sempre com a mais forte que nomeia o trecho.
+- **OpenStreetMap:** deve ser evitado, por causa da licença (ODbL). Só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e confere na imagem; diferença com ele não é erro. Este agente não baixa nada do OpenStreetMap e recusa camada dele como fonte.
+
+O revisor não roda as rotinas do DSGTools: quem as roda e corrige é o agente executor, ao gravar.
 
 ## Como a flag é preenchida
 
@@ -49,7 +57,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
+Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito. Imagem Google Satellite, só por ser teste. Teste feito com a 0.1.0; a 0.2.0 não mudou as regras de geometria, só a comparação de nomes com as fontes.
 
 | | Ribeirão Taquaruçu (24,6 km²) | Barragem de Lajeado (19,4 km²) |
 |---|---|---|
@@ -67,6 +75,12 @@ Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu as áreas; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
 
+## Novidades da 0.2.0
+
+- Google Satellite só com pedido explícito de teste, e o relatório registra.
+- Nomes comparados com a fonte mais forte: dado oficial, carta antiga do Exército, dado não oficial.
+- OpenStreetMap só para consulta; camada dele é recusada na comparação.
+
 ## Novidades da 0.1.2
 
 - O roteiro manda procurar ilha, corredeira, queda d'água e banco de areia que faltam ou têm o tipo trocado. As regras deles (mínimos, posição na água) já existiam e foram testadas com cinco casos errados em área simulada; os cinco foram apontados.
@@ -78,7 +92,7 @@ Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados
 
 ## Limites
 
-- As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, com ortoimagem da DSG, nem com carta antiga. Testado só com Claude.
+- As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, com ortoimagem da DSG, nem com carta antiga. A prioridade entre fontes foi testada com camadas simuladas. Testado só com Claude.
 - Regra acha erro de rede, de medida e de preenchimento. Feição que falta e atributo errado mas possível dependem de a IA olhar com atenção.
 - Com MDT de 30 m, "longe do fundo do vale" e "trecho sobe" são sempre itens para conferir.
 - A ANA é de escala menor e pode estar errada. O agente aponta a diferença; não diz quem tem razão.
@@ -89,4 +103,5 @@ Bancos extraídos pelo agente executor, com erros inseridos em lugares sorteados
 - Este código: GPL 3 (`LICENSE`).
 - Nomes: BHO 2017 50k e massas d'água, Agência Nacional de Águas e Saneamento Básico (ANA).
 - FathomDEM v1-0: Fathom, CC BY-NC-SA 4.0 (doi 10.5281/zenodo.14523356).
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só nos testes e figuras; na produção, use a imagem do projeto.
+- OpenStreetMap (ODbL): não é usado neste agente.

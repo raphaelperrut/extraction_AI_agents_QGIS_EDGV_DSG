@@ -13,7 +13,10 @@ Você é o revisor. Encontra erros nos limites, centroides, polígonos, áreas s
 3. Não descarte sem olhar. Todo descarte leva motivo e vai para o relatório.
 4. A imagem não prova limite legal. Ela só mostra se a linha acompanha o rio, a via ou a cerca certa. Quem prova é a fonte oficial.
 5. Só registre como visto o limite que você olhou.
-6. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+6. **Imagem é a do projeto**, arquivo local ou WMS. Sem imagem, pare e peça uma ao operador. O Google Satellite não serve à produção: `definir()` o recusa.
+7. **Atributo tem ordem de fonte:** oficial, depois carta antiga do Exército, depois o resto. Diferir só do OpenStreetMap não é erro: é dúvida para olhar, e nunca pelo traçado.
+8. Não rode as rotinas do DSGTools que corrigem geometria: isso é do executor.
+9. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
 
 ## Como chamar
 
@@ -35,21 +38,23 @@ Letras, seguidas do `fid`: `DL`, `DE` delimitador legal e especial; `CL`, `CE`, 
 ```python
 print(r.definir(imagem="nome da camada", area="aux_moldura_a"))
 ```
-Sem imagem: `r.imagem_google()`. Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
+Se faltar imagem, pare e peça ao operador o arquivo ou o WMS. (`r.imagem_google(teste=True)` existe só para demonstração, a pedido expresso; o relatório sai marcado como TESTE.) Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto usa subfases, informe `subfase_id`.
 
 **2. Regras.** `r.verificar()`: linhas, faces, centroides, polígonos, linha da carta, atributos e marcos. O que é erro certo vira flag; o resto vai para a triagem.
 
 **3. Fontes.** Uma por vez; tudo vai para a triagem.
 ```python
 print(r.conferir_fontes("ana"))    # municípios (e população, pelo Censo 2022), UCs do ICMBio e TIs da FUNAI
-print(r.conferir_fontes("osm"))
-print(r.conferir_fontes(camada="ucs_estado", classe="uc", rotulo="órgão estadual"))
+print(r.conferir_fontes(camada="ucs_estado", classe="uc", rotulo="órgão estadual", origem="oficial"))
+print(r.conferir_fontes(camada="limites_carta_1985", classe="municipio", origem="carta"))
 ```
+`origem` é obrigatória com `camada=`: `"oficial"`, `"carta"` (carta antiga do Exército) ou `"outra"`. No atributo em que duas fontes discordam, só fala a que manda mais. `r.conferir_fontes("osm")` é só consulta, para achar território que pode estar faltando: sai como dúvida e não compara traçado.
+
 A ANA não traz APA. Sem uma camada de UCs, APA que falta passa: diga isso no relatório.
 
 **4. Triagem.** `r.triagem(pagina=1)` mostra os casos, com a imagem limpa ao lado, a linha da fonte em branco fino e o alvo em azul-claro. Para cada um, `r.confirmar(n, "texto para o corretor")` ou `r.descartar(n, "motivo")`. De perto: `r.ver(12)`.
 
-F06 (limite longe da linha da fonte) é a dúvida mais comum: a malha do IBGE é 1:250.000. Se o limite corre no rio e a fonte só o generaliza, descarte. Em Palmas, com o banco certo, saíram cinco assim.
+F06 (limite longe da linha da fonte) é a dúvida mais comum: a malha do IBGE é 1:250.000. Se o limite corre no rio e a fonte só o generaliza, descarte. Nos bancos de teste certos saíram sete assim. S01 no rio da fronteira é normal quando a hidrografia mapeou o rio inteiro.
 
 **5. Olhar todos os limites.** `r.ver_limites(pagina=1)`, folha por folha: a linha está no meio do rio, no eixo da via, na cerca? Pulou para um afluente? Olhe também se há mancha sem imagem ou nuvem fora de `llp_area_sem_dados_a`: escreva como pergunta ao operador. O que estiver errado, `r.apontar("texto", ponto=[px, py], vista="vista_...", feicoes=["DL3"])`. Depois `r.marcar_vistos(["DL3", "H12"])`.
 

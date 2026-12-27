@@ -1,12 +1,25 @@
 # Agente revisor de Ferrovia
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 26/12/2026. Em teste.
 
-Agente de IA que revisa a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere geometria, rede, atributos e posição sobre os trilhos, compara com o OpenStreetMap e o DNIT e acusa ferrovia planejada que tenha entrado como construída. Confere também os **viadutos e túneis ferroviários**: o que falta, sobra, tem o tipo ou o nome errado, ou acaba no lugar errado. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+Agente de IA que revisa a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere geometria, rede, atributos e posição sobre os trilhos, compara com o DNIT e com cartas antigas e acusa ferrovia planejada que tenha entrado como construída. Confere também os **viadutos e túneis ferroviários**: o que falta, sobra, tem o tipo ou o nome errado, ou acaba no lugar errado. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
-## Novidades da 0.2.0
+## Imagem e fontes
 
-Códigos novos para viaduto, ponte e túnel (A07, F08 a F11, I02), conferência das duas pontas de cada um na imagem e oito tipos novos de erro no teste.
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+
+O revisor não modifica feições e por isso não roda as rotinas finais do DSGTools: quem roda é o executor.
+
+## Novidades da 0.3.0
+
+- Trabalha sem o OpenStreetMap. Ele só entra por consulta, com a dúvida escrita, e o que sai dela é pergunta.
+- Recusa Google e outros mapas de internet, salvo em teste declarado.
+- Aceita cartas antigas do Exército e segue a ordem das fontes: oficial, carta, não oficial.
+- Ferrovia que falta vira um retângulo, e o agente desenha a linha que vê na imagem. Antes, a flag levava a linha da fonte.
+- Códigos novos: F12 (traçado copiado do OpenStreetMap) e R12 (ponta solta no meio da área). Exige olhar cada linha de ponta a ponta antes de gravar.
 
 ## Conteúdo
 
@@ -35,7 +48,7 @@ Se outro agente desta coleção já funciona no seu computador, basta o passo 4.
 
 > Use o agente revisor-ferrovia. Revise as ferrovias na moldura selecionada, com a imagem "Ortoimagem". Pasta de trabalho: C:\trabalho\folha1_revisao.
 
-As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê, e onde o DNIT e o OpenStreetMap se contradizem. Depois, o agente executor pode agir como corretor.
+As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê, a imagem e as fontes usadas, e onde elas se contradizem. Depois, o agente executor pode agir como corretor.
 
 ## Como a flag é preenchida
 
@@ -57,37 +70,24 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Ferrovias extraídas pelo agente executor em Campinas/SP, Indubrasil (Campo Grande/MS) e Guaramirim/SC. Os erros foram inseridos em lugares sorteados, em seis cópias (duas por área), e o agente revisou sem abrir o gabarito.
+Versão 0.3.0, imagem Google Satellite, só por ser teste. Cinco bancos do executor receberam 61 erros em lugares sorteados. O agente revisou sem abrir o gabarito.
 
-| | Campinas | Indubrasil | Guaramirim | Total |
-|---|---|---|---|---|
-| Erros inseridos | 41 | 19 | 11 | 71 |
-| Achados | 40 | 18 | 11 | 69 |
-| Flags criadas | 51 | 20 | 14 | 85 |
-| Camada de ferrovias alterada | não | não | não | |
+| | Campinas/SP | Indubrasil/MS | Guaramirim/SC | Mula Preta/RS | Viaduto 13/RS | Total |
+|---|---|---|---|---|---|---|
+| Erros inseridos | 18 | 9 | 6 | 16 | 12 | 61 |
+| Achados | 18 | 8 | 5 | 14 | 11 | 56 |
+| Flags criadas | 21 | 9 | 7 | 15 | 14 | 66 |
+| Camada de ferrovias alterada | não | não | não | não | não | |
 
-- A ferrovia planejada de Guaramirim, inserida como construída, foi apontada.
-- Não achou: um nome trocado pelo de outra linha vizinha, e uma linha dividida sem motivo cujas metades tinham também recebido atributos diferentes.
-- O nome trocado revelou uma falha: o DNIT era consultado com o nome que estava no banco. Foi corrigido.
-- As flags fora do gabarito são consequência dos erros inseridos (quebra onde a linha foi deslocada, cruzamento sem nó onde o túnel foi apagado, resto de linha curto). Nenhuma caiu em trecho são.
-- Um dos 69 (id repetido) a conferência automática tinha contado como perdido: a flag estava na outra feição do par.
-- Segunda rodada, depois da correção, com 44 erros novos e **só a parte automática**, sem olhar a imagem: 39 achados. Dos cinco que faltaram, três dependem da imagem (dois números de linhas e uma linha abandonada).
-- Nos três bancos sem erros inseridos: nenhuma flag automática e 12 casos para triagem, todos descartáveis pela imagem ou pelo DNIT.
-
-### Viadutos e túneis (0.2.0)
-
-Três cópias novas, com 50 erros sorteados, revisadas sem abrir o gabarito:
-
-| | Mula Preta/RS | Viaduto 13/RS | Campinas/SP | Total |
-|---|---|---|---|---|
-| Erros inseridos | 20 | 14 | 16 | 50 |
-| Achados | 18 | 14 | 15 | 47 |
-| Dos quais em viaduto, ponte ou túnel | 8 de 9 | 6 de 6 | 4 de 5 | 18 de 20 |
-| Flags criadas | 18 | 14 | 18 | 50 |
-
-- Passaram um viaduto curto apagado ao lado de outro que ficou no banco (corrigido depois do teste) e uma linha dividida sem motivo. O terceiro, a ponta de um viaduto, foi apontado, mas a 53 m do lugar do gabarito, e a conferência contou como perdido.
-- Outras duas rodadas, com 102 erros novos e **só a parte automática**: 89 achados. Mais da metade do que faltou só se vê na imagem.
-- Bancos sem erros inseridos, cinco áreas: nenhuma flag automática.
+- Dos 16 erros em viaduto, ponte e túnel, achou 14.
+- Não achou: duas linhas divididas sem motivo cujas metades também tinham atributos trocados; uma ponta de viaduto 36 m fora; um viaduto de concreto dado como de metal; um número de linhas errado.
+- A ferrovia planejada de Guaramirim, inserida como construída, foi apontada como linha sem trilhos. A conferência só aceitava o código de linha planejada e passou a aceitar este, porque sem o OpenStreetMap o DNIT não diz o que é planejado.
+- As flags a mais são consequência dos erros inseridos, menos uma: em Campinas, o revisor achou um erro verdadeiro do executor, uma linha 37 m curta. Foi corrigido.
+- O OpenStreetMap foi consultado só em Mula Preta.
+- Outra rodada, com 114 erros novos e **só a parte automática**, sem olhar a imagem e só com o DNIT: 94 achados. Quase tudo o que faltou depende da imagem.
+- Nos cinco bancos sem erros inseridos: nenhuma flag automática e 18 casos para confirmar.
+- O teste cego veio antes do código R12 e do aviso de linha que acaba perto da moldura; a rodada automática, depois.
+- Na 0.2.0, com o OpenStreetMap como fonte: 47 de 50 às cegas. Na 0.1.0: 69 de 71.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros; o sorteio esconde o lugar, não o tipo. Os bancos vieram do executor, que usa as mesmas fontes que o revisor. Erros de um operador real podem ser outros.
 
@@ -95,12 +95,13 @@ Três cópias novas, com 50 erros sorteados, revisadas sem abrir o gabarito:
 
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo novo a cada chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, nem com ortoimagem da DSG. Testado só com Claude.
 - Linha fora dos trilhos, número de linhas e linha abandonada dependem de a IA olhar com atenção.
-- Se o viaduto falta no banco e também no OpenStreetMap, só a imagem o denuncia. Ponta de viaduto ou túnel na sombra ou na mata não dá para medir.
-- A imagem não mostra a bitola mista nem a concessionária: aí o revisor só compara com as fontes. Se o OpenStreetMap não marcar uma linha como planejada, só a imagem a denuncia.
+- Viaduto ou túnel que falta no banco só a imagem denuncia, salvo se a carta antiga o trouxer.
+- Carta antiga só foi testada com dado simulado. Ponta de viaduto ou túnel na sombra ou na mata não dá para medir.
+- A imagem não mostra a bitola mista nem a concessionária: aí o revisor só compara com as fontes. O DNIT não marca linha planejada: ela aparece como linha que nenhuma fonte traz, e a imagem decide.
 
 ## Licenças e créditos
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação. Convertidas para `ferrovia_rev/dados/modelo_ferrovia.json`.
-- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL. DNIT: camada pública de ferrovias. Nomes das empresas: IBGE, Anuário Estatístico do Brasil 2024.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL; só consulta, nenhuma geometria dele vai para as flags. DNIT: camada pública de ferrovias. Nomes das empresas: IBGE, Anuário Estatístico do Brasil 2024.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. O agente só a aceita em teste declarado.

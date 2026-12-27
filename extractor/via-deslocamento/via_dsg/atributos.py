@@ -1,18 +1,18 @@
 # -*- coding: utf-8 -*-
-"""Tradução dos insumos (OpenStreetMap, DNIT) para a via de deslocamento da EDGV Topo."""
+"""Tradução dos insumos para a via de deslocamento da EDGV Topo."""
 import re
 import unicodedata
 
 NAO_APLICA = 97
 A_PREENCHER = 9999
 
-# highway do OSM -> tipo_via_deslocamento. None = decidir pela imagem.
-TIPO_OSM = {
+# highway -> tipo_via_deslocamento. None = decidir pela imagem.
+TIPO_FONTE = {
     "motorway": 2, "trunk": 2, "primary": 5, "secondary": 5, "tertiary": 5, "unclassified": 5,
     "residential": 5, "living_street": 5, "road": 5, "busway": 5, "track": 3, "path": 6, "bridleway": 6,
 }
 # Não são via de deslocamento nesta subfase (calçada, ciclovia, escada, estacionamento)
-FORA_OSM = {"footway", "cycleway", "steps", "corridor", "elevator", "platform", "construction", "proposed",
+FORA = {"footway", "cycleway", "steps", "corridor", "elevator", "platform", "construction", "proposed",
             "raceway", "bus_stop", "rest_area", "services", "razed", "abandoned"}
 SERVICO_FORA = {"parking_aisle", "driveway", "drive-through", "emergency_access"}
 PAVIMENTADO = {"paved", "asphalt", "concrete", "concrete:plates", "concrete:lanes", "chipseal", "bricks"}
@@ -30,6 +30,14 @@ TITULOS = {"dr": "Doutor", "dra": "Doutora", "prof": "Professor", "profa": "Prof
            "sgt": "Sargento", "pres": "Presidente", "gov": "Governador", "sen": "Senador", "dep": "Deputado",
            "ver": "Vereador", "eng": "Engenheiro", "pe": "Padre", "sto": "Santo", "sta": "Santa", "alm": "Almirante",
            "brig": "Brigadeiro", "com": "Comendador", "des": "Desembargador", "min": "Ministro", "cons": "Conselheiro"}
+
+
+# só palavras que, em nome de rua, têm uma única grafia; as demais o agente confere
+ACENTOS = {k: v for k, v in (x.split(":") for x in (
+    "PRACA:PRAÇA SAO:SÃO JOAO:JOÃO JOSE:JOSÉ ANTONIO:ANTÔNIO CAPITAO:CAPITÃO REPUBLICA:REPÚBLICA INDEPENDENCIA:INDEPENDÊNCIA GOIAS:GOIÁS "
+    "PARANA:PARANÁ AMAPA:AMAPÁ CEARA:CEARÁ PIAUI:PIAUÍ MARANHAO:MARANHÃO RONDONIA:RONDÔNIA ESPIRITO:ESPÍRITO CONCEICAO:CONCEIÇÃO ASSUNCAO:ASSUNÇÃO "
+    "AMERICA:AMÉRICA BRASILIA:BRASÍLIA JULIO:JÚLIO GETULIO:GETÚLIO SEBASTIAO:SEBASTIÃO CRISTOVAO:CRISTÓVÃO "
+    "TUNEL:TÚNEL BARAO:BARÃO ESTACAO:ESTAÇÃO AVIACAO:AVIAÇÃO AFRICA:ÁFRICA JAPAO:JAPÃO JERUSALEM:JERUSALÉM").split())}
 
 
 def nome_proprio(texto):
@@ -101,69 +109,78 @@ def medida(texto):
     return float(m.group(1).replace(",", ".")) if m else None
 
 
-def do_osm(tags, modelo):
-    """tags do OSM -> (atributos, fonte de cada um, extras) ou None se não for via desta subfase."""
+def sem_acento(texto):
+    return "".join(x for x in unicodedata.normalize("NFD", str(texto).lower()) if not unicodedata.combining(x))
+
+
+def com_acento(texto):
+    """Nome das faces do IBGE, que vem em maiúsculas e sem acento: devolve o acento das palavras em que ele é certo."""
+    return " ".join(ACENTOS.get(p.upper(), p) for p in str(texto or "").split())
+
+
+def das_etiquetas(tags, modelo, fonte):
+    """Etiquetas no formato highway/name/ref (montar_rede traduz os campos da base) -> (atributos, fontes, extras) ou None se não for via."""
     hw = tags.get("highway", "")
     base = hw[:-5] if hw.endswith("_link") else hw
-    if hw in FORA_OSM or not hw or tags.get("area") == "yes":
+    if hw in FORA or not hw or tags.get("area") == "yes":
         return None
     if hw == "service" and (tags.get("service") in SERVICO_FORA or tags.get("access") in ("private", "no")):
         return None
     if hw == "pedestrian":
         return None  # calçadão é outra classe do menu da DSG
     refs = [] if hw.endswith("_link") else siglas(tags.get("ref"))  # alça não leva a sigla da rodovia
-    tipo = TIPO_OSM.get(base, 5)
+    tipo = TIPO_FONTE.get(base, 5)
     if tipo == 5 and refs:
         tipo = 2
     a = padrao(modelo, tipo)
     f = {k: "padrao" for k in a}
-    f["tipo"] = "osm"
+    f["tipo"] = fonte
     if hw.endswith("_link") and any(x["nome"] == "tipo" and "7" in x["valores"] for x in modelo["atributos"]):
         a["tipo"] = 7
     nome = nome_proprio(tags.get("name"))
     if nome:
-        a["nome"], f["nome"] = nome, "osm"
+        a["nome"], f["nome"] = nome, fonte
     s = tags.get("surface", "")
     if tipo not in (3, 6):
         for grupo, cod in ((PAVIMENTADO, 3), (CALCADO, 4), (PRIMARIO, 2), (LEITO, 1)):
             if s in grupo:
-                a["revestimento"], f["revestimento"] = cod, "osm"
+                a["revestimento"], f["revestimento"] = cod, fonte
     if refs and tipo == 2:
-        a["sigla"], f["sigla"] = ";".join(refs), "osm"
+        a["sigla"], f["sigla"] = ";".join(refs), fonte
         a["jurisdicao"] = 1 if refs[0].startswith("BR") else 2
-        f["jurisdicao"] = "osm"
-    extras = dict(osm_highway=hw, mao_unica=tags.get("oneway") in ("yes", "1", "true") and tags.get("junction") not in ("roundabout", "circular"),
+        f["jurisdicao"] = fonte
+    extras = dict(classe_fonte=hw, mao_unica=tags.get("oneway") in ("yes", "1", "true") and tags.get("junction") not in ("roundabout", "circular"),
                   rotatoria=tags.get("junction") in ("roundabout", "circular"))
     faixas = re.match(r"\d+", str(tags.get("lanes", "")))
     if faixas and tipo not in (3, 6):
-        a["nr_faixas"], f["nr_faixas"] = faixas.group(0), "osm"
-        extras["faixas_osm"] = int(faixas.group(0))
+        a["nr_faixas"], f["nr_faixas"] = faixas.group(0), fonte
+        extras["faixas_fonte"] = int(faixas.group(0))
     if tags.get("bridge") not in (None, "no"):
         a.update(tipo_elemento_viario=302 if tags["bridge"] == "viaduct" else 203, material_construcao_elemento_viario=0)
-        f["tipo_elemento_viario"] = "osm"
+        f["tipo_elemento_viario"] = fonte
     elif tags.get("tunnel") in ("yes", "avalanche_protector"):
         a.update(tipo_elemento_viario=101, material_construcao_elemento_viario=0)
-        f["tipo_elemento_viario"] = "osm"
+        f["tipo_elemento_viario"] = fonte
     elif tags.get("ford") in ("yes", "stepping_stones"):
         a.update(tipo_elemento_viario=401, material_construcao_elemento_viario=NAO_APLICA)
-        f["tipo_elemento_viario"] = "osm"
+        f["tipo_elemento_viario"] = fonte
     if a["tipo_elemento_viario"] in (101, 203, 302):
         da_obra = nome_proprio(tags.get("tunnel:name") or tags.get("bridge:name"))
-        if nome and NOME_DE_OBRA.match(nome):  # o OSM troca o nome da via pelo da obra: o da via vem do trecho vizinho
+        if nome and NOME_DE_OBRA.match(nome):  # a fonte troca o nome da via pelo da obra: o da via vem do trecho vizinho
             da_obra = da_obra or nome
             outro = nome_proprio(re.sub(r"\s*\(.*\)", "", tags.get("alt_name") or ""))
             if outro and not NOME_DE_OBRA.match(outro):
-                a["nome"], f["nome"] = outro, "osm"
+                a["nome"], f["nome"] = outro, fonte
             else:
                 a["nome"], f["nome"], extras["sem_nome_da_via"] = None, "padrao", True
         if da_obra:
-            a["nome_elemento_viario"], f["nome_elemento_viario"] = da_obra, "osm"
+            a["nome_elemento_viario"], f["nome_elemento_viario"] = da_obra, fonte
         # medidas da obra, que só a Topo 2.0 guarda na via
         ponte = a["tipo_elemento_viario"] != 101
         for k, v in (("gabarito_vertical", None if ponte else tags.get("maxheight")), ("largura", tags.get("bridge:width") if ponte else None),
                      ("carga_suport_maxima", tags.get("maxweight") if ponte else None)):
             if medida(v) and any(x["nome"] == k for x in modelo["atributos"]):
-                a[k], f[k] = medida(v), "osm"
+                a[k], f[k] = medida(v), fonte
     return a, f, extras
 
 

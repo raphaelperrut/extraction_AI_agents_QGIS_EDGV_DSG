@@ -11,10 +11,11 @@ import uuid
 from qgis.core import NULL, QgsFeature, QgsGeometry, QgsPointXY, QgsProject
 from qgis.PyQt.QtCore import QMetaType
 
-from .base import GEO, limpo
-from .comum import FECHA_SD, HOSP, NIVEL, NOME_HOSP, SIGLAS, UF, dec, inteiro, r1
+from .base import GEO, TESTE, limpo
+from .comum import FECHA_SD, HOSP, NIVEL, NOME_HOSP, NOME_ORIGEM, SIGLAS, UF, dec, inteiro, r1
 from .geometria import comprimento, linha, na_face, onde, partes_area, partes_linha, poligono, ponto, ponto_em, une
 from .malha import Malha
+from .rotinas import ancora
 
 VAZIO = dict(limite_legal=97, limite_especial=2, em_litigio=2)     # feição que não leva limite nenhum
 # valor inicial do que só serve à edição da carta
@@ -125,7 +126,7 @@ class Gravacao:
         for (cam, n, sob, lit, apr), ls in grupos.items():
             nomes = {x["nome"] for x in self._atributos(cam)}
             at = {a: v for a, v in dict(tipo=n, sobreposto=sob, em_litigio=lit, geometria_aproximada=apr).items() if v is not None and a in nomes}
-            u = une([linha(q) for q in ls])
+            u = une([linha(q) for q in _cola_pontas(ls)])
             for q in partes_linha(u.mergeLines() if u.isMultipart() else u):
                 if comprimento(q) > .02:
                     itens.append(dict(cam=cam, g=linha(q), at=at, t=None))
@@ -160,7 +161,7 @@ class Gravacao:
                 ap("atributo", g == "erro", i["t"], f"{i['cam']}: {texto}", f"{campo} {texto}")
         for k, t in E["T"].items():
             for c in t.get("confere") or []:
-                if t["sit"] == "aceita" and (c.get("tipo_na_outra") or (c.get("afastamento_m") or {}).get("maximo", 0) > self._v("confere_desvio_m")):
+                if t["sit"] == "aceita" and ((c.get("tipo_na_outra") and "tipo" not in (c.get("trocados") or {})) or (c.get("afastamento_m") or {}).get("maximo", 0) > self._v("confere_desvio_m")):
                     ap("fontes divergem", False, k, f"{t['nome']}: {c['com']} afasta até {(c.get('afastamento_m') or {}).get('maximo', 0)} m" + (f" e diz tipo {c['tipo_na_outra']}" if c.get("tipo_na_outra") else ""), "divergem")
         vistos, unicos = set(), []
         for x in out:
@@ -348,7 +349,7 @@ class Gravacao:
                     continue
                 gravados.append(f["uid"])
                 tp, mudou = i["g"].type().value, False
-                if tp == 0 and (not na_face(i["face"], f["g"]) if "face" in i else f["g"].distance(i["g"]) > .001) or tp == 1 and f["g"].hausdorffDistance(i["g"]) > .002 or tp == 2 and f["g"].symDifference(i["g"]).area() > 1 + .02 * i["g"].length():
+                if tp == 0 and (not na_face(i["face"], f["g"]) if "face" in i else f["g"].distance(i["g"]) > .001) or tp == 1 and f["g"].hausdorffDistance(i["g"]) > 1.2 * self._v("vertice_junto_m") or tp == 2 and f["g"].symDifference(i["g"]).area() > 1 + .02 * i["g"].length():
                     c.changeGeometry(f["fid"], self._volta(i["g"], c))
                     mudou = True
                 for a, z in i["at"].items():
@@ -372,14 +373,17 @@ class Gravacao:
         for x in mexe:
             self._escreve_malha(x, M[x], cont)
         self.est["gravados"] = sorted(set(gravados))
+        rot = self.rotinas_dsgtools()
         if salvar:
-            for n in [p[0] for p in planos] + [self._n(HOSP[x]) for x in mexe]:
+            for n in dict.fromkeys([p[0] for p in planos] + [self._n(a) for a in FECHA_SD.values()]):
                 c = self._id_camada(n)
+                if c is None:
+                    continue
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self.H, self._prod = None, None
         self._guardar("gravar", salvo=salvar, pendencias=pend)
-        return dict(o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(**({"aviso": TESTE} if self.est.get("teste") else {}), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, dsgtools=rot, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
 
     def _marcar(self, prod):
         """Divide e marca as feições que levam limite. Só mexe nas que não estão como devem. Devolve (malhas, letras mexidas)."""
@@ -526,8 +530,13 @@ class Gravacao:
             c, d, a = self._id_camada(cent), self._id_camada(delim), self._id_camada(area)
             if c is None or d is None or not (cc := filtra(c, ec)).featureCount():
                 continue
+            linhas = [x for x in [filtra(d, ed)] + lim if x is not None and x.featureCount()]
+            if not linhas:  # o território ocupa a área inteira
+                continue
             nao = [x for x in c.fields().names() if x not in ("nome", "tipo")]
-            r = processing.run(alg, dict(INPUT_CENTER_POINTS=cc, SELECTED=False, ATTRIBUTE_BLACK_LIST=nao, IGNORE_VIRTUAL_FIELDS=True, IGNORE_PK_FIELDS=True, CONSTRAINT_LINE_LAYERS=[x for x in [filtra(d, ed)] + lim if x is not None and x.featureCount()],
+            if not {"nome", "tipo"} & set(c.fields().names()):  # o algoritmo precisa de um atributo para agrupar
+                nao = nao[:-1]
+            r = processing.run(alg, dict(INPUT_CENTER_POINTS=cc, SELECTED=False, ATTRIBUTE_BLACK_LIST=nao, IGNORE_VIRTUAL_FIELDS=True, GROUP_BY_SPATIAL_PARTITION=False, IGNORE_PK_FIELDS=True, CONSTRAINT_LINE_LAYERS=linhas,
                                          CONSTRAINT_POLYGON_LAYERS=[], GEOGRAPHIC_BOUNDARY=mold, CHECK_INVALID_ON_OUTPUT=True, CHECK_UNUSED_BOUNDARY_LINES=False, MERGE_OUTPUT_POLYGONS=True, SUPPRESS_AREA_WITHOUT_CENTROID_FLAG=True,
                                          OUTPUT_POLYGONS="memory:", UNUSED_BOUNDARY_LINES="memory:", INVALID_POLYGON_LOCATION="memory:", FLAGS="memory:"))
             t = self._tr(GEO, self.est["crs"])
@@ -582,6 +591,7 @@ class Gravacao:
             return dict(dict(classe={1: "pais", 2: "uf", 3: "municipio"}.get(nivel, reg), reg=reg, nivel=nivel, tipo=tipo, nome=at.get("nome"), uf=uf, iso=iso if nivel == 1 else None, geocodigo=at.get("geocodigo_ibge"), populacao=inteiro(at.get("populacao")), fonte="banco", ref="", data="",
                              situacao=None, sit="aceita", motivo=None, aprox=inteiro(at.get("geometria_aproximada")) if inteiro(at.get("geometria_aproximada")) in (1, 2) else 1, de="banco"), **mais)
         por = collections.OrderedDict()
+        sds = self._feicoes(N("area_sem_dados")) if N("area_sem_dados") in self.modelo["camadas"] else []
         for cam, reg in ((N("centroide_legal"), "legal"), (N("centroide_especial"), "especial"), (N("centroide_sem_dados"), "semdados")):
             for f in self._feicoes(cam) if cam in self.modelo["camadas"] else []:
                 n = inteiro(f["at"].get("tipo"))
@@ -593,7 +603,7 @@ class Gravacao:
                 fs = [g for g in self._faces_de(t) if na_face(g, q)]
                 if not fs:
                     avisos.append(f"centroide {f['fid']} de {cam} ({t['nome'] or 'área sem dados'}) em cima de uma linha ou fora de qualquer face, em {r1((q.asPoint().x(), q.asPoint().y()))}: diga a face certa com face()")
-                ch = (reg, n, t["nome"], t["geocodigo"]) if reg != "semdados" else (reg, f["fid"])
+                ch = (reg, n, t["nome"], t["geocodigo"]) if reg != "semdados" else (reg, next((f"polígono {a['fid']}" for a in sds if na_face(a["g"], q)), f["fid"]))  # rios partem a área em faces, cada uma com centroide, e o polígono é um só
                 x = por.setdefault(ch, [t, [], []])
                 x[1].extend(fs)
                 x[2].append(r1((q.asPoint().x(), q.asPoint().y())))
@@ -705,7 +715,7 @@ class Gravacao:
     def relatorio(self):
         """Escreve relatorio.md na pasta de trabalho."""
         r, v = self.resumo(), self.validar()
-        t = ["# Limites, áreas sem dados e pontos de controle", "", f"Área: {dec(r['area_km2'], 2)} km². Modelagem {self.modelo['modelo']} {self.modelo['versao']}. Tempo: {dec(r['minutos'])} min.", f"Fontes: {', '.join(r['fontes']) or 'nenhuma'}.", "", "## Territórios", "",
+        t = ["# Limites, áreas sem dados e pontos de controle", "", self._nota_imagem(), "", f"Área: {dec(r['area_km2'], 2)} km². Modelagem {self.modelo['modelo']} {self.modelo['versao']}. Tempo: {dec(r['minutos'])} min.", f"Fontes: {', '.join(r['fontes']) or 'nenhuma'}.", "", "## Territórios", "",
              "| Código | Classe | Nome | ha na área | Centroides | Geocódigo | População | Geometria aproximada | Fonte |", "|---|---|---|---|---|---|---|---|---|"]
         t += [f"| {x['id']} | {x['classe']} | {x['nome'] or x['motivo'] or ''} | {dec(x['ha'])} | {x['centroides']} | {x['geocodigo'] or ''} | {'%s (%s)' % (x['populacao'], x['populacao_fonte']) if x['populacao'] else ''} | {x['aproximada']} | {x['fonte']} |" for x in self.ficha()]
         t += ["", "## Quilômetros de limite", "", "| Limite | km |", "|---|---|"] + [f"| {k} | {dec(n, 2)} |" for k, n in r["km"].items()]
@@ -718,6 +728,37 @@ class Gravacao:
         if conf:
             t += ["", "## Comparação entre fontes", "", "| Território | Outra fonte | Área em comum | Afastamento médio e máximo (m) |", "|---|---|---|---|"]
             t += [f"| {n} | {c['com']} | {dec(100 * c['iou'])}% | {c['afastamento_m']['medio']} e {c['afastamento_m']['maximo']} |" if c.get("afastamento_m") else f"| {n} | {c['com']} | {dec(100 * c['iou'])}% | sem divisa na área |" for n, c in conf]
+        t += ["", "## Fonte dos atributos", "", "| Território | Atributo | Valor | Fonte | Origem |", "|---|---|---|---|---|"]
+        t += [f"| {k} {x['nome']} | {a} | {x.get(a)} | {d[1]} | {NOME_ORIGEM.get(d[0], 'operador')} |" for k, x in self.est["T"].items() if x["sit"] == "aceita" for a, d in (x.get("donos") or {}).items()]
+        dis = [(x["nome"], c["com"], a, d) for x in self.est["T"].values() for c in x.get("confere") or [] for z in ("trocados", "mantidos") for a, d in (c.get(z) or {}).items()]
+        if dis:
+            t += ["", "## Atributos em que as fontes divergem", "", "Manda a fonte oficial, depois a carta antiga, depois a não oficial.", ""]
+            t += [f"- {n}, {a}: ficou {d['para']} ({d['vale']}), no lugar de {d['de'] or 'vazio'}" if "para" in d else f"- {n}, {a}: ficou {d['fica']} ({d['de']}); {com} diz {d['a_outra_diz']}" for n, com, a, d in dis]
+        des = [x["nome"] for x in self.est["T"].values() if x.get("desenhado") and x["sit"] == "aceita"]
+        if des:
+            t += ["", f"Desenhados pelo agente sobre a imagem: {', '.join(des)}."]
+        if self.est.get("osm") is not None:
+            t += ["", "OpenStreetMap: só consultado, para tirar dúvida. Nenhuma geometria dele foi copiada. Registrados lá e fora do trabalho: " + (", ".join(sorted({x["nome"] or "sem nome" for x in self.est["osm"]} - {x["nome"] for x in self.est["T"].values() if x["sit"] == "aceita"})) or "nenhum") + "."]
+        d = self.est.get("dsgtools")
+        t += ["", "## Conferência final com o DSGTools", ""]
+        if not d:
+            t += ["Ainda não foi feita: ela roda em gravar()."]
+        elif not d["feita"]:
+            t += [d["aviso"]]
+        else:
+            rs = self.est["rotinas"]
+            t += ["Roda de novo a cada gravação; as rodadas que não acharam nada não aparecem, menos a última.", "", "| Rodada | Geometrias inválidas, antes e depois | Vértices não compartilhados, antes e depois |", "|---|---|---|"]
+            t += [f"| {i} | " + " | ".join(f"{r['antes'][k]} e {r['depois'][k]}" for k in ("geometrias_invalidas", "vertices_nao_compartilhados")) + " |" for i, r in enumerate(rs, 1)]
+            feito, alheio = collections.Counter(), collections.Counter()
+            for r in rs:
+                feito.update(r["corrigido"])
+                alheio.update(r["em_camada_de_outra_subfase"])
+            t += [""] + [f"- {k}: {n}" for k, n in feito.items()]
+            if alheio:
+                t += ["", "Atenção: parte da correção foi em feições de outra subfase, que o limite usa ou toca. O traçado delas não mudou, só ganhou ou perdeu vértices: " + "; ".join(f"{k}, {n}" for k, n in alheio.items()) + "."]
+            if d["fora_do_limite"]:
+                t += ["", f"Há mais {d['fora_do_limite']} vértices não compartilhados só entre feições de outras subfases, fora do traçado dos limites. O agente não mexeu neles."]
+            t += [f"- Resta em {x['centro']}: {x['motivo']} ({', '.join(x['camadas'])})" for x in d["restam"]]
         if self.est["justificados"]:
             t += ["", "## Justificados", ""] + [f"- {x['sobre'] or '-'}: {x['texto']}. {x['motivo']}" for x in self.est["justificados"]]
         t += ["", "## Pendências", ""] + ([f"- {x}" for x in v["exemplos"]] or ["Nenhuma."])
@@ -736,6 +777,21 @@ class Gravacao:
 
 def simples_cod(t):
     return re.sub(r"[\d.,\[\]]+", "", t)[:80]
+
+
+def _cola_pontas(ls, folga=.03):
+    """Linhas a menos de 3 cm perto das pontas passam a ter os mesmos vértices, para se unirem do mesmo jeito em toda gravação e não ficar pedaço repetido."""
+    nos = []
+    for l in ls:
+        for q in dict.fromkeys(tuple(q) for q in l[:3] + l[-3:]):
+            if not any(math.dist(q, z) < folga for z in nos):
+                nos.append(q)
+    out = []
+    for l in ls:
+        r = linha(l).boundingBox().buffered(folga)
+        g = ancora(linha(l), [q for q in nos if r.xMinimum() <= q[0] <= r.xMaximum() and r.yMinimum() <= q[1] <= r.yMaximum()], folga, folga)[0]
+        out += partes_linha(g)
+    return out
 
 
 def _alinhado(a, b, c):

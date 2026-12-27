@@ -2,7 +2,7 @@
  "_leia": "Valores em metros no terreno. 'escolha' = valor nosso, pode ser mudado aqui.",
  "escala_padrao": 25000,
  "desvio_fonte_m": {
-  "valor": {"municipio": 125, "uf": 125, "uc": 60, "ti": 50, "osm": 40, "outra": 50},
+  "valor": {"municipio": 125, "uf": 125, "uc": 60, "ti": 50, "outra": 50},
   "fonte": "escolha: até onde o limite da fonte pode estar da feição real que ele acompanha. Municípios e UFs do IBGE são da base 1:250.000, em que 0,5 mm são 125 m"
  },
  "via_fator": {
@@ -44,6 +44,18 @@
  "sem_imagem_min_m2": {
   "valor": 40000,
   "fonte": "escolha: mancha sem imagem (cor única) a partir disto é sugerida ao operador como área sem dados"
+ },
+ "mesmo_territorio_iou": {
+  "valor": 0.9,
+  "fonte": "escolha: dois territórios do mesmo tipo, de fontes diferentes, com esta parte da área em comum são o mesmo, ainda que o nome mude"
+ },
+ "vertice_junto_m": {
+  "valor": 0.15,
+  "fonte": "escolha: na correção final, vértices a menos disto viram um só"
+ },
+ "vertice_perto_m": {
+  "valor": 0.05,
+  "fonte": "escolha: raio da rotina do DSGTools de vértice em borda comum; vértice a menos disto da borda é tratado como o mesmo lugar"
  },
  "sobre_linha_m": {
   "valor": 0.5,

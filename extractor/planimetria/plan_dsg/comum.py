@@ -5,9 +5,9 @@ import json
 import math
 import re
 
-from qgis.core import QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsRaster
+from qgis.core import QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsRaster, QgsRectangle
 from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF, Qt
-from qgis.PyQt.QtGui import QColor, QFont, QPen, QPolygonF
+from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
 
 from . import geometria as G
 from . import imagem as V
@@ -16,6 +16,12 @@ from .geometria import linha, partes_area, partes_linha, poligono, ponto
 
 TIPO = dict(varchar=QMetaType.Type.QString, smallint=QMetaType.Type.Int, integer=QMetaType.Type.Int, real=QMetaType.Type.Double)
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
+# Ordem de prioridade dos atributos: o número menor vence. A geometria não segue esta ordem: ela segue a imagem.
+ORDEM = dict(operador=0, oficial=1, carta=2, nao_oficial=3, imagem=4)
+NOME_ORIGEM = dict(operador="operador", oficial="dado oficial", carta="carta antiga do Exército", nao_oficial="dado não oficial", imagem="imagem")
+NAO_OFICIAL = r"osm|open\s*street|google|overture|microsoft|bing|esri|wikim|wikidata|waze|foursquare|mapbiomas|open\s*buildings"
+OFICIAL = r"\b(ibge|bc\d+|cnefe|dnit|snv|ana|snirh|aneel|sigel|anm|sigmine|anac|anp|iphan|anatel|decea|ons|epe|marinha|dhn|inmet|inpe|incra|icmbio|cecav|ibama|funai|sgb|cprm|siagas|antt|antaq|prefeitura|inep|cnes)\b"
+CARTA = r"\b(cartas?|ex[eé]rcito|dsg|bdgex)\b"
 ENERGIA, INFRA, OCUPACAO, POUSO = "infra_elemento_energia", "infra_elemento_infraestrutura", "constr_ocupacao_solo", "infra_pista_pouso"
 MINERAL, ANTROPICO, VERTICAL, CERCA = "constr_extracao_mineral", "infra_alteracao_fisiografica_antropica", "infra_obstaculo_vertical", "llp_delimitacao_fisica"
 SUBESTACAO, NO_DA_REDE = (1801, 1802), (1401, 1801, 1802)
@@ -225,6 +231,86 @@ class Comum(Tarefa):
         return out
 
     # ============================================================== fontes
+    def _origem(self, fonte):
+        """De que tipo é a fonte: operador, oficial, carta, nao_oficial ou imagem. None se o nome não diz."""
+        f = str(fonte or "").strip()
+        o = self.est["origens"].get(f)
+        if o:
+            return o
+        f = re.sub(r"[_\W]+", " ", f.lower()).strip()
+        return next((k for k, r in (("nao_oficial", NAO_OFICIAL), ("oficial", OFICIAL), ("carta", CARTA), ("operador", r"^operador"), ("imagem", r"^imagem")) if re.search(r, f)), None)
+
+    def _registra_origem(self, fonte, origem):
+        """Anota a origem de uma fonte. Devolve o erro, ou None."""
+        if origem is not None and origem not in ("oficial", "carta", "nao_oficial"):
+            return "origem é 'oficial' (IBGE, DNIT, ANA, ANEEL...), 'carta' (carta antiga do Exército) ou 'nao_oficial' (OSM, Google Buildings...)."
+        o = self._origem(fonte)
+        if o == "nao_oficial" and origem not in (None, o):
+            return f"{fonte} não é dado oficial nem carta do Exército."
+        if origem is None and o is None:
+            return f"Diga a origem de '{fonte}': origem='oficial', 'carta' ou 'nao_oficial'. É ela que decide qual atributo vale."
+        self.est["origens"].setdefault(str(fonte).strip(), origem or o)
+        if origem:
+            self.est["origens"][str(fonte).strip()] = origem
+        return None
+
+    def consultar_osm(self, duvida, centro=None, vista=None, janela=None, lado=300):
+        """Tira UMA dúvida sobre UM lugar no OpenStreetMap. Não traz feição nenhuma para o trabalho: devolve o que ele diz haver ali e uma figura, com a imagem limpa à esquerda e o desenho dele por cima à direita.
+
+        A licença do OpenStreetMap (ODbL) não combina com a base da DSG. Por isso ele só ajuda a entender a imagem: a feição se desenha sobre a imagem, vértice por vértice, e o que não aparece nela não entra por causa dele.
+        duvida: o que você viu e não soube dizer. centro: UTM, ou pixels com vista. lado: até 600 m.
+        """
+        if len(str(duvida or "").strip()) < 10:
+            return dict(erro="Escreva a dúvida: o que você viu na imagem e não soube dizer.")
+        if janela:
+            j = self.janelas()
+            if janela not in j["centros"]:
+                return dict(erro="Janela inexistente.")
+            centro, lado = j["centros"][janela], 600
+        elif centro is None:
+            return dict(erro="Diga o lugar: centro, com vista se for em pixels, ou janela.")
+        else:
+            centro = self._coord(centro, vista)
+        lado = min(float(lado), 600.0)
+        m = lado / 2
+        q = QgsGeometry.fromRect(QgsRectangle(centro[0] - m, centro[1] - m, centro[0] + m, centro[1] + m))
+        try:
+            l = [x for x in self._osm(q.boundingBox()) if geom(x["forma"], x["pts"]).intersects(q)]
+        except RuntimeError as e:
+            return dict(erro=f"O OpenStreetMap não respondeu: {e}")
+        n = str(len(self.est["consultas"]) + 1)
+        self.est["consultas"][n] = dict(duvida=str(duvida).strip(), centro=r1(centro), lado=lado, achou=[f"{self._nome_tipo(x['classe'], x['tipo'])}{' (' + x['at']['nome'] + ')' if x['at'].get('nome') else ''}" for x in l],
+                                        ref=[[x["forma"], x["pts"]] for x in l])
+        px = 600
+        im = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        tot = QImage(2 * px, px, QImage.Format.Format_RGB32)
+        P = QPainter(tot)
+        P.drawImage(0, 0, im)
+        P.drawImage(px, 0, im)
+        P.setClipRect(QRectF(px, 0, px, px))
+        P.setPen(QPen(QColor("#ffff80"), 1.5, Qt.PenStyle.DashLine))
+        for x in l:
+            t = [QPointF(px + (a - centro[0] + m) * px / lado, (centro[1] + m - b) * px / lado) for a, b in x["pts"]]
+            if x["forma"] == "p":
+                P.drawEllipse(t[0], 14, 14)
+            else:
+                P.drawPolyline(QPolygonF(t + t[:1] if x["forma"] == "a" else t))
+        P.end()
+        arq = self._arq(f"consulta_osm_{n}.jpg")
+        tot.save(arq, "JPG", 88)
+        self._guardar("consultar_osm", consulta=n, duvida=duvida, centro=r1(centro), achou=len(l))
+        return dict(consulta=n, arquivo=arq, achou=[dict(tipo=self._nome_tipo(x["classe"], x["tipo"]), classe=self._letra(x["classe"]), codigo=x["tipo"], nome=x["at"].get("nome"), etiquetas=x["texto"]) for x in l],
+                    lembrete="Só referência: olhe a imagem e desenhe por ela com ver() e desenhar(). Nome daqui só se não houver dado oficial nem carta.")
+
+    @staticmethod
+    def _copia(forma, pts, refs):
+        """A geometria é a mesma, vértice por vértice, de alguma referência [(forma, pontos)]? Quem desenha pela imagem não repete os vértices de outro."""
+        for f, r in refs:
+            tol = .05 if forma == "p" or len(pts) < 3 else .3
+            if (f == "p") == (forma == "p") and sum(any(abs(a[0] - b[0]) < tol and math.dist(a, b) < tol for b in r) for a in pts) >= .9 * len(pts):
+                return True
+        return False
+
     def _baixa_osm(self, r, fundo=0):
         """Elementos do OpenStreetMap num retângulo em graus. Área com nós demais é dividida em quatro."""
         try:
@@ -282,12 +368,12 @@ class Comum(Tarefa):
         if tg.get("disused") == "yes" or tg.get("abandoned") == "yes":
             at["situacao_fisica"] = 1
         if tipo % 100 in (95, 98) or at.get("tipo_produto") == 99:
-            at["observacao"] = f"OpenStreetMap: {k}={v}" + (f", sport={tg['sport']}" if tg.get("sport") else "")
+            at["observacao"] = f"{k}={v}" + (f", sport={tg['sport']}" if tg.get("sport") else "")
         return (classe, tipo, at) if self._formas(classe, tipo) else None
 
-    def _osm(self):
-        """Feições de planimetria do OpenStreetMap, com a geometria: [dict(classe, tipo, forma, pts, at, fonte, ref, texto)]."""
-        b = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(self._area().boundingBox())
+    def _osm(self, caixa):
+        """O que o OpenStreetMap tem de planimetria numa caixa, em metros: [dict(classe, tipo, forma, pts, at, fonte, ref, texto)]. Só para consultar_osm() e para conferir cópia; nunca vira feição."""
+        b = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(caixa)
         d = {(e["type"], e["id"]): e for e in self._baixa_osm((b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum()))}
         t = self._tr("EPSG:4326", self.est["crs"])
 
@@ -335,8 +421,8 @@ class Comum(Tarefa):
             out.append(a)
         return out
 
-    def _da_camada(self, camada, rotulo, classe, tipo=None, campo_tipo=None, campo_nome=None, mapa=None, atributos=None):
-        """Feições de uma camada do projeto (ANEEL, ANM, ANAC, ANP, IPHAN, carta antiga, cadastro) como fonte."""
+    def _da_camada(self, camada, rotulo, classe, tipo=None, campo_tipo=None, campo_nome=None, mapa=None, atributos=None, campos=None):
+        """Feições de uma camada do projeto (ANEEL, ANM, ANAC, ANP, IPHAN, carta antiga, cadastro) como fonte. campos: {"atributo": "campo"} ou {"atributo": ("campo", {"valor": codigo})}."""
         c = self._camada(camada)
         t, out = self._tr(c.crs(), self.est["crs"]), []
         r = self._tr(self.est["crs"], c.crs()).transformBoundingBox(self._area().boundingBox())
@@ -352,6 +438,12 @@ class Comum(Tarefa):
             if campo_tipo and tp is None:
                 continue
             at = dict(atributos or {}, **({"nome": grande(limpo(f[campo_nome]))} if campo_nome and limpo(f[campo_nome]) else {}))
+            for a, z in (campos or {}).items():
+                z = (z, None) if isinstance(z, str) else z
+                w = limpo(f[z[0]])
+                w = z[1].get(w, z[1].get(str(w))) if z[1] else w
+                if w is not None:
+                    at[a] = w
             forma = "pla"[g.type().value]
             partes = [[[q.x(), q.y()]] for q in (g.asMultiPoint() if g.isMultipart() else [g.asPoint()])] if forma == "p" else [[list(q) for q in p] for p in partes_linha(g)] if forma == "l" else [[list(q) for q in p[0][:-1]] for p in partes_area(g)]
             out += [dict(classe=classe, tipo=tp, forma=forma, pts=p, at=at, fonte=rotulo, ref=f"{c.name()} {f.id()}.{i}", texto=f"{campo_tipo}={v}" if campo_tipo else "") for i, p in enumerate(partes)]

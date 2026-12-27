@@ -50,7 +50,7 @@ TIPOS = {
     "A08": ("Topônimo fisiográfico com o tipo trocado", False, {"N02"}, 1),
     "A09": ("Cidade sem população", False, {"A02"}, 1),
     "A10": ("População em nome local ou bairro", False, {"A02"}, 1),
-    "A11": ("Localidade com o tipo da fonte trocado", True, {"F03", "V01"}, 1),
+    "A11": ("Localidade com o tipo da fonte trocado", True, {"F03", "V01", "N02"}, 1),
 }
 
 

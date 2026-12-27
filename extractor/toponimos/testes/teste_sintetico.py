@@ -7,6 +7,7 @@ import json
 import os
 import sys
 import tempfile
+import types
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import numpy as np
@@ -109,6 +110,9 @@ vetor("cobter_area_edificada_a", "MultiPolygon", ["nome:string"], [(ret(500, 150
 ilhas = vetor("elemnat_ilha_p", "MultiPoint", ["nome:string", "tipo:integer"], [([(3650, 420)], [None, 1]), ([(600, 300)], ["Ilha do Meio", 1])])
 vetor("ibge", "Point", ["nm_localidade:string", "ds_categoria:string", "populacao:integer"], [([(1010, 1910)], ["VILA ESPERANÇA", "Vila", 3200]), ([(3490, 1890)], ["SANTO ANTÔNIO", "Povoado", 240]), ([(1200, 3000)], ["FAZENDA BOA VISTA", "Lugarejo", 9])])
 
+vetor("osm_lugares", "Point", ["name:string", "osm_id:string"], [([(1100, 2000)], ["Vila Esperança", "1"])])
+P.addMapLayer(QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}", "fundo", "wms"))
+
 # OpenStreetMap simulado, com a recusa por excesso de nós na primeira chamada
 G = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:31982"), QgsCoordinateReferenceSystem("EPSG:4326"), P)
 els = []
@@ -134,11 +138,12 @@ t = Toponimos(os.path.join(D, "trabalho"))
 r = t.criar_banco(os.path.join(D, "banco.gpkg"), MODELO)
 ok("banco com as camadas do modelo", len(r["criadas"]) == 8, r)
 r = t.definir(imagem="imagem", area=[*(lambda a, b: (a.x(), a.y(), b.x(), b.y()))(T.transform(QgsPointXY(X0 + 20, Y0 + 20)), T.transform(QgsPointXY(X0 + 4980, Y0 + 4980)))], banco="llp_localidade_p", carta="carta", carta_rotulo="carta 1:100.000 de 1980", mdt="mdt")
+ok("imagem do Google recusada fora de teste", "erro" in t.definir(imagem="fundo") and "erro" in t.imagem_google() and t.est["imagem"] == P.mapLayersByName("imagem")[0].id() and not t.est.get("teste"))
 ok("definir", r.get("camadas_destino") and r["quadros_da_carta"] > 0, r)
 
 # leitura das fontes
-r = t.fontes()
-ok("OSM em blocos, sem quadra e lote", r.get("novas") == 5 and r["ignorados_quadra_e_lote"] == 1 and len(chamadas) == 5, r)
+ok("OpenStreetMap não é fonte", "erro" in t.fontes() and "erro" in t.fontes("osm_lugares", "lugares") and not chamadas)
+ok("fonte sem origem conhecida: pergunta", "erro" in t.fontes("ibge", "lugares da região"))
 r = t.fontes("ibge", "IBGE")
 ok("IBGE: campos achados sozinhos", r.get("novas") == 3 and r["usados"]["nome"] == "nm_localidade" and r["usados"]["categoria"] == "ds_categoria", r)
 q = t.janelas("carta")
@@ -155,9 +160,15 @@ ok("carta toda lida", t.janelas("carta")["por_ver"] == 0)
 r = t.lista_fontes()
 g = {x["nome"]: x for x in r["nomes"]}
 print("     ", {k: (x["sugere"], len(x["fontes"]), x["id"]) for k, x in g.items()})
-ok("três fontes da vila num lugar só", len(g["Vila Esperança"]["fontes"]) == 3, g.get("Vila Esperança"))
+ok("duas fontes da vila num lugar só", len(g["Vila Esperança"]["fontes"]) == 2, g.get("Vila Esperança"))
 ok("abreviatura por extenso", {"Povoado Santo Antônio", "Morro do Cruzeiro", "Praia das Garças", "Ilha Comprida", "Serra Azul"} <= set(g), list(g))
-ok("grafia parecida avisada", any("Esperansa" in y for y in g["Vila Esperança"].get("parecidos", [])), g["Vila Esperança"])
+
+# consulta ao OpenStreetMap: responde a dúvida e não entra em nada
+antes = json.dumps([t.est["fontes"], t.est["topo"]])
+r = t.consultar_osm("falta algum nome?")
+ok("consulta ao OSM em blocos, sem quadra e lote", len(r["nomes"]) == 5 and r["endereco_de_quadra_ou_lote"] == 1 and len(chamadas) == 5, r)
+ok("consulta diz o que só o OSM tem e não guarda posição", "Loteamento Sol Nascente" in r["so_no_osm"] and "Vila Esperança" not in r["so_no_osm"] and antes == json.dumps([t.est["fontes"], t.est["topo"]]) and all(v % 100 == 0 for x in r["nomes"] for v in x["olhar_perto_de"]), r)
+ok("nome com fonte OSM ou Google recusado", all("erro" in t.criar("Loteamento Sol Nascente", xy(2500, 2800), "L", 8, f) for f in ("OSM", "OpenStreetMap", "Google Maps")))
 
 # decisão
 r = t.aceitar(g["Vila Esperança"]["id"])
@@ -166,16 +177,18 @@ r = t.aceitar(g["Povoado Santo Antônio"]["id"], tipo=6)
 ok("aceitar povoado", r.get("novos"), r)
 r = t.juntar(g["Santo Antônio"]["id"], r["novos"][0].split()[0])
 ok("juntar fonte com outra forma do nome", "IBGE" in r.get("fonte", "") and "carta" in r["fonte"], r)
-r = t.aceitar([g[n]["id"] for n in ("Morro do Cruzeiro", "Praia das Garças", "Serra Azul", "Loteamento Sol Nascente")])
-ok("aceitar relevo e loteamento", len(r.get("novos", [])) == 4, r)
-r = t.aceitar(g["Praça da Matriz"]["id"])
+r = t.aceitar([g[n]["id"] for n in ("Morro do Cruzeiro", "Praia das Garças", "Serra Azul")])
+ok("aceitar relevo", len(r.get("novos", [])) == 3, r)
+r = t.criar("Loteamento Sol Nascente", xy(2500, 2800), "L", 8, "reambulação 2026")
+ok("criar com fonte de campo", "id" in r, r)
+PR = f"F{t._poe_fontes([dict(t.est['fontes']['1'], nome='Praça da Matriz', bruto='Praça da Matriz', p=xy(1000, 1700), classe=(k := t._sugere('Praça da Matriz'))[0], tipo=k[1], ref='x', texto='')], 'IBGE')[0]}"
+r = t.aceitar(PR)
 if MODELO == "2.0":
     ok("praça não vira localidade sem tipo", r.get("nao_entraram"), r)
 else:  # a 1.4 não tem código para praça
     ok("praça vira nome local na 1.4", r.get("novos"), r)
     t.desfazer()
-r = t.recusar([g["Praça da Matriz"]["id"], g["Fazenda Boa Vista"]["id"]], "é de outra subfase")
-r = t.recusar(g["Vila Esperansa"]["id"], "grafia errada de Vila Esperança")
+r = t.recusar([PR, g["Fazenda Boa Vista"]["id"]], "é de outra subfase")
 id_ = {x["at"]["nome"]: f"T{k}" for k, x in t.est["topo"].items()}
 serra = t.est["topo"][id_["Serra Azul"][1:]]
 ok("serra é linha", serra["forma"] == "l" and serra["at"]["tipo"] == 1)
@@ -184,6 +197,12 @@ ok("cidade sem população recusada", "erro" in t.criar("Cidade Nova", xy(2000, 
 ok("nome só com a imagem recusado", "erro" in t.criar("Vila Nova", xy(2000, 3500), "L", 8, "imagem"))
 ok("repetido recusado", "erro" in t.criar("Vila Esperança", xy(1100, 1950), "L", 4, "operador"))
 ok("fora da moldura recusado", "erro" in t.criar("Longe", xy(6000, 3500), "L", 8, "operador"))
+
+# a fonte oficial manda no nome e no tipo; a carta, na falta dela
+ok("tipo e grafia da fonte oficial", t.est["topo"][id_["Vila Esperança"][1:]]["at"]["tipo"] == 4 and t.est["topo"][id_["Vila Esperança"][1:]]["de"]["nome"].startswith("IBGE"), t.est["topo"][id_["Vila Esperança"][1:]])
+t.identificar(id_["Vila Esperança"], tipo=6, fonte="carta 1:100.000 de 1980")
+ok("tipo contra a fonte oficial acusado", any(x["codigo"] == "F03" for x in t.validar()["exemplos"]), t.validar())
+t.desfazer()
 
 # relevo e nome de outras feições
 e = [x for x in t.validar()["exemplos"] if x["codigo"] == "P03"]
@@ -234,6 +253,54 @@ if MODELO == "2.0":
     ok("localidade em polígono", "id" in r and abs(r["hectares"] - 16) < .2, r)
     r = c.gravar(True, salvar=True)
     ok("polígono no banco", r.get("feicoes", {}).get("llp_localidade_a") == 1 and r["conferencia"]["ok"], r)
+# vértice novo a poucos metros de outro, em camada em graus: tem de entrar no segmento certo
+from topo_dsg.geometria import insere_vertice
+certos = 0
+for i in range(1, 60):
+    g = QgsGeometry.fromPolylineXY([QgsPointXY(-48.4, -10.2), QgsPointXY(-48.39, -10.2), QgsPointXY(-48.39, -10.19)])
+    q, k = (QgsPointXY(-48.39 - i * 2e-6, -10.2), QgsPointXY(-48.39, -10.2 + i * 2e-6))[i % 2], g.length()
+    certos += insere_vertice(g, q, 1e-6) and abs(g.length() - k) < 1e-9 and g.constGet().nCoordinates() == 4
+ok("vértice inserido no segmento certo, em graus", certos == 59, certos)
+
+# DSGTools: com a pasta que contém o complemento em DSGTOOLS_DIR, roda de verdade; sem ela, o agente tem de avisar
+if os.environ.get("DSGTOOLS_DIR"):
+    sys.path.append(os.path.join(QgsApplication.pkgDataPath(), "python", "plugins"))
+    from processing.core.Processing import Processing
+    Processing.initialize()
+    sys.path.append(os.environ["DSGTOOLS_DIR"])
+    sys.modules["DsgTools"] = types.ModuleType("DsgTools")  # só os algoritmos, sem a interface do complemento
+    sys.modules["DsgTools"].__path__ = [os.path.join(os.environ["DSGTOOLS_DIR"], "DsgTools")]
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    prov = DSGToolsProcessingAlgorithmProvider()
+    QgsApplication.processingRegistry().addProvider(prov)
+    r = c.dsgtools()
+    ok("DSGTools roda e o banco está limpo", r["rodou"] and r["ok"], r)
+    para = QgsCoordinateTransform(QgsCoordinateReferenceSystem("EPSG:31982"), QgsCoordinateReferenceSystem("EPSG:4674"), P)
+    s = P.mapLayersByName("elemnat_toponimo_fisiografico_natural_l")[0]
+    s.startEditing()
+    f = next(s.getFeatures())
+    g = f.geometry()
+    v = g.vertexAt(1)
+    g.get().insertVertex(__import__("qgis.core").core.QgsVertexId(0, 0, 1), v)
+    s.changeGeometry(f.id(), g)
+    if MODELO == "2.0":
+        a = P.mapLayersByName("llp_localidade_a")[0]
+        a.startEditing()
+        for q in ([(100, 3000), (500, 3000), (500, 3400), (100, 3400)], [(500, 3100), (900, 3100), (900, 3300), (500, 3300)], [(100, 4500), (400, 4500), (400, 4800), (110, 4800), (90, 4790), (110, 4790), (100, 4800)]):  # vizinhos sem vértice comum; laço
+            f = __import__("qgis.core").core.QgsFeature(a.fields())
+            g = QgsGeometry.fromPolygonXY([[QgsPointXY(X0 + x, Y0 + y) for x, y in q + q[:1]]])
+            g.transform(para)
+            g.convertToMultiType()
+            f.setGeometry(g)
+            a.addFeature(f)
+    r = c.dsgtools(corrigir=False)
+    ok("DSGTools acha os erros postos", (r["achados"]["vértice duplicado"] or r["achados"]["geometria inválida"]) and (MODELO == "1.4" or r["achados"]["geometria inválida"] >= 1), r)
+    r = c.dsgtools()
+    ok("DSGTools: corrigidos e conferidos de novo", r["ok"] and r["corrigidos"].get("vértice duplicado retirado", 0) >= 1 and (MODELO == "1.4" or r["corrigidos"].get("polígono inválido consertado") == 1 and r["corrigidos"].get("vértice inserido", 0) >= 1), r)
+    print("     ", r)
+else:
+    r = c.dsgtools()
+    ok("sem o DSGTools, avisa", r["rodou"] is False and "não rodaram" in c._linhas_dsgtools()[0], r)
 # esquema do arquivo real do IBGE (Localidades do Brasil, Censo 2022): subcategoria à parte e uma linha por categoria do mesmo lugar
 vetor("ibge_2022", "Point", ["NM_LOCALIDADE:string", "CT_LOCALIDADE:string", "SCT_LOCALIDADE:string"], [([(2000, 2000)], ["Capital Nova", "Cidade", "Sede Municipal"]), ([(2000, 2000)], ["Capital Nova", "Cidade", "Capital Estadual"]), ([(3000, 3000)], ["Aldeia Indígena Alta", "Povoado", None]),
       ([(3000, 3000)], ["Aldeia Indígena Alta", "Localidade Indígena", "Agrupamento Indígena"]), ([(2500, 4000)], ["Agrovila do PA Sul - Núcleo A", "Agrovila do PA", None]), ([(4000, 4000)], ["Rio Abaixo", "Outras Localidades", None]), ([(4200, 2500)], ["Condomínios da BR-010", "Núcleo Urbano", None])])

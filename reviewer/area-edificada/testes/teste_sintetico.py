@@ -51,6 +51,17 @@ assert a.dataProvider().addFeatures([q])[0]
 _, v = revisa(dup, os.path.join(D, "revisao_dup"), False)
 print("polígono repetido:", v["por_codigo"], v["poligono"])
 assert v["erros"] >= 1 and "P01" in str(v["por_codigo"]), v
+# fontes: vale a mais forte; diferença com dado não oficial só conta se ele traz algo, e nada disso vira erro sozinho
+ref = QgsVectorLayer("Polygon?crs=EPSG:31981&field=osm_id:string", "favelas", "memory")
+q = QgsFeature(ref.fields())
+q.setGeometry(max((x["g"] for x in r._faces() if x["c"]), key=lambda g: g.area()))
+ref.dataProvider().addFeature(q)
+ref.updateExtents()
+P.addMapLayer(ref)
+assert "erro" in r.conferir_fontes([("favelas", "IBGE", "oficial")]), "aceitou o OpenStreetMap como dado oficial"
+z = r.conferir_fontes([("favelas", "OSM", "nao_oficial")])
+assert z["a_confirmar"] == 1 and z["erros"] == 0, z
+assert "erro" in r.imagem_google()
 assert "erro" in r.gravar_flags(), "tinha de recusar com triagem e janelas pendentes"
 
 

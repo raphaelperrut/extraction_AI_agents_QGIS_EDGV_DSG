@@ -16,5 +16,7 @@
   "ziguezague_graus": {"valor": 8, "fonte": "escolha: viradas alternadas maiores que isso, em segmentos curtos"},
   "ziguezague_m": {"valor": 0.7, "fonte": "escolha: afastamento mínimo do vértice em relação aos vizinhos"},
   "fora_do_trilho_m": {"valor": 5, "fonte": "escolha: 0,2 mm; linha mais longe que isso dos trilhos na imagem ganha flag"},
-  "distancia_dnit_m": {"valor": 200, "fonte": "escolha: a geometria do DNIT tem vértices a centenas de metros e só serve para achar a linha correspondente"}
+  "distancia_dnit_m": {"valor": 200, "fonte": "escolha: a geometria do DNIT tem vértices a centenas de metros e só serve para achar a linha correspondente"},
+  "distancia_carta_m": {"valor": 100, "fonte": "escolha: 4 mm na carta 1:25.000; a carta antiga só dá os atributos, a posição é da imagem"},
+  "duvida_dnit_m": {"valor": 60, "fonte": "escolha: duas linhas do DNIT com distâncias que diferem menos que isso não se separam pela posição, porque o traçado dele é grosseiro"}
 }

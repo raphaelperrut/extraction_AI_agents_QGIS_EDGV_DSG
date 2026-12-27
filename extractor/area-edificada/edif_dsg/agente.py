@@ -16,14 +16,22 @@ from qgis.PyQt.QtGui import QBrush, QColor, QFont, QImage, QPainter, QPainterPat
 
 from . import faces as G
 from . import imagem as V
-from .base import GEO, caixa_texto, leia, limpo
+from .base import FONTES, GEO, NOME_FONTE, caixa_texto, eh_osm, leia, limpo
 from .comum import NOMES, TIPO, Comum, dec, r1
+from .rotinas import Rotinas
 from .faces import comprimento, contorno, dentro, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
 
 SIM, NAO = 1, 2
 
 
-class Edificada(Comum):
+ATRIB = tuple(p + c for c in ("precario", "nome") for p in ("", "fonte_", "tipo_"))
+
+
+def k_dentro(pontos, g):
+    return any(g.contains(ponto(p)) for p in pontos)
+
+
+class Edificada(Rotinas, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Face é cada pedaço do terreno fechado por via, ferrovia, hidrografia, delimitador ou moldura. O agente diz quais faces são
@@ -36,7 +44,7 @@ class Edificada(Comum):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_edificada.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, destino={}, modelo="2.0", vistas={}, registro=[], delim={}, prox=1, decisoes=[], faces={}, prox_face=1,
-                        excluidos=[], furos_aceitos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None, por_quadra=False)
+                        excluidos=[], furos_aceitos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None, por_quadra=False, imagens=[], fontes=[], divergencias=[], rotinas=None)
         if os.path.exists(self._arq("estado.json")):
             with open(self._arq("estado.json"), encoding="utf-8") as f:
                 self.est.update(json.load(f))
@@ -44,7 +52,7 @@ class Edificada(Comum):
         self._lim = self._fa = None
 
     # ============================================================== estado
-    TRABALHO = ("delim", "prox", "decisoes", "faces", "prox_face", "excluidos", "furos_aceitos", "justificados")
+    TRABALHO = ("delim", "prox", "decisoes", "faces", "prox_face", "excluidos", "furos_aceitos", "justificados", "fontes", "divergencias")
 
     def _guardar(self, acao=None, **dados):
         if acao:
@@ -126,15 +134,16 @@ class Edificada(Comum):
             return c.source().split("|")[0]
         return re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source())
 
-    def definir(self, imagem=None, area=None, banco=None, linhas=None):
+    def definir(self, imagem=None, area=None, banco=None, linhas=None, teste=False):
         """Diz com que imagem, área, banco e linhas trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da camada, arquivo local ou WMS aberto no projeto. teste: só com True aceita imagem que não é de produção.
+        area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: camada delimitador_area_edificada_l do banco de destino; o centroide e o polígono são achados pelo nome.
         linhas: nomes das camadas que fecham os polígonos, se não forem as da EDGV Topo já abertas no projeto. Exemplo: {"R": ["minhas_vias"]}.
         """
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+        if imagem and (r := self._usa_imagem(self._camada(imagem), teste)):
+            return r
         if area is not None and not self._le_area(area):
             return dict(erro="Área vazia.")
         if linhas is not None:
@@ -153,6 +162,11 @@ class Edificada(Comum):
                 return dict(erro=f"Abra no projeto, do mesmo banco: {', '.join(sorted(falta))}.")
             self.est.update(destino=dest, modelo="1.4" if "nome" in self._camada(dest["centroide_area_edificada_p"]).fields().names() else "2.0")
         self._lim = None
+        try:
+            for x in "RFHO":
+                self._camadas_de(x)
+        except ValueError as x:
+            return dict(erro=str(x))
         self._guardar("definir", imagem=imagem, banco=banco)
         return self.situacao()
 
@@ -160,6 +174,8 @@ class Edificada(Comum):
         """Onde a tarefa está e o que falta."""
         d = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self.est["imagem"], camadas_destino=len(self.est["destino"]),
                  delimitadores=len(self.est["delim"]), km_delimitador=round(sum(comprimento(x["pts"]) for x in self.est["delim"].values()) / 1000, 2))
+        if self._em_teste():
+            d["aviso"] = "Imagem só de teste: o resultado não é produto."
         if self.est["area"]:
             j, f = self.janelas(), self._faces()
             d.update(faces=len(f), edificadas=sum(x["v"] is True for x in f.values()), nao_edificadas=sum(x["v"] is False for x in f.values()), agua_ou_sem_dados=sum(x["v"] == "mascara" for x in f.values()),
@@ -229,19 +245,50 @@ class Edificada(Comum):
         alvo = [f[i]["g"] for i in ids]
         self.est["decisoes"] = [d for d in self.est["decisoes"] if not any(g.contains(ponto(d["p"])) for g in alvo)]
         for i, g in zip(ids, alvo):
-            self.est["decisoes"].append(dict(p=list(dentro(g)), v=v, precario=(f[i].get("precario") or NAO) if v else None, **extra))
+            self.est["decisoes"].append(dict(p=list(dentro(g)), v=v, **(dict({c: f[i].get(c) for c in ATRIB}, precario=f[i].get("precario") or NAO) if v else dict(precario=None)), **extra))
         return dict(faces=len(ids))
 
-    def edificada(self, ids, precario=None, motivo="vista na imagem", fonte="imagem", nome=None):
-        """Marca faces como área edificada. precario=1 só se uma fonte ou o operador disser que é assentamento precário."""
+    def _atribui(self, valores, campo, fonte, tipo, ausencia=False):
+        """valores: {face: valor}. Grava o atributo se a fonte vale mais que a que já estava ou empata com ela; o que discorda vai para as divergências."""
+        fs, mudou, difere = self._faces(), [], []
+        for d in self.est["decisoes"]:
+            k = next((k for k in valores if fs[k]["g"].contains(ponto(d["p"]))), None)
+            if k is None or d["v"] is not True:
+                continue
+            novo, velho, antes = valores[k], d.get(campo), d.get("tipo_" + campo)
+            if antes is None and velho not in (None, NAO):
+                antes = "carta"                                  # veio do banco, sem dizer de onde: dado não oficial não troca
+            if ausencia and antes is None:
+                continue                                         # a fonte não traz nada aqui e o valor é o inicial: segue como está
+            vale = antes is None or FONTES[tipo] <= FONTES[antes]
+            if antes and novo != velho:
+                x = dict(p=r1(d["p"]), campo=campo, fica=novo if vale else velho, fonte=fonte if vale else d.get("fonte_" + campo) or "banco", outro=velho if vale else novo,
+                         outra_fonte=(d.get("fonte_" + campo) or "banco") if vale else fonte)
+                if x not in self.est["divergencias"]:
+                    self.est["divergencias"].append(x)
+                difere.append(dict(face=k, **x))
+            if vale:
+                d.update({campo: novo, "fonte_" + campo: f"{fonte} ({NOME_FONTE[tipo]})", "tipo_" + campo: tipo})
+                mudou.append(k)
+        return mudou, difere
+
+    def edificada(self, ids, precario=None, motivo="vista na imagem", fonte=None, nome=None, tipo=None):
+        """Marca faces como área edificada.
+
+        precario (1 Sim, 2 Não) e nome pedem fonte e tipo: "operador", "oficial" (IBGE, prefeitura), "carta" (carta antiga do Exército) ou "nao_oficial" (OpenStreetMap e outros).
+        Fonte de tipo mais fraco não troca valor de fonte mais forte: a divergência volta no retorno e vai para o relatório.
+        """
+        if (precario or nome) and (tipo not in FONTES or not fonte):
+            return dict(erro="Atributo pede fonte: fonte=\"IBGE 2022\", tipo=\"operador\", \"oficial\", \"carta\" ou \"nao_oficial\".")
         self._antes()
-        r = self._decide(ids, True, motivo=motivo, fonte=fonte, nome=nome)
+        r = self._decide(ids, True, motivo=motivo, fonte="imagem")
         if "erro" not in r:
-            if precario:
-                g = [self._faces()[i]["g"] for i in ([ids] if isinstance(ids, int) else ids)]
-                for d in self.est["decisoes"]:
-                    if any(x.contains(ponto(d["p"])) for x in g):
-                        d.update(precario=int(precario), fonte_precario=motivo)
+            self._fa, dif = None, []
+            for campo, valor in (("precario", precario and int(precario)), ("nome", nome)):
+                if valor:
+                    dif += self._atribui({i: valor for i in ([ids] if isinstance(ids, int) else ids)}, campo, fonte, tipo)[1]
+            if dif:
+                r["divergencias"] = dif
             self._guardar("edificada", faces=ids, motivo=motivo)
             r["furos_a_resolver"] = [x["centro"] for x in self._furos() if x["situacao"] != "aceito"][:10]
         return r
@@ -618,25 +665,39 @@ class Edificada(Comum):
             out.append(dict(centro=x["centro"], m2=round(x["g"].area()), faces={k: dict(ha=round(f[k]["m2"] / 1e4, 2), parte_edificada=round(parte[k], 2)) for k in x["faces"]}, ligadas=sorted(vistas - set(x["faces"]))))
         return dict(passagens=out, proximo="ver(centro=..., lado=400); sem construção: nao_edificada(faces, motivo), com delimitar() antes se só parte da face sai; com construção: justificar(centro, motivo)" if out else None)
 
-    def precario_da_fonte(self, camada, fonte):
-        """Marca assentamento precário nas faces cobertas em mais da metade pelos polígonos de uma camada (favelas do IBGE, prefeitura)."""
-        c, t = self._camada(camada), None
-        t = self._tr(c.crs(), self.est["crs"])
-        gs = []
-        for f in c.getFeatures():
-            g = QgsGeometry(f.geometry())
-            g.transform(t)
-            gs.append(g)
-        u, ids = G.une(gs), []
+    def precario_da_fonte(self, camada, fonte, tipo):
+        """Marca assentamento precário nas faces cobertas em mais da metade pelos polígonos de uma camada. A geometria dela não entra no banco.
+
+        tipo: "oficial" (IBGE, prefeitura), "carta" (carta antiga do Exército) ou "nao_oficial". A ordem de chamada não importa: vale a fonte mais forte.
+        Onde a fonte mais forte cobre a área e não traz assentamento, o Sim de uma mais fraca não vale; vira divergência, para o operador decidir.
+        """
+        if tipo not in FONTES or not fonte:
+            return dict(erro="Diga a fonte e o tipo: \"oficial\", \"carta\" ou \"nao_oficial\".")
+        if eh_osm(self._camada(camada)) and tipo != "nao_oficial":
+            return dict(erro="A camada vem do OpenStreetMap: tipo=\"nao_oficial\".")
+        parte = self._cobertura(camada, {k: x["g"] for k, x in self._faces().items() if x["v"] is True})
+        if not parte:
+            return dict(faces=[], aviso="A camada não tem polígonos perto da área: não diz nada sobre ela.")
         self._antes()
-        for k, x in self._faces().items():
-            if x["v"] is True and x["g"].intersection(u).area() > .5 * x["m2"]:
-                ids.append(k)
-        for d in self.est["decisoes"]:
-            if any(self._faces()[k]["g"].contains(ponto(d["p"])) for k in ids):
-                d.update(precario=SIM, fonte_precario=fonte)
-        self._guardar("precario_da_fonte", faces=ids, fonte=fonte)
-        return dict(faces=ids)
+        sim, resto = {k: SIM for k, x in parte.items() if x > .5}, {k: NAO for k, x in parte.items() if x <= .5}
+        fortes = [x for x in self.est["fontes"] if FONTES[x["tipo"]] < FONTES[tipo]]
+        barra = {k: next((x for x in fortes if k_dentro(x["sem"], self._faces()[k]["g"])), None) for k in sim}
+        dif = []
+        for k, x in barra.items():
+            if x and self._faces()[k].get("precario") != SIM:
+                d = dict(p=r1(dentro(self._faces()[k]["g"])), campo="precario", fica=NAO, fonte=x["fonte"], outro=SIM, outra_fonte=fonte)
+                if d not in self.est["divergencias"]:
+                    self.est["divergencias"].append(d)
+                dif.append(dict(face=k, **d))
+                del sim[k]
+        sem = [list(dentro(self._faces()[k]["g"])) for k in resto]
+        ids, d1 = self._atribui(sim, "precario", fonte, tipo)
+        # ausência só derruba o Sim de fonte mais fraca, nunca o de fonte de mesmo tipo
+        fracas = {k: NAO for k in resto if FONTES[tipo] < FONTES.get(self._faces()[k].get("tipo_precario") or ("carta" if self._faces()[k].get("precario") == SIM else "operador"))}
+        _, d2 = self._atribui(fracas, "precario", fonte, tipo, ausencia=True)
+        self.est["fontes"] = [x for x in self.est["fontes"] if (x["fonte"], x["tipo"]) != (fonte, tipo)] + [dict(fonte=fonte, tipo=tipo, camada=self._camada(camada).name(), sem=sem)]
+        self._guardar("precario_da_fonte", faces=ids, fonte=fonte, tipo=tipo)
+        return dict(faces=ids, divergencias=dif + d1 + d2)
 
     # ================================================================ telas
     def _feicoes(self):
@@ -701,7 +762,7 @@ class Edificada(Comum):
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
         lado = lado or 400
-        im = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        im = self._render(centro[0], centro[1], lado, px, [self._imagem()])
         vis = self._pinta(im, centro, lado, px, ids) if vetor else {}
         nome = f"vista_{janela}" if janela else f"vista_{int(centro[0])}_{int(centro[1])}_{int(lado)}"
         png, _ = self._tela(im, self._feicoes() if vetor else [], centro, lado, px, nome, ids)
@@ -716,7 +777,7 @@ class Edificada(Comum):
             return dict(erro="Página vazia.", paginas=math.ceil(len(itens) / n))
         im = QImage(colunas * px * 2, linhas * (px + 18), QImage.Format.Format_RGB32)
         im.fill(QColor("black"))
-        P, base = QPainter(im), self._camada(self.est["imagem"])
+        P, base = QPainter(im), self._imagem()
         for i, (t, c, lado) in enumerate(parte):
             ox, oy = (i % colunas) * px * 2, (i // colunas) * (px + 18) + 18
             q = self._render(c[0], c[1], lado, px, [base])
@@ -1034,9 +1095,12 @@ class Edificada(Comum):
                 return dict(erro=f"O QGIS recusou as feições em {n}.")
             c.endEditCommand()
             cont[n] = len(fs)
+        self.est["gravadas"] = novos
+        rot = self.rotinas_dsgtools(vertices)            # antes de salvar: a correção entra na mesma edição
+        extra = {i for i in (c.id() for x in "RFHO" for c in self._camadas_de(x)) if self._camada(i).name() in rot.get("vertices_postos", {})}
         vert = {self._camada(i).name(): q for i, q in postos.items()}
         if salvar:
-            for i in list(postos) + [self.est["destino"][n] for n in cont]:
+            for i in list(set(postos) | extra) + [self.est["destino"][n] for n in cont]:
                 c = self._camada(i)
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {c.name()}.", detalhe=c.commitErrors())
@@ -1044,7 +1108,9 @@ class Edificada(Comum):
         self._lim = None  # as vias podem ter ganhado vértices
         self._guardar("gravar", feicoes=cont, salvo=salvar, pendencias=pend)
         conf = self.conferir()
-        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+        if self._em_teste():
+            aviso = "Imagem só de teste: o que foi gravado não é produto. " + (aviso or "")
+        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_dsgtools=rot, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
 
     def _poligonos_do_banco(self):
         """cobter_area_edificada_a no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
@@ -1243,7 +1309,7 @@ class Edificada(Comum):
         self._antes()
         area, exc, cent = self._area(), {}, []
         perto = area.buffer(.5, 4)
-        self.est.update(delim={}, prox=1, decisoes=[], faces={}, prox_face=1, gravadas={}, furos_aceitos=[], justificados=[])
+        self.est.update(delim={}, prox=1, decisoes=[], faces={}, prox_face=1, gravadas={}, furos_aceitos=[], justificados=[], fontes=[], divergencias=[])
         for n in ("delimitador_area_edificada_l", "centroide_area_edificada_p"):
             c = self._camada(self.est["destino"][n])
             t = self._tr(c.crs(), self.est["crs"])
@@ -1327,7 +1393,7 @@ class Edificada(Comum):
             k = "precario" if a["nome"] == "assentamento_precario" else a["nome"]
             v = [x for x in l if x.get(k) is not None]
             val = collections.Counter((a.get("valores") or {}).get(str(x[k]), str(x[k])) for x in v)
-            fon = collections.Counter(x.get("fonte_precario") or ("valor inicial" if k == "precario" and x[k] == NAO else x.get("fonte")) for x in v)
+            fon = collections.Counter(x.get("fonte_" + k) or ("valor inicial" if k == "precario" and x[k] == NAO and x.get("fonte") != "banco" else "banco") for x in v)
             out.append(dict(camada="centroide_area_edificada_p", atributo=a["nome"], preenchidas=len(v), vazias=len(l) - len(v), valores=", ".join(f"{x} ({n})" for x, n in val.items()) or "-",
                             fontes=", ".join(f"{x}: {n}" for x, n in fon.items()) or "-"))
         return out
@@ -1355,7 +1421,7 @@ class Edificada(Comum):
     def relatorio(self):
         """relatorio.md na pasta de trabalho."""
         v, r, s = self.validar(False), self.resumo(), self.situacao()
-        t = ["# Relatório da extração de área edificada", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².',
+        t = ["# Relatório da extração de área edificada", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².', *self._texto_imagem(), "",
              f'Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', "", "## Resultado", "",
              f'- Área edificada: {dec(r["edificada_km2"], 2)} km², em {r["manchas"]} manchas.',
              f'- Quadras e outros pedaços fechados pelas linhas: {r["faces"]}; edificados: {r["quadras"]}. Centroides: {r["centroides"]}, ' + ("um por quadra." if self.est["por_quadra"] else "um por área; as quadras vizinhas de mesmos atributos estão unidas."),
@@ -1364,6 +1430,8 @@ class Edificada(Comum):
              "", "## Furos aceitos", ""] + ([f"- {m} m²: {q}" for m, q in r["furos_aceitos"]] or ["Nenhum."])
         t += ["", "## Atributos", "", "| Camada | Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|---|"]
         t += [f'| {x["camada"]} | {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
+        t += ["", "Ordem das fontes: operador, dado oficial, carta antiga do Exército, dado não oficial. A geometria é a da imagem.", "", "Divergências entre fontes:", ""]
+        t += [f'- {x["campo"]} em {r1(x["p"])}: ficou {x["fica"]} ({x["fonte"]}); {x["outra_fonte"]} indicava {x["outro"]}.' for x in self.est["divergencias"]] or ["Nenhuma."]
         t += ["", "## Faces que ficaram fora", ""]
         mot = collections.defaultdict(list)
         for k, x in self._faces().items():
@@ -1373,6 +1441,15 @@ class Edificada(Comum):
         t += ["", "## Delimitadores", "", "| Número | Metros | Origem | Motivo |", "|---|---|---|---|"] + [f'| L{k} | {comprimento(x["pts"]):.0f} | {x["origem"]} | {x["motivo"]} |' for k, x in self.est["delim"].items()]
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["tipo"]}: {x["descricao"]} em {x["centro"]}' for x in v["exemplos"]]
         t += [f'- Justificado em {r1(x["p"])}: {x["motivo"]}' for x in self.est["justificados"]]
+        q = self.est.get("rotinas")
+        t += ["", "## Rotinas finais do DSGTools", ""]
+        if q:
+            a, o = q["achados"], q["de_outras_subfases"]
+            t += [f'Achado e tratado na área: {a["geometrias_invalidas"]} geometrias inválidas ou com vértice duplicado e {a["vertices_nao_compartilhados"]} vértices não compartilhados.',
+                  f'Restam nas camadas de área edificada: {sum(map(len, q["invalidas_que_restam"].values()))} e {len(q["nao_compartilhados_que_restam"])}.',
+                  f'Só entre camadas de outras subfases, não corrigidos aqui: {sum(o["geometrias_invalidas"].values())} e {o["vertices_nao_compartilhados"]}. Junto da moldura, onde a linha sai da área: {q["junto_da_moldura"]}.'] + [f"- vértice não compartilhado em {p}" for p in q["nao_compartilhados_que_restam"]]
+        else:
+            t += ["**Não rodaram.** Ative o DSGTools e chame rotinas_dsgtools()."]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {x}" for k, x in self.est["vistas"].items() if x != "conferida"] or ["Nenhuma."])
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={str(z)[:120]}" for k, z in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:

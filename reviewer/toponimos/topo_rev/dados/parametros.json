@@ -117,6 +117,15 @@
   ["boundary", "aboriginal_lands", "O", "limite especial"], ["boundary", "protected_area", "O", "limite especial"], ["leisure", "nature_reserve", "O", "limite especial"],
   ["boundary", "administrative", "L", 11], ["landuse", "residential", "L", 8]
  ],
+ "aceitar_nome_so_do_osm": {
+  "valor": false,
+  "fonte": "escolha: nome que só o OpenStreetMap traz não entra no banco. Com true, criar() e identificar() aceitam o OpenStreetMap como fonte do nome, em último lugar; a posição continua sendo apontada na imagem"
+ },
+ "origem_da_fonte": {
+  "_leia": "Pedaço do rótulo da fonte -> origem. No nome e no tipo, a oficial vale mais que a carta antiga, e a carta antiga mais que as outras (diretriz do projeto). A posição é sempre a do lugar na imagem",
+  "oficial": ["ibge", "censo", "bngb", "ana", "dnit", "funai", "incra", "icmbio", "prefeitura", "diario oficial", "lei"],
+  "carta": ["carta", "dsg", "folha", "exercito"]
+ },
  "categorias": {
   "_leia": "Pedaço do texto da categoria na fonte (IBGE, FUNAI, prefeitura...) -> [classe, tipo]. Vale o primeiro que aparecer",
   "capital federal": ["L", 3], "capital": ["L", 2], "cidade": ["L", 1], "distrito estadual": ["L", 4], "vila": ["L", 4], "agrovila": ["L", 5], "núcleo urbano": ["L", 8], "regiões administrativas": ["L", 8], "núcleo": ["L", 5], "nucleo": ["L", 5], "povoado": ["L", 6], "lugarejo": ["L", 7],

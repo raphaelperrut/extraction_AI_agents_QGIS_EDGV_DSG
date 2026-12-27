@@ -78,11 +78,14 @@ def aberto(p):
 
 
 def desvio(p):
-    """Maior diferença para 90 graus entre os lados do anel, no sistema em que as coordenadas estão. Canto de 270 graus também serve."""
+    """Maior diferença para 90 graus entre os lados do anel, no sistema em que as coordenadas estão. Canto de 270 graus também serve, e vértice no meio de um lado reto (o compartilhado com a feição vizinha) não é canto."""
     p, d = aberto(p), 0.0
     for i in range(len(p)):
         a, b, c = p[i - 1], p[i], p[(i + 1) % len(p)]
-        t = abs(math.degrees(math.atan2(a[1] - b[1], a[0] - b[0]) - math.atan2(c[1] - b[1], c[0] - b[0]))) % 180
+        t = abs(math.degrees(math.atan2(a[1] - b[1], a[0] - b[0]) - math.atan2(c[1] - b[1], c[0] - b[0])))
+        if abs(t - 180) < .5:
+            continue
+        t %= 180
         d = max(d, abs(t - 90))
     return d
 

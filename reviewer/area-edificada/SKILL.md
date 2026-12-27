@@ -13,6 +13,10 @@ Você é o revisor. Encontra erros nos delimitadores, nos centroides e nos polí
 3. Não descarte sem olhar. Todo descarte leva motivo e vai para o relatório.
 4. Só registre como vista a janela que você abriu e olhou.
 5. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+6. **Imagem:** só arquivo local ou WMS que o operador abriu no projeto. Falta imagem? Pare e peça. Google Satellite e quadros XYZ da internet servem só para teste, quando o operador disser que é teste (`teste=True`).
+7. **Geometria** se julga pela imagem em uso. Diferença para carta antiga, dado oficial ou OpenStreetMap não é erro de geometria: olhe a imagem.
+8. **Atributo** segue a ordem das fontes: dado oficial (IBGE, DNIT, ANA, prefeitura), depois carta antiga do Exército, depois dado não oficial (OpenStreetMap, Google Buildings). O OpenStreetMap só serve para tirar dúvida.
+9. Não rode as rotinas de correção do DSGTools: isso é do executor.
 
 ## Como chamar
 
@@ -34,7 +38,7 @@ Código da feição: `L` delimitador e `C` centroide, seguidos do `fid`: `L12`, 
 ```python
 print(r.definir("delimitador_area_edificada_l", imagem="nome da camada", area="aux_moldura_a"))
 ```
-O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem: `r.imagem_google()`. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. O agente reconhece sozinho os dois jeitos de guardar a área edificada: quadras vizinhas unidas num polígono de `cobter_area_edificada_a`, com um centroide, ou um centroide em cada quadra. `verificar()` diz qual achou, em `centroide`. Se só há centroides, sem polígonos, ele trata como um por quadra: se quase tudo aparecer como furo, pergunte ao operador onde estão os polígonos. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...]}`. Sem elas, tudo parece furo: confira o retorno.
+O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem, pare e peça ao operador. Se o banco não tem camadas de revisão, `r.criar_camadas_revisao(caminho)`. O agente reconhece sozinho os dois jeitos de guardar a área edificada: quadras vizinhas unidas num polígono de `cobter_area_edificada_a`, com um centroide, ou um centroide em cada quadra. `verificar()` diz qual achou, em `centroide`. Se só há centroides, sem polígonos, ele trata como um por quadra: se quase tudo aparecer como furo, pergunte ao operador onde estão os polígonos. Se o projeto usa subfases, informe `subfase_id`. Se as linhas têm outro nome: `linhas={"R": ["minhas_vias"], "F": [...], "H": [...]}`. Sem elas, tudo parece furo: confira o retorno.
 
 **2. Regras.** `r.verificar()`: geometria, pontas, polígonos, centroides, furos, mínimos e atributos. O que é erro certo vira flag; o que depende de olhar vai para a triagem.
 
@@ -52,7 +56,10 @@ O centroide e as camadas de revisão do mesmo banco entram sozinhos. Sem imagem:
 
 Aponte com `r.apontar("texto", ponto=[px, py], vista="vista_B2", feicoes=["C74"])`, ou `linha=[[..], [..]]`, ou `area=[...]`, em pixels. A função recusa se a feição citada estiver a mais de 150 m do lugar: confira a janela. Depois `r.marcar_vista(["B2"])`.
 
-**6. Atributos.** `assentamento_precario` Sim (roxo na vista) só vale com fonte: se não há, pergunte na flag. Não proponha Sim pela aparência das casas.
+**6. Atributos.** `assentamento_precario` Sim (roxo na vista) só vale com fonte: se não há, pergunte na flag. Não proponha Sim pela aparência das casas. Se houver camadas de referência, passe todas; vale a mais forte, e a diferença vai para a triagem:
+```python
+r.conferir_fontes([("favelas", "IBGE 2022", "oficial"), ("vila_carta", "Carta MI 2566-1, 1985", "carta")])   # e "nao_oficial"
+```
 
 **7. Gravar.** `r.gravar_flags()` recusa enquanto houver triagem ou janela por ver. Se tiver de parar antes, use `mesmo_com_pendencias=True` e diga o que não foi visto. Regravar troca só as flags deste agente que ninguém tratou. O retorno traz `area_edificada_intacta`: tem de ser `True`.
 
@@ -77,6 +84,7 @@ Vão no campo `observacao`, com a feição.
 | P03, P04 | contorno que não segue as linhas; atributo diferente do centroide |
 | M01 | mancha isolada menor que 15.625 m² |
 | A01, A02, A03 | vazio, 9999 ou fora do domínio; contra a regra oficial; precário Sim isolado, a conferir |
+| F01 | `assentamento_precario` diferente da fonte mais forte, a conferir |
 | I01, I02 | quadra com construções fora da área edificada; quadra sem construção dentro dela |
 | I03, I04 | conjunto construído fora da mancha; vazio grande dentro dela |
 | I05, I06 | delimitador deixa casas fora; delimitador folgado |

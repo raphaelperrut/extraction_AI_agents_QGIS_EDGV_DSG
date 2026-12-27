@@ -14,7 +14,7 @@ import importlib.util  # noqa: E402
 _s = importlib.util.spec_from_file_location("cena_do_executor", os.path.join(sys.path[2], "testes", "teste_sintetico.py"))
 C = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(C)
-from qgis.core import QgsApplication, QgsProject, QgsVectorLayer  # noqa: E402
+from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsVectorLayer  # noqa: E402
 from erros_de_teste import conferir, plantar  # noqa: E402
 from inter_dsg import Intersecao  # noqa: E402
 from inter_rev import Revisor  # noqa: E402
@@ -32,7 +32,7 @@ def revisa(pasta, area, mede=True):
         r.medir()
         m = QgsVectorLayer("Point?crs=EPSG:4674&field=tipo:integer&field=nome:string", "cadastro vazio", "memory")
         QgsProject.instance().addMapLayer(m)
-        r.conferir_fontes(m.id(), "cadastro", "tipo", "nome")
+        r.conferir_fontes(m.id(), "nao_oficial", "cadastro", "tipo", "nome")
         QgsProject.instance().removeMapLayer(m)
     return r, v
 
@@ -79,11 +79,39 @@ def roda(p, modelo):
     return faltou
 
 
+def prioridade(p):
+    """A fonte oficial decide a dúvida; a que vale menos não contesta. OpenStreetMap e Google são recusados."""
+    area, _ = C.cena(p)
+    t = Intersecao(tempfile.mkdtemp())
+    t.definir(imagem="imagem", area=area)
+    t.criar_camadas()
+    t.cruzamentos()
+    C.resolve_tudo(t)
+    t.gravar(mesmo_com_pendencias=True, salvar=True)
+    r = Revisor(tempfile.mkdtemp())
+    g = QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}", "fundo", "wms")
+    QgsProject.instance().addMapLayer(g)
+    assert "erro" in r.definir(imagem=g.id(), area=area)
+    r.definir(imagem="imagem", area=area)
+    r.verificar()
+    C.fonte("cadastro", [(502, 100, 203, "Ponte Falsa", "Madeira")])
+    C.fonte("dnit", [(502, 100, 203, "Ponte do Rio Inventado", "Concreto")])
+    C.fonte("osm", [(502, 100, 203, "Ponte Falsa", "Madeira")])
+    q = dict(campo_tipo="tipo", campo_nome="nome", campo_material="material")
+    assert "erro" in r.conferir_fontes("osm", "nao_oficial", **q)
+    r.conferir_fontes("cadastro", "nao_oficial", **q)
+    assert sorted(a["campo"] for a in r.est["ap"] if a["cod"] == "F03") == ["material", "nome"]
+    r.conferir_fontes("dnit", "oficial", **q)
+    assert not [a for a in r.est["ap"] if a["cod"] == "F03"], r.est["ap"]
+    print("prioridade das fontes: tudo certo")
+
+
 if __name__ == "__main__":
     app = QgsApplication([], False)
     app.initQgis()
     p = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
     os.makedirs(p, exist_ok=True)
+    prioridade(p)
     f = [x for m in ("2.0", "1.4") for x in roda(p, m)]
     C.esvazia()
     sys.exit(bool(f))

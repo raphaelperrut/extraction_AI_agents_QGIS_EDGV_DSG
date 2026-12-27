@@ -644,14 +644,21 @@ class Checagens:
                 br = [QgsGeometry.fromWkt(t["wkt"]) for t in self.est["fontes"] if t["reg"] == "legal"]
         br = une(br) if br else A
         por = collections.defaultdict(list)
-        for t in self.est["fontes"]:
+        for t in sorted(self.est["fontes"], key=lambda t: t.get("ordem", 1)):  # a que manda mais fala primeiro
             por[t["fonte"], t["reg"], t.get("nivel"), t["classe"]].append(t)
         ditos, achados = set(), set()
         ruim = {z: une(self._ditas(z)) if self._ditas(z) else QgsGeometry() for z in ("legal", "especial")}
         for m in meus:
             m["aberto"] = any(f.get("aberta") and any(k in f["cs"] for k in m["ks"]) for fs in self.faces.values() for f in fs) or not ruim[m["reg"]].isEmpty() and ruim[m["reg"]].distance(m["g"]) < 1 or any(o is not m and o["reg"] == m["reg"] == "especial" and o["at"].get("nome") == m["at"].get("nome") for o in meus)
+        falou = {}  # (feição, atributo) -> ordem da fonte que já disse o valor
+
+        def fala(m, campo, t):
+            """Só a fonte que manda mais aponta o atributo; a de ordem abaixo cala."""
+            o = t.get("ordem", 1)
+            return falou.setdefault((m["ks"][0], campo), o) == o
         for (fonte, reg, n, classe), ts in por.items():
             for t in ts:
+                so_consulta = "" if t.get("ordem", 1) < 3 else " (fonte não oficial: só consulta, confira na oficial)"
                 g = QgsGeometry.fromWkt(t["wkt"]).intersection(A).intersection(br)
                 if g.area() < self._v("exterior_min_m2"):
                     continue
@@ -667,24 +674,26 @@ class Checagens:
                             continue
                         if ("F01", nucleo(t["nome"])) not in ditos:
                             ditos.add(("F01", nucleo(t["nome"])))
-                            self._ap_area("F01", "duvida", g, [], f"{t['nome']} está em {fonte} ({dec(g.area() / 1e4)} ha na área) e não no banco")
+                            self._ap_area("F01", "duvida", g, [], f"{t['nome']} está em {fonte} ({dec(g.area() / 1e4)} ha na área) e não no banco{so_consulta}")
                         continue
                 achados |= {id(m)} | {id(o) for o in viz if nucleo(o["at"].get("nome")) == nucleo(m["at"].get("nome"))}
                 p = self._lugar_de(m["ks"][0])
-                if pela_area or simples(t["nome"]) != simples(m["at"].get("nome")):
-                    self._um(ditos, "F03", p, m, f"nome é {m['at'].get('nome')} no banco e {t['nome']} em {fonte}", "nome")
-                if reg == "especial" and t.get("tipo") and m["tipo"] not in (t["tipo"], None):
+                if t["nome"] and fala(m, "nome", t) and (pela_area or simples(t["nome"]) != simples(m["at"].get("nome"))):
+                    self._um(ditos, "F03", p, m, f"nome é {m['at'].get('nome')} no banco e {t['nome']} em {fonte}{so_consulta}", "nome")
+                if reg == "especial" and t.get("tipo") and fala(m, "tipo", t) and m["tipo"] not in (t["tipo"], None):
                     self._um(ditos, "F04", p, m, f"tipo é {self._dom_tipo().get(str(m['tipo']), m['tipo'])} no banco e {self._dom_tipo().get(str(t['tipo']), t['tipo'])} em {fonte}", "tipo")
-                if t.get("geocodigo") and m["at"].get("geocodigo_ibge") != t["geocodigo"] and reg == "legal" and n > 1:
+                if t.get("geocodigo") and reg == "legal" and n > 1 and fala(m, "geocodigo", t) and m["at"].get("geocodigo_ibge") != t["geocodigo"] and reg == "legal" and n > 1:
                     self._um(ditos, "F05", p, m, f"geocodigo_ibge é {m['at'].get('geocodigo_ibge')} no banco e {t['geocodigo']} em {fonte}", "geocodigo_ibge")
                 if reg == "legal" and n == 3 and t.get("populacao") and t.get("geocodigo") == m["at"].get("geocodigo_ibge") and inteiro(m["at"].get("populacao")) != t["populacao"]:
                     self._um(ditos, "F07", p, m, f"populacao é {inteiro(m['at'].get('populacao')) or 'vazia'} no banco e {t['populacao']} em {t['populacao_fonte']}", "populacao")
-                if not m["aberto"]:
+                if not m["aberto"] and t.get("ordem", 1) < 3:  # traçado de fonte não oficial não acusa ninguém
                     self._deslocado(m, g, fonte, LIM, ditos)
         for fonte, classe in self.est["consultas"]:  # classe consultada e vazia também conta
             reg, n = ("legal", {"pais": 1, "uf": 2, "municipio": 3}[classe]) if classe in ("pais", "uf", "municipio") else ("especial", None)
             if fonte.startswith("ANA") and classe == "uc":
                 continue  # a ANA não publica APA
+            if fonte == "OpenStreetMap":
+                continue  # não estar no OSM não quer dizer nada
             for m in meus:
                 if m["reg"] != reg or m["nivel"] != n or id(m) in achados or simples(m["at"].get("nome")) == "brasil" or m["g"].area() < self._v("exterior_min_m2"):
                     continue

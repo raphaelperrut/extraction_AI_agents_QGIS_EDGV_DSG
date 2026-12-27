@@ -69,6 +69,16 @@ def chave(n):
     return "".join(x for x in unicodedata.normalize("NFD", str(n or "").lower()) if x.isalnum())
 
 
+NUMEROS = dict(zip("um dois tres quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove vinte".split(), range(1, 21)), uma=1, duas=2, catorze=14)
+
+
+def mesmo_nome(a, b):
+    """Iguais a menos de acento, caixa e número por extenso: "Rua 2" e "Rua Dois"."""
+    def c(n):
+        return [str(NUMEROS.get(x, int(x) if x.isdecimal() else x)) for x in map(chave, str(n or "").split())]
+    return chave(a) == chave(b) or c(a) == c(b)
+
+
 def forma(n, sigla=False):
     """Diz o que está fora do padrão no nome, ou None. Nome por extenso, iniciais maiúsculas, sem espaço sobrando.
 

@@ -10,6 +10,7 @@ import json
 import math
 import os
 import re
+import urllib.parse
 import uuid
 
 import numpy as np
@@ -37,6 +38,8 @@ TIPOS = {"p": "Point", "l": "LineString", "a": "Polygon"}
 def _json(nome):
     with open(os.path.join(AQUI, "dados", nome), encoding="utf-8") as f:
         return json.load(f)
+
+SEM_GOOGLE = "Imagem do Google só em teste. Na produção, use a ortoimagem local ou o WMS carregado no projeto."
 
 
 def _limpo(v):
@@ -128,22 +131,44 @@ class Revisor(Imagem, Fonte, Transportes):
         return self._prepara_area()[2].distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
     # ============================================================ preparo
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ (conferir os termos de uso para produção)."""
+    @staticmethod
+    def _do_google(c):
+        """A camada vem do Google? Olha o endereço e, se for um .xml ou .vrt local, o que ele aponta."""
+        s = urllib.parse.unquote(c.source())
+        arq = s.split("|")[0]
+        if arq.lower().endswith((".xml", ".vrt")) and os.path.isfile(arq):
+            with open(arq, encoding="utf-8", errors="ignore") as f:
+                s += f.read(200000)
+        return bool(re.search(r"https?://[^/\s]*(google|gstatic)", s, re.I))
+
+    def _imagem(self):
+        """A imagem em uso. Fora do modo de teste, a do Google é recusada."""
+        if not self.est["imagem"]:
+            raise ValueError("Falta a imagem: carregue no QGIS a ortoimagem local ou o WMS e informe em definir(imagem=...).")
+        c = self._camada(self.est["imagem"])
+        if self._do_google(c) and not self.est.get("teste"):
+            raise ValueError(SEM_GOOGLE)
+        return c
+
+    def imagem_google(self, teste=False):
+        """Só para teste e demonstração: carrega o Google Satellite. Na produção a imagem é a local ou o WMS do projeto."""
+        if not teste:
+            return dict(erro=SEM_GOOGLE)
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
-        self._guardar()
-        return dict(camada=c.id())
+        self.est.update(imagem=c.id(), teste=True)
+        self._guardar("imagem_google", teste=True)
+        return dict(camada=c.id(), aviso="Modo de teste: não use este resultado na produção.")
 
-    def definir(self, vias=CAMADA, imagem=None, area=None, subfase_id=None):
+    def definir(self, vias=CAMADA, imagem=None, area=None, subfase_id=None, teste=False):
         """Diz o que revisar.
 
         vias, imagem: nome ou id da camada. area: nome da camada de moldura (usa a seleção, se houver),
         [xmin, ymin, xmax, ymax] em graus, ou "tela". Com "tela" não há moldura: ponta na beirada da tela não é erro.
         subfase_id: número da subfase, se o projeto usar; vai para o campo da flag.
+        imagem: ortoimagem local ou WMS já carregado no projeto. Imagem do Google só com teste=True.
         """
         c = self._camada(vias)
         nomes = {f.name() for f in c.fields()}
@@ -154,8 +179,12 @@ class Revisor(Imagem, Fonte, Transportes):
         if c.id() != self.est["vias"] and c.source() != self.est.get("fonte"):
             self.est.update(ap=[], prox=1, vistas={}, atributos_vistos=[], revisao={})
         self.est.update(vias=c.id(), fonte=c.source(), modelo="2.0" if "limite_legal" in nomes else "1.4")
+        self.est["teste"] = bool(teste)
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            im = self._camada(imagem)
+            if self._do_google(im) and not teste:
+                return dict(erro=SEM_GOOGLE)
+            self.est["imagem"] = im.id()
         if subfase_id is not None:
             self.est["subfase"] = int(subfase_id)
         if area is not None:
@@ -269,6 +298,11 @@ class Revisor(Imagem, Fonte, Transportes):
                  descartados=sum(x["sit"] == "descartado" for x in ap), janelas=j["total"], janelas_por_ver=j["por_ver"],
                  outras=dict(collections.Counter(self.outras[k]["camada"] for k in self._outras_na_area())),
                  atributos_por_ver=len(self._todas() - set(self.est["atributos_vistos"])))
+        if not self.est["imagem"]:
+            s["falta_imagem"] = [x.name() for x in QgsProject.instance().mapLayers().values() if isinstance(x, QgsRasterLayer) and not self._do_google(x)] or \
+                "Nenhuma imagem no projeto: carregue a ortoimagem local ou o WMS."
+        if self.est.get("teste"):
+            s["modo"] = "teste"
         falta = [n for n in OUTRAS if n in self.transportes["camadas"] and n not in self.est.get("outras", {})]
         if falta:
             s["camadas_fora_do_projeto"] = falta
@@ -303,8 +337,8 @@ class Revisor(Imagem, Fonte, Transportes):
     def _entra(self, novos, familia):
         """Troca os apontamentos da família (letra do código) mantendo o que já foi decidido na triagem."""
         def ch(x):
-            c = self._centro(x)
-            return (x["cod"], tuple(sorted(x["vias"], key=ordem)), x.get("campo"), round(c[0] / 5), round(c[1] / 5))
+            c = x.get("c0") or self._centro(x)
+            return (x["cod"], x.get("fonte"), tuple(sorted(x["vias"], key=ordem)), x.get("campo"), round(c[0] / 5), round(c[1] / 5))
         familia = tuple(familia)   # letras ou códigos inteiros
         velhos = {ch(x): x for x in self.est["ap"] if x["cod"].startswith(familia) and x["origem"] == "regra"}
         self.est["ap"] = [x for x in self.est["ap"] if not x["cod"].startswith(familia) or x["origem"] != "regra"]
@@ -313,6 +347,8 @@ class Revisor(Imagem, Fonte, Transportes):
             x = dict(x, geom=[list(q) for q in x["geom"]] if x["tipo"] != "p" else list(x["geom"]), origem="regra")
             if v:
                 x.update(n=v["n"], sit=v["sit"], motivo=v.get("motivo"))
+                if v.get("c0"):   # desenhado por você sobre a imagem: fica o seu desenho
+                    x.update({k: v[k] for k in ("c0", "geom", "tipo", "desc")})
             else:
                 x.update(n=self.est["prox"], sit="flag" if x["grav"] == "erro" else "triar")
                 self.est["prox"] += 1
@@ -485,7 +521,7 @@ class Revisor(Imagem, Fonte, Transportes):
         tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
-        im = self._camada(self.est["imagem"])
+        im = self._imagem()
         for i, x in enumerate(lote):
             ox, oy = (i % colunas) * px, (i // colunas) * px
             c, lado = self._centro(x), 70.0
@@ -512,8 +548,20 @@ class Revisor(Imagem, Fonte, Transportes):
         self._guardar("confirmar" if sit == "flag" else "descartar", numeros=sorted(x["n"] for x in ach), motivo=motivo)
         return dict(alterados=len(ach), nao_achados=sorted(ns - {x["n"] for x in ach}), a_triar=len(self._abertos()))
 
-    def confirmar(self, ns, descricao=None):
-        """É erro: vira flag. descricao troca o texto, se você souber dizer melhor o que o corretor deve fazer."""
+    def confirmar(self, ns, descricao=None, linha=None, vista=None):
+        """É erro: vira flag. descricao troca o texto, se você souber dizer melhor o que o corretor deve fazer.
+
+        linha: para uma via ou duto que falta, o traço que VOCÊ desenhou sobre a imagem, em pixels da vista (ou UTM, sem vista).
+        O que veio do OpenStreetMap só marca um retângulo; a geometria dele nunca vai para a flag.
+        """
+        if linha is not None:
+            x = [y for y in self.est["ap"] if y["n"] == ns]
+            if len(x) != 1 or x[0]["cod"] not in ("F01", "F05") or len(linha) < 2:
+                return dict(erro="linha vale para um apontamento F01 ou F05 por vez, com pelo menos dois pontos.")
+            g = [list(self._coord(q, vista)) for q in linha]
+            if not any(self._dentro(q) or self._borda(q) < 1 for q in g):
+                return dict(erro="Fora da área de revisão.")
+            x[0].update(c0=x[0].get("c0") or list(self._centro(x[0])), geom=g, tipo="l")
         r = self._decide(ns, "flag", "conferido na imagem")
         if descricao:
             for x in self.est["ap"]:
@@ -584,7 +632,7 @@ class Revisor(Imagem, Fonte, Transportes):
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
         lado = lado or self.est.get("lado", 300.0)
-        tot = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        tot = self._render(centro[0], centro[1], lado, px, [self._imagem()])
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
         dentro = self._desenha(P, centro, lado, px, ids=ids) if vetor else []
@@ -629,8 +677,9 @@ class Revisor(Imagem, Fonte, Transportes):
         l = sorted(ids or self._todas(), key=lambda f: (isinstance(f, str), "" if isinstance(f, str) else str(self.vias[f]["at"].get("nome")), ordem(f)))
         k = colunas * linhas
         lote = l[(pagina - 1) * k: pagina * k]
-        im = self._camada(self.est["imagem"])
+        im = self._imagem()
         tot = QImage(px * colunas, px * max(1, math.ceil(len(lote) / colunas)), QImage.Format.Format_RGB32)
+        tot.fill(QColor("black"))
         P = QPainter(tot)
         P.setFont(QFont("Arial", 9, QFont.Weight.Bold))
         for i, f in enumerate(lote):
@@ -668,6 +717,8 @@ class Revisor(Imagem, Fonte, Transportes):
         for x in self.est["ap"]:
             if x["sit"] == "descartado" or x["sit"] == "triar" and self._chave(x) in ja:
                 continue
+            if x["sit"] == "triar" and x.get("peso") == 3:
+                continue  # diferença com fonte não oficial, sem ninguém olhar a imagem, não é erro: fica só no relatório
             if x["cod"] == "F02" and any(y["cod"] == "R09" and y["vias"] == x["vias"] for y in self.est["ap"]):
                 continue
             if x["cod"] == "R06" and (any(C.projeta(x["geom"], g)[0] < 25 for g in faltam) or any(math.dist(x["geom"], q) < 25 for q in soltas)):
@@ -678,7 +729,7 @@ class Revisor(Imagem, Fonte, Transportes):
             else:
                 out.append((x["tipo"], x["geom"], [x], duvida))
         for (_, duvida), l in por.items():
-            l.sort(key=lambda x: x["cod"])
+            l.sort(key=lambda x: (x["cod"], x.get("peso", 0)))
             campos, ficam = set(), []
             for x in l:  # um texto por atributo: a regra vem antes da comparação
                 if x["campo"] not in campos or x["origem"] == "olho":
@@ -699,6 +750,7 @@ class Revisor(Imagem, Fonte, Transportes):
 
         Regravar troca só as flags deste agente que o corretor ainda não tocou. Não mexe em flag de outra pessoa.
         """
+        self._imagem()   # sem imagem permitida não há revisão
         s = self.situacao()
         pend = {k: s[k] for k in ("a_triar", "janelas_por_ver", "atributos_por_ver") if s[k]}
         if pend and not mesmo_com_pendencias:
@@ -771,15 +823,18 @@ class Revisor(Imagem, Fonte, Transportes):
              f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}.',
              f'Vias revisadas: {s["vias"]}, {s["km"]:.2f} km'.replace(".", ",") + f'. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}. '
              f'Trechos com atributos comparados à imagem: {s["vias"] - s["atributos_por_ver"]} de {s["vias"]}.',
-             "A camada de vias não foi alterada pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Via | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
+             "A camada de vias não foi alterada pelo revisor.", "", "## Imagem e fontes", "", *self._texto_fontes(), "", "## Flags", "", "| Nº | Camada | Código | Via | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
         como = lambda x: "visto na imagem" if x["origem"] == "olho" else "regra" if x["grav"] == "erro" else "indicado por regra, conferido na imagem" if x["sit"] == "flag" else "regra, sem conferência"
         for x in ap:
-            if x["sit"] != "descartado":
+            if x["sit"] != "descartado" and not (x["sit"] == "triar" and x.get("peso") == 3):
                 d = x["desc"].replace("|", "/")
                 t.append(f'| {x["n"]} | aux_revisao_{x["tipo"]} | {x["cod"]} | {", ".join(map(str, x["vias"][:8]))} | {"Confirmar: " if x["sit"] == "triar" else ""}{d} | {como(x)} |')
         fora = [x for x in ap if x["sit"] == "descartado"]
         t += ["", "Erros de atributo da mesma via ficam juntos num ponto só na camada.", "", "## Indicações descartadas", ""]
         t += [f'- {x["cod"]}, via {", ".join(map(str, x["vias"][:4])) or "-"}: {x["desc"]}. Motivo: {x["motivo"]}' for x in fora] or ["Nenhuma."]
+        soltas = [x for x in ap if x["sit"] == "triar" and x.get("peso") == 3]
+        if soltas:
+            t += ["", "## Diferenças com fonte não oficial, não conferidas (sem flag)", ""] + [f'- {", ".join(map(str, x["vias"][:8])) or "-"}: {x["desc"]}' for x in soltas]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferida"] or ["Nenhuma."])
         with open(self._arq("relatorio_revisao.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")

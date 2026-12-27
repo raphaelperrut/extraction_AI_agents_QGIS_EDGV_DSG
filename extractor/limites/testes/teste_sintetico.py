@@ -2,11 +2,13 @@
 """Teste sem internet: cena inventada com fronteira num rio, divisa numa via e numa cerca, unidades de conservação e terras indígenas que se sobrepõem, área sem dados do operador e pontos de controle, na EDGV Topo 2.0 e na 1.4.
 
 Rode com o Python do QGIS 4: python testes/teste_sintetico.py [pasta de saída]
+Com a variável DSGTOOLS apontando para a pasta que contém o complemento DsgTools, testa também a conferência final com as rotinas dele.
 """
 import math
 import os
 import sys
 import tempfile
+import types
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -117,6 +119,10 @@ def cena(pasta, modelo="2.0"):
     return [a.x(), a.y(), b.x(), b.y()], arq
 
 
+def inteiro_ou(v):
+    return None if v is None or v == NULL else int(v)
+
+
 def tabela(nome, *campos):
     return sorted(tuple(None if f[a] == NULL else f[a] for a in campos) for f in QgsProject.instance().mapLayersByName(nome)[0].getFeatures())
 
@@ -161,7 +167,7 @@ def executa(t, area):
     assert not t.prerequisitos().get("drenagem") is None
     if t.novo:  # sem rede a população fica vazia, com aviso; com a rede de volta, censo() a preenche
         type(t)._censo_ibge = sem_rede
-        assert "não obtida" in certo(t.fontes(camada="municipios", classe="municipio"))["populacao"]
+        assert "não obtida" in certo(t.fontes(camada="municipios", classe="municipio", origem="oficial"))["populacao"]
         assert not any(x["populacao"] for x in t.est["T"].values())
         type(t)._censo_ibge = censo_falso
         t.aceitar([k for k, x in t.est["T"].items() if x["nivel"] == 3])
@@ -169,9 +175,9 @@ def executa(t, area):
         assert certo(t.censo())["mudou"] and not certo(t.censo())["mudou"]
         assert all(x["populacao"] == 10000 + int(x["geocodigo"][-4:]) for x in t.est["T"].values() if x["nivel"] == 3)
     else:
-        certo(t.fontes(camada="municipios", classe="municipio"))
-    certo(t.fontes(camada="conservacao", classe="uc"))
-    certo(t.fontes(camada="indigenas", classe="ti"))
+        certo(t.fontes(camada="municipios", classe="municipio", origem="oficial"))
+    certo(t.fontes(camada="conservacao", classe="uc", origem="oficial"))
+    certo(t.fontes(camada="indigenas", classe="ti", origem="oficial"))
     x = list(t.est["X"])
     assert len(x) == 1, t.est["X"]
     assert t.validar()["erros"]["região sem definição"] == 1
@@ -187,7 +193,56 @@ def executa(t, area):
     certo(t.marcar_vistos(list(t.est["P"])))
 
 
-def roda(pasta, modelo):
+def liga_dsgtools(pasta):
+    """Carrega só os algoritmos do DSGTools, sem a interface."""
+    plug = os.path.join(os.path.dirname(os.path.abspath(sys.modules["qgis"].__file__)), "..", "plugins")
+    sys.path[:0] = [pasta, plug]
+    from processing.core.Processing import Processing
+    Processing.initialize()
+    m = types.ModuleType("DsgTools")
+    m.__path__ = [os.path.join(pasta, "DsgTools")]
+    sys.modules["DsgTools"], sys.modules["DsgTools.resources"] = m, types.ModuleType("DsgTools.resources")
+    from DsgTools.core.DSGToolsProcessingAlgs.dsgtoolsProcessingAlgorithmProvider import DSGToolsProcessingAlgorithmProvider
+    pr = DSGToolsProcessingAlgorithmProvider()
+    QgsApplication.processingRegistry().addProvider(pr)
+    return pr
+
+
+def diretrizes(pasta):
+    """Imagem do sistema, ordem das fontes e OpenStreetMap só para consulta."""
+    area, _ = cena(pasta)
+    t = Limites(tempfile.mkdtemp())
+    assert "erro" in t.imagem_google()
+    g = QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}", "satelite", "wms")
+    QgsProject.instance().addMapLayer(g)
+    assert "erro" in t.definir(imagem="satelite", area=area)
+    certo(t.definir(imagem="imagem", area=area))
+    certo(t.criar_camadas())
+    type(t)._censo_ibge = censo_falso
+    # a mesma terra indígena em três fontes, em qualquer ordem: ficam os atributos da mais bem colocada
+    TI = INDIGENAS[0][0]
+    for i, (nome, fase) in enumerate((("Rio Claro Oficial", "Declarada"), ("Rio Claro da Carta", "Delimitada"), ("Rio Claro de Outro", "Delimitada"))):
+        camada(f"f{i + 1}", "Polygon", [("terrai_nom", S), ("fase_ti", S)], [(desloca(TI, 3 * i), dict(terrai_nom=nome, fase_ti=fase))])
+    for ordem in ((1, 2, 3), (3, 2, 1), (2, 3, 1)):
+        u = Limites(tempfile.mkdtemp())
+        certo(u.definir(imagem="imagem", area=area))
+        for i in ordem:
+            certo(u.fontes(camada=f"f{i}", classe="ti", origem=("oficial", "carta", "outra")[i - 1]))
+        x = [x for x in u.est["T"].values() if x["reg"] == "especial" and x["sit"] != "fora"]
+        assert len(x) == 1 and "Oficial" in x[0]["nome"], (ordem, x)
+        k = next(k for k, y in u.est["T"].items() if y is x[0])
+        assert "erro" in u.identificar(k, nome="Outro nome", fonte="sítio qualquer", origem="outra")
+        assert "erro" in u.identificar(k, nome="Outro nome")
+    assert "erro" in u.fontes(camada="f1", classe="ti"), "aceitou fonte sem origem"
+    # OpenStreetMap: não entra como fonte nem como cópia
+    camada("osm_limites", "Polygon", [("terrai_nom", S), ("osm_id", S)], [(TI, dict(terrai_nom="Rio Claro", osm_id="1"))])
+    assert "erro" in t.fontes("osm") and "erro" in t.fontes(camada="osm_limites", classe="ti", origem="outra")
+    t.est["osm"] = [dict(nome="Parque Inventado", wkt=QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in lugar(*(PARQUE + PARQUE[:1]))]]).asWkt(1))]
+    assert "erro" in t.novo_territorio(2, "Parque Inventado", "imagem", lugar(*PARQUE), origem="operador"), "aceitou os vértices do OSM"
+    assert not t.est["T"]
+
+
+def roda(pasta, modelo, dsg=False):
     novo = modelo == "2.0"
     area, arq = cena(pasta, modelo)
     t = Limites(tempfile.mkdtemp())
@@ -201,7 +256,22 @@ def roda(pasta, modelo):
     assert not graves, v
     g = certo(t.gravar(mesmo_com_pendencias=True, salvar=True))
     assert g["conferencia"]["ok"], g
-    assert not certo(t.gravar(mesmo_com_pendencias=True, salvar=True))["o_que_mudou"], "regravar mexeu no banco"
+    if dsg:
+        d = g["dsgtools"]
+        assert d["feita"] and d["antes"]["vertices_nao_compartilhados"] and not any(d["depois"].values()), d
+        print("  DSGTools:", d["antes"], "->", d["depois"], d["corrigido"])
+        # estraga de propósito e corrige de novo
+        for nome, muda in (("infra_via_deslocamento_l", lambda l: l[:2] + l[1:]), ("elemnat_trecho_drenagem_l", lambda l: l[:-1] + l[-1:] * 2)):
+            c = QgsProject.instance().mapLayersByName(nome)[0]
+            f = max(c.getFeatures(), key=lambda f: f.geometry().length() if inteiro_ou(f["limite_legal"] if novo else 1) in (1, 3) else 0)
+            c.dataProvider().changeGeometryValues({f.id(): QgsGeometry.fromMultiPolylineXY([muda(f.geometry().asMultiPolyline()[0])])})
+        d = certo(t.rotinas_dsgtools(salvar=True))
+        assert d["feita"] and d["antes"]["geometrias_invalidas"] and not any(d["depois"].values()), d
+        print("  estragado:", d["antes"], "->", d["depois"], d["corrigido"])
+    else:
+        assert not g["dsgtools"]["feita"] and "NÃO" in g["dsgtools"]["aviso"]
+    m = certo(t.gravar(mesmo_com_pendencias=True, salvar=True))["o_que_mudou"]
+    assert not m, ("regravar mexeu no banco", m)
     esp = tabela("centroide_limite_especial_p", "nome", "tipo")
     assert {x[0] for x in esp} == {"Parque Estadual das Antas", "Terra Indígena Rio Claro"} and {x[1] for x in esp} == {2, 32}, esp
     assert {x[0] for x in tabela("llp_limite_especial_a", "nome")} == {"Parque Estadual das Antas", "Terra Indígena Rio Claro", "Terra Indígena Rio Escuro"}  # a do mesmo tipo vai direto
@@ -246,7 +316,7 @@ def roda(pasta, modelo):
     certo(c.carregar_do_destino())
     fl = c.flags()["flags"]
     assert len(fl) == 1, fl
-    k = next((k for k, x in c.est["T"].items() if x["reg"] == "especial" and x["tipo"] == 32), None) or certo(c.novo_territorio(32, "Parque Estadual das Antas", "banco", [[q.x() + a, q.y() + b] for a, b in ((-5, -5), (5, -5), (5, 5))]))["id"]
+    k = next((k for k, x in c.est["T"].items() if x["reg"] == "especial" and x["tipo"] == 32), None) or certo(c.novo_territorio(32, "Parque Estadual das Antas", "banco", [[q.x() + a, q.y() + b] for a, b in ((-5, -5), (5, -5), (5, 5))], origem="operador"))["id"]
     certo(c.face([[q.x(), q.y()]], k))
     certo(c.gravar(mesmo_com_pendencias=True, salvar=True))
     assert certo(c.fechar_flag("aux_revisao_p", fl[0]["fid"], "Centroide reposto"))["fechado"]
@@ -264,7 +334,7 @@ def costa(pasta):
     lay = QgsProject.instance().mapLayersByName("elemnat_trecho_drenagem_l")[0]
     lay.dataProvider().truncate()
     certo(t.criar_camadas())
-    certo(t.fontes(camada="municipios", classe="municipio"))
+    certo(t.fontes(camada="municipios", classe="municipio", origem="oficial"))
     certo(t.exterior("X1", mar=True))
     certo(t.aceitar())
     certo(t.limites())
@@ -288,9 +358,12 @@ if __name__ == "__main__":
     app.initQgis()
     p = sys.argv[1] if len(sys.argv) > 1 else tempfile.mkdtemp()
     os.makedirs(p, exist_ok=True)
-    roda(p, "2.0")
+    pr = liga_dsgtools(os.environ["DSGTOOLS"]) if os.environ.get("DSGTOOLS") else None
+    diretrizes(p)
+    print("Imagem, ordem das fontes e OSM: certo")
+    roda(p, "2.0", bool(pr))
     print("Topo 2.0: certo")
-    roda(p, "1.4")
+    roda(p, "1.4", bool(pr))
     print("Topo 1.4: certo")
     costa(p)
     print("Costa, desfazer, traçar e apagar: certo")

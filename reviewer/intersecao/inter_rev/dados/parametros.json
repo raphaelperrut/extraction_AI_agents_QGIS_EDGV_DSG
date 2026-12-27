@@ -53,6 +53,10 @@
   "valor": 0.5,
   "fonte": "escolha: distância até a qual a obra está em cima da via ou do rio"
  },
+ "consulta_osm_m": {
+  "valor": 60,
+  "fonte": "escolha: raio da consulta ao OpenStreetMap em volta do lugar em dúvida"
+ },
  "fonte_perto_m": {
   "valor": 25,
   "fonte": "escolha: distância entre a obra da fonte externa e o cruzamento do banco"

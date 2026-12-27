@@ -10,7 +10,7 @@ from qgis.PyQt.QtCore import QMetaType
 
 from . import faces as G
 from . import imagem as V
-from .base import Tarefa, matriz
+from .base import Tarefa, eh_osm, matriz
 from .faces import comprimento, linha, partes_linha, ponto
 
 TIPO = dict(varchar=QMetaType.Type.QString, smallint=QMetaType.Type.Int, integer=QMetaType.Type.Int)
@@ -30,7 +30,28 @@ class Comum(Tarefa):
 
     def _camadas_de(self, letra):
         nomes = (self.est["camadas_limite"] or {}).get(letra) or self.par["linhas"][letra]
-        return [c for n in nomes for c in QgsProject.instance().mapLayersByName(n) if c.isValid()]
+        l = [c for n in nomes for c in QgsProject.instance().mapLayersByName(n) if c.isValid()]
+        for c in l:
+            if eh_osm(c):
+                raise ValueError(f"{c.name()} vem do OpenStreetMap, que não pode servir de limite: a geometria dele não se copia. Use as {NOMES[letra]} extraídas sobre a imagem.")
+        return l
+
+    def _cobertura(self, camada, faces):
+        """{chave: parte coberta} pelos polígonos da camada; vazio se a camada não chega à área. faces: {chave: geometria}."""
+        c = self._camada(camada)
+        t, gs = self._tr(c.crs(), self.est["crs"]), []
+        for f in c.getFeatures():
+            if f.hasGeometry():
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                gs.append(g)
+        if not gs or not self._area().boundingBox().intersects(t.transformBoundingBox(c.extent())):
+            return {}
+        perto = [g for g in gs if self._motor.intersects(g.constGet())]
+        if not perto:
+            return {k: 0.0 for k in faces}
+        u = G.une(perto)
+        return {k: g.intersection(u).area() / max(g.area(), .01) for k, g in faces.items()}
 
     def _limites(self):
         """[(letra, pontos)] das linhas que já existem, cortadas na área."""
@@ -74,17 +95,16 @@ class Comum(Tarefa):
     def _indicio(self):
         """Grade de 5 m com o indício de telhado (0 a 1), calculada uma vez por imagem e área."""
         arq, meta = self._arq("indicio.npy"), self.est.get("indicio")
+        im = self._imagem()
         chave = [self.est["imagem"], self.est["area"]]
         if meta and meta["chave"] == chave and os.path.exists(arq):
             return np.load(arq), meta["x0"], meta["y1"]
-        if not self.est["imagem"]:
-            raise ValueError("Diga a imagem em definir(imagem=...) ou chame imagem_google().")
         cel, lado, px = V.CELULA, 1000.0, 2000
         b = self._area().boundingBox().buffered(60)
         x0, y1 = math.floor(b.xMinimum() / cel) * cel, math.ceil(b.yMaximum() / cel) * cel
         nx, ny = math.ceil((b.xMaximum() - x0) / lado), math.ceil((y1 - b.yMinimum()) / lado)
         k = int(lado / cel)
-        g, im = np.zeros((ny * k, nx * k), np.float32), self._camada(self.est["imagem"])
+        g = np.zeros((ny * k, nx * k), np.float32)
         for j in range(ny):
             for i in range(nx):
                 c = (x0 + (i + .5) * lado, y1 - (j + .5) * lado)

@@ -38,6 +38,16 @@ TIPOS_ESPECIAIS = (
     (r"floresta (nacional|estadual|municipal|extrativista)|\bflo(na|ta)\b|\bfloresta\b", 26), (r"desenvolvimento sustentavel|\brds\b", 27), (r"extrativista|\bresex\b", 28), (r"reserva de fauna|\brefau\b", 29),
     (r"estacao ecologica|\besec\b", 31), (r"\bparque\b|\bparna\b", 32), (r"monumento natural|\bmona(t)?\b", 33), (r"reserva biologica|\brebio\b", 34), (r"refugio (de|da) vida|\brevis\b|\brvs\b", 35),
     (r"militar|batalhao|quartel|exercito|marinha|aeronautica|base aerea|tiro de guerra|\bbtl\b|regimento|brigada", 36))
+OFICIAL, CARTA, OUTRA = 1, 2, 3  # quem manda nos atributos: órgão oficial, depois carta antiga do Exército, depois o resto
+ORIGENS = {"oficial": OFICIAL, "carta": CARTA, "outra": OUTRA}
+NOME_ORIGEM = {OFICIAL: "oficial", CARTA: "carta antiga", OUTRA: "não oficial"}
+DISPUTADOS = ("nome", "tipo", "geocodigo", "uf", "populacao", "situacao")
+
+
+def e_osm(*textos):
+    return any(re.search(r"\bosm\b|_osm|osm_|openstreetmap|geofabrik|overpass", str(t or "").lower()) for t in textos)
+
+
 PREFIXO = {2: "Terra Indígena"}
 # campos conhecidos das bases públicas brasileiras
 CAMPOS = dict(nome=("nm_mun", "mun_nm", "nm_municip", "nm_uf", "nm_estado", "ufd_nm", "tin_nm", "terrai_nom", "terrai_nome", "unc_nm", "nome_uc", "nomeuc", "nome_uc1", "nome_projeto", "nome_proje", "nm_comunid", "nm_comunidade", "nome", "name", "nm"),
@@ -415,6 +425,11 @@ class Comum(Tarefa):
                 out.append(self._territorio(classe, at, g, rotulo or c.name(), campos, tipo))
                 out[-1]["ref"] = out[-1]["ref"] or str(f.id())
         return out
+
+    @staticmethod
+    def _origem(origem):
+        """'oficial', 'carta' ou 'outra' -> 1, 2 ou 3; None se não disser."""
+        return ORIGENS.get(origem)
 
     def _wfs(self, url, nome):
         """Abre uma camada de um WFS (IBGE, FUNAI, ICMBio, INDE) no projeto, só na caixa da área."""

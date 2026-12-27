@@ -1,8 +1,17 @@
 # Agente revisor da Interseção de hidrografia com transporte
 
-Versão 0.1.0, 26/12/2026. Em teste.
+Versão 0.2.0, 27/12/2026. Em teste.
 
 Agente de IA que revisa pontes, galerias/bueiros, vaus, túneis sob a água, vias sobre barragem e passagens em nível na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Refaz por conta própria a lista de cruzamentos e confere obra que falta ou sobra, pontas, divisão das linhas, vértice comum, atributos, fontes e o que a imagem mostra. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: o agente o recusa, a não ser que o operador diga que é teste, e o relatório registra isso.
+- **Geometria:** é sempre a da imagem em uso. O lugar da obra não se confere com fonte.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (DNIT, IBGE, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais. Quando discordam, vale a primeira, e a flag diz qual foi.
+- **OpenStreetMap:** evitado, por causa da licença. Só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, e diferença com ele não é erro: é motivo para olhar a imagem de novo.
+
+O revisor não roda as rotinas do DSGTools: elas são do executor, que é quem modifica o banco.
 
 ## Conteúdo
 
@@ -50,7 +59,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Cópias de três bancos do agente executor, com erros sorteados. O agente revisou sem abrir o gabarito.
+Números da **versão 0.1.0**, que lia o OpenStreetMap. Cópias de três bancos do agente executor, com erros sorteados. O agente revisou sem abrir o gabarito.
 
 | Área | Cruzamentos | Erros plantados | Achados | Flags |
 |---|---|---|---|---|
@@ -66,6 +75,8 @@ Cópias de três bancos do agente executor, com erros sorteados. O agente reviso
 - Em três bancos sem erro plantado (101 cruzamentos): 0 erro de regra e 25 suspeitas para olhar.
 - **Tempo de máquina:** de 2 a 6 segundos por área, com a imagem já baixada. O tempo da IA olhando não foi medido.
 
+**Versão 0.2.0:** nas mesmas três cópias, sem OpenStreetMap e sem fonte nenhuma, saíram de novo todas as 43 indicações de regra da 0.1.0, e os três nomes sem apoio foram para a triagem. A parte que depende de a IA olhar não foi repetida, porque o gabarito já era conhecido.
+
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu as áreas; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros, e a medida é otimista.
 
 ## Limites
@@ -78,4 +89,4 @@ Cópias de três bancos do agente executor, com erros sorteados. O agente reviso
 
 - EDGV Topo 2.0 v1.1.0 e Topo 1.4.7 (`dsgoficial/modelagens`, Apache 2.0); regras de atributação e fluxo de `dsgoficial/configuracoes_producao` (MIT, 1º Centro de Geoinformação); ET-ADGV 3.0. Escolhas nossas em `inter_rev/dados/parametros.json`.
 - Este código: GPL 3 (`LICENSE`).
-- OpenStreetMap: © colaboradores, ODbL. Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.
+- OpenStreetMap: © colaboradores, ODbL; só consultado para tirar dúvida. Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só para teste e exemplo; na produção, imagem local ou WMS do projeto.

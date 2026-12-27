@@ -1,6 +1,6 @@
 # Agente executor de Limite especial e legal, com área sem dados
 
-Versão 0.1.1, 26/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
 Agente de IA que extrai, na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto: **limite legal** (internacional, estadual, municipal), **limite especial** (unidade de conservação, terra indígena, quilombola, assentamento, área militar), **área sem dados** e **ponto de controle**. Também atua como corretor das flags do revisor.
 
@@ -10,6 +10,16 @@ O programa lê as fontes oficiais, traça cada divisa uma vez, no nível mais al
 
 - **Fora do Brasil:** o agente delimita sozinho, a partir do limite internacional. Se a carta mapeia o rio da fronteira inteiro, começa na margem de lá (`sem_dados="margem"`).
 - **Demais casos** (sem imagem, nuvem, área não mapeada, acesso proibido): o operador delimita, com um desenho ou uma camada. O agente só sugere manchas sem imagem.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+- **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam.
+
+Nesta subfase, o traçado legal vem da fonte oficial, e a imagem diz qual feição ele acompanha. O relatório traz a fonte de cada atributo.
 
 ## Onde cada coisa é gravada
 
@@ -44,13 +54,13 @@ A Topo 1.4 não tem limite municipal.
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/limites` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado: o agente roda os algoritmos dele para construir os polígonos e comparar com os seus.
+5. Instale o **DSGTools** (testado o 5.4.1). Sem ele o agente grava, mas avisa que a conferência final não foi feita.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
 ## Usar
 
-Antes desta etapa vêm hidrografia, via de deslocamento e ferrovia. Abra no QGIS o projeto com elas, a imagem e a moldura e peça, por exemplo:
+Antes desta etapa vêm hidrografia, via de deslocamento e ferrovia. Abra no QGIS o projeto com elas, a imagem (arquivo local ou WMS) e a moldura e peça, por exemplo:
 
 > Use o agente limites. Extraia limites e área sem dados na moldura selecionada, com a imagem "Ortoimagem". As UCs estaduais estão na camada "ucs_estado". Pasta de trabalho: C:\trabalho\folha1_limites.
 
@@ -64,8 +74,8 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, 
 |---|---|---|
 | ANA/SNIRH, pela internet | municípios do IBGE (base 1:250.000), UCs do ICMBio, terras indígenas da FUNAI | APA |
 | API do IBGE, pela internet | população do Censo 2022, pelo geocódigo | sem rede, fica vazia, com aviso |
-| OpenStreetMap, pela internet | APA, área militar, país vizinho, costa, marcos | completude: depende do lugar |
-| Camada do projeto ou WFS | o que você tiver | - |
+| Camada do projeto ou WFS | o que você tiver: dado de órgão, carta antiga | você diz se é oficial, carta ou outra |
+| OpenStreetMap | **só consulta**: aponta o que pode estar faltando | não entra no banco |
 
 A camada da ANA também traz população, mas é uma estimativa antiga (os valores batem com a de 2014): o agente não a usa.
 
@@ -75,24 +85,31 @@ A camada da ANA também traz população, mas é uma estimativa antiga (os valor
 
 - Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino. Regras de atributação de `dsgoficial/configuracoes_producao`.
 - A ET-ADGV não dá tamanho mínimo para limites. Pedaço menor que 1 mm² na carta (625 m²) é apontado, porque costuma ser fresta entre duas linhas.
-- Escolhas nossas, em `lim_dsg/dados/parametros.json`: até onde a linha da fonte pode estar da feição que ela acompanha (125 m para município, 60 m para UC, 50 m para terra indígena, 40 m para o OpenStreetMap).
+- Escolhas nossas, em `lim_dsg/dados/parametros.json`: até onde a linha da fonte pode estar da feição que ela acompanha (125 m para município, 60 m para UC, 50 m para terra indígena).
 
 ## Resultado do teste
 
-QGIS 4.2.3 em Linux, imagem Google Satellite.
+QGIS 4.2.3 em Linux, DSGTools 5.4.1, imagem Google Satellite (é teste). Números da versão 0.2.0, sem nenhuma geometria do OpenStreetMap.
 
-**Foz do Iguaçu/PR, 173,9 km²**, na fronteira com a Argentina: 20,1 km de limite internacional, que também é o do Parque Nacional do Iguaçu, todos marcados no Rio Iguaçu; Foz do Iguaçu, Paraná, Brasil e Argentina; 13.393 ha de área sem dados. As fontes estavam a até 218 m do meio do rio.
+**Foz do Iguaçu/PR, 173,9 km²**, na fronteira com a Argentina: 20,6 km de limite internacional, que também é o do Parque Nacional do Iguaçu, 18,9 km deles marcados no Rio Iguaçu; Foz do Iguaçu, Paraná, Brasil e Argentina; 14.279 ha de área sem dados, a partir do limite. O rio é o da ANA. Nas cataratas, 1,8 km foram desenhados sobre a imagem, porque ali o eixo do rio da ANA se afasta do canal da divisa.
 
 **Palmas/TO, 1.137,7 km²:** 3 municípios, 2 APAs e 1 parque estadual. 67,1 km de limite municipal (17,5 sobre drenagem) e 127,6 km de limite especial (67,1 sobre drenagem). As UCs vieram de uma camada oficial, porque a ANA não traz APA: aqui elas testam o traçado, não a fonte.
 
+| Rotina do DSGTools | Foz do Iguaçu, antes e depois | Palmas, antes e depois |
+|---|---|---|
+| Geometrias inválidas | 0 e 0 | 10 e 0 |
+| Vértices não compartilhados | 57 e 0 | 1.651 e 0 |
+
 - Validação do agente sem erro nas duas áreas; gravar de novo não muda nada.
-- **Tempo de programa:** 0,2 minuto para 174 km² e 1 minuto para 1.138 km². O tempo da IA olhando os trechos não foi medido.
-- Como corretor, fechou 18 flags em dois bancos com erros plantados. O revisor não achou mais erro, e os atributos voltaram aos de antes.
+- Os polígonos construídos pelo algoritmo do DSGTools batem com os do agente: a maior diferença é de 0,2 ha em Foz do Iguaçu e de 10 ha em Palmas (0,01% da área).
+- **Tempo de programa:** 0,2 minuto para 174 km² e 0,9 minuto para 1.138 km². O tempo da IA olhando os trechos não foi medido.
+- Como corretor, resolveu 13 das 14 flags de dois bancos de Foz do Iguaçu com erros plantados, e os atributos voltaram aos de antes. A que ficou é uma via desenhada na área sem dados, da subfase de vias. O revisor não achou mais erro.
 
 ## Limites
 
 - Rodou no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude.
-- A conferência com o algoritmo de polígonos do DSGTools está escrita, mas não rodou: o complemento não estava disponível.
+- O DSGTools rodou sem a janela do QGIS, só com os algoritmos carregados.
+- As rotinas do DSGTools olham o traçado dos limites e o que encosta nele. Vértice solto só entre feições de outras subfases é contado no relatório, não corrigido.
 - Só em cena simulada: ponto de controle, costa e mar, área sem dados do operador, terras indígenas sobrepostas, EDGV Topo 1.4.
 - Sem teste: fronteira seca, WFS, terra indígena sobre UC em área real.
 - O limite municipal da fonte é generalizado. Onde ele não segue feição nenhuma, herda esse erro, e `geometria_aproximada` fica Sim.
@@ -103,5 +120,6 @@ QGIS 4.2.3 em Linux, imagem Google Satellite.
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
 - Municípios e população: IBGE. UCs: ICMBio. Terras indígenas: FUNAI. Publicação: ANA/SNIRH.
-- OpenStreetMap: © colaboradores do OpenStreetMap, ODbL.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- OpenStreetMap (© colaboradores, ODbL): só consultado na tela. Este pacote não contém nem grava dados dele.
+- DSGTools: `dsgoficial/DsgTools`, GPL. O agente chama os algoritmos do complemento instalado; não os inclui.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só para teste e exemplo, nunca para produção.

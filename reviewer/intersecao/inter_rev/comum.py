@@ -2,9 +2,10 @@
 """O que o executor e o revisor de interseção têm em comum: leitura do banco, cruzamentos, medidas na imagem, fontes externas, regras e desenho."""
 import json
 import math
+import os
 import re
 
-from qgis.core import QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject
+from qgis.core import QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle
 from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF, Qt
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen
 
@@ -13,7 +14,10 @@ from .base import Tarefa, busca, caixa_texto, limpo, matriz
 from .geometria import comprimento, emenda, indice, linha, onde, partes_linha, ponto, ponto_em, une
 
 TIPO = dict(varchar=QMetaType.Type.QString, smallint=QMetaType.Type.Int, integer=QMetaType.Type.Int, real=QMetaType.Type.Double)
-OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
+OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"  # só para consultar_osm()
+CONSULTAS_OSM = 10
+OSM = re.compile(r"openstreetmap|geofabrik|overpass|(?<![a-z])osm(?![a-z])", re.I)
+CLASSES = {"oficial": (1, "DNIT, IBGE, ANA e outros órgãos"), "carta_antiga": (2, "carta antiga do Exército"), "nao_oficial": (3, "cadastro de terceiros, levantamento sem órgão")}  # prioridade dos atributos
 VIA, FER, HID, ELE, NIV = "infra_via_deslocamento_l", "infra_ferrovia_l", "elemnat_trecho_drenagem_l", "infra_elemento_viario_l", "aux_passagem_nivel_p"
 CAM_DE = dict(R=VIA, F=FER, H=HID)
 PONTES, VAUS, BUEIRO, NIVEL = (201, 202, 203, 204, 205), (401, 402), 501, 0      # 0: passagem em nível, que não tem código na EDGV Topo
@@ -370,7 +374,7 @@ class Comum(Tarefa):
         eixo = self._eixo(x["vias"], vs[0]["k"][0], x["p"], 60.0)
         lado = 130.0
         px = int(lado / V.MPP)
-        m = matriz(self._render(x["p"][0], x["p"][1], lado, px, [self._camada(self.est["imagem"])]))
+        m = matriz(self._render(x["p"][0], x["p"][1], lado, px, [self._imagem()]))
         s0, w = onde(eixo, x["p"])[0], self._larg(x)
         f, ss, ts = V.faixa(m, x["p"], lado, eixo, s0, 45.0, 14.0)
         par, tr = V.bordas(f, ss, ts)
@@ -394,55 +398,35 @@ class Comum(Tarefa):
         return dict(out, sugere=s, porque=p)
 
     # ============================================================= fontes
-    def _osm_baixa(self, r, nivel=0):
-        """Elementos do OpenStreetMap num retângulo em graus. A API recusa mais de 50 mil nós: divide em quatro."""
-        try:
-            return json.loads(busca(f"{OSM_API}?bbox={r[0]:.6f},{r[1]:.6f},{r[2]:.6f},{r[3]:.6f}", b"QGIS inter_dsg"))["elements"]
-        except (RuntimeError, ValueError, KeyError):
-            if nivel >= 3:
-                raise
-        x, y = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
-        return [e for q in ((r[0], r[1], x, y), (x, r[1], r[2], y), (r[0], y, x, r[3]), (x, y, r[2], r[3])) for e in self._osm_baixa(q, nivel + 1)]
+    def _classe_fonte(self, texto):
+        """Prioridade do que está escrito numa fonte: 1 oficial, 2 carta antiga do Exército, 3 não oficial. None: não é fonte (imagem, banco)."""
+        texto = str(texto or "")
+        for rot in sorted(self.est["classes"], key=len, reverse=True):
+            if texto.startswith(rot):
+                return self.est["classes"][rot]
+        if OSM.search(texto) or re.search(r"google", texto, re.I):
+            return 3
+        if re.search(r"\b(DNIT|SNV|IBGE|ANA|ANTT|DER|INDE|ANAC|ICMBio)\b", texto):
+            return 1
+        return 2 if re.search(r"carta|DSG", texto) else None
 
-    def _osm(self):
-        """Pontes, bueiros, vaus, túneis e passagens em nível do OpenStreetMap: [dict(linha, p, tipo, m, nome, material, fonte, ref, texto)]."""
-        r = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(self._area().boundingBox())
-        d = {(e["type"], e["id"]): e for e in self._osm_baixa((r.xMinimum(), r.yMinimum(), r.xMaximum(), r.yMaximum()))}
-        t, out = self._tr("EPSG:4326", self.est["crs"]), []
-        for (te, i), e in d.items():
-            g = e.get("tags") or {}
-            via, rio = "highway" in g or "railway" in g, "waterway" in g
-            m = "F" if g.get("railway") and "highway" not in g else "R"
-            tipo = None
-            if te == "node" and g.get("railway") == "level_crossing":
-                tipo = NIVEL
-            elif g.get("ford") not in (None, "no") and (via or te == "node"):
-                tipo = 402 if g.get("ford") == "yes" and g.get("surface") in ("concrete", "paved", "sett") else 401
-            elif te == "way" and via and g.get("bridge") not in (None, "no"):
-                tipo = {"suspension": 202, "simple-suspension": 202, "cable-stayed": 204, "floating": 205}.get(g.get("bridge:structure"), 201 if g.get("bridge") == "movable" else 203)
-            elif te == "way" and rio and g.get("tunnel") not in (None, "no"):
-                tipo = BUEIRO
-            elif te == "way" and via and g.get("tunnel") not in (None, "no"):
-                tipo = 101
-            if tipo is None:
-                continue
-            ns = [e] if te == "node" else [d[("node", n)] for n in e["nodes"] if ("node", n) in d]
-            p = [(q.x(), q.y()) for q in (t.transform(QgsPointXY(n["lon"], n["lat"])) for n in ns)]
-            if not p:
-                continue
-            c = p[0] if len(p) < 2 else ponto_em(p, comprimento(p) / 2)[0]
-            if not self._dentro(c):
-                continue
-            nome = g.get("bridge:name") or (g.get("name") if re.match(r"(?i)ponte|passagem", g.get("name", "")) else None)
-            mat = {"wood": 5, "concrete": 2, "metal": 3, "steel": 3, "stone": 4, "brick": 1}.get(g.get("bridge:material") or g.get("material") or (g.get("surface") if g.get("surface") in ("wood", "metal") else None))
-            out.append(dict(linha=[list(q) for q in p], p=list(c), tipo=tipo, m=m, nome=grande(nome), material=mat, fonte="OSM", ref=f"{te} {i}",
-                            texto="; ".join(f"{k}={v}" for k, v in g.items() if k.split(":")[0] in ("bridge", "tunnel", "ford", "waterway", "railway", "highway", "layer", "surface", "name"))[:160]))
-        return out
-
-    def _da_camada(self, camada, rotulo, campo_tipo=None, campo_nome=None, mapa=None):
-        """Obras de uma camada do projeto: DNIT, carta antiga, cadastro. mapa: {"valor do campo": código da EDGV Topo}."""
+    def _le_fonte(self, camada, classe, rotulo, campo_tipo, campo_nome, campo_material, mapa):
+        """Obras de uma camada do projeto, com a prioridade da fonte. Devolve (rótulo, obras) ou (None, erro)."""
+        if classe not in CLASSES:
+            return None, dict(erro="Diga a classe da fonte: " + ", ".join(f'"{k}" ({v[1]})' for k, v in CLASSES.items()) + ".")
         c = self._camada(camada)
+        rot = rotulo or c.name()
+        if OSM.search(f"{rot} {c.name()} {os.path.basename(c.source().split('|')[0])}") or c.fields().indexOf("osm_id") >= 0:
+            return None, dict(erro="Camada do OpenStreetMap não entra como fonte, por causa da licença. Para tirar uma dúvida num cruzamento, use consultar_osm(x, motivo) e decida na imagem.")
+        ordem = CLASSES[classe][0]
+        self.est["classes"][rot] = ordem
+        return rot, [dict(f, ordem=ordem) for f in self._da_camada(c, rot, campo_tipo, campo_nome, campo_material, mapa)]
+
+    def _da_camada(self, c, rotulo, campo_tipo=None, campo_nome=None, campo_material=None, mapa=None):
+        """Obras de uma camada: DNIT, carta antiga, cadastro. mapa: {"valor do campo": código da EDGV Topo}. O material vale pelo código ou pelo nome da EDGV."""
         t, out = self._tr(c.crs(), self.est["crs"]), []
+        mats = next(a for a in self._atributos(ELE) if a["nome"] == "material_construcao")["valores"]
+        nomes = {re.split(r"[ (]", v.lower())[0]: int(k) for k, v in mats.items()}
         for f in c.getFeatures():
             if not f.hasGeometry():
                 continue
@@ -461,7 +445,9 @@ class Comum(Tarefa):
             tipo = (mapa or {}).get(v, inteiro(v)) if campo_tipo else 203
             if tipo not in NOMES:
                 continue
-            out.append(dict(linha=[list(z) for z in l], p=list(q), tipo=tipo, m="R", nome=grande(limpo(f[campo_nome])) if campo_nome else None, material=None, fonte=rotulo, ref=f"{c.name()} {f.id()}", texto=f"{campo_tipo}={v}" if campo_tipo else ""))
+            m = limpo(f[campo_material]) if campo_material else None
+            m = inteiro(m) if str(inteiro(m)) in mats else nomes.get(re.split(r"[ (]", str(m).strip().lower())[0])
+            out.append(dict(linha=[list(z) for z in l], p=list(q), tipo=tipo, m="R", nome=grande(limpo(f[campo_nome])) if campo_nome else None, material=None if m in (0, 9999) else m, fonte=rotulo, ref=f"{c.name()} {f.id()}", texto=f"{campo_tipo}={v}" if campo_tipo else ""))
         return out
 
     def _fonte_em(self, f, x):
@@ -469,6 +455,66 @@ class Comum(Tarefa):
             return False
         g = linha(f["linha"]) if len(f["linha"]) > 1 else ponto(f["p"])
         return g.distance(ponto(x["p"])) <= self._v("fonte_perto_m") and (f["tipo"] in (BUEIRO, NIVEL) or f["m"] == x["m"])
+
+    def sem_fontes(self, motivo):
+        """Registra que nenhuma fonte foi usada e por quê. Pergunte antes ao operador se ele tem DNIT, IBGE, ANA ou carta antiga."""
+        if not motivo:
+            return dict(erro="Diga o motivo: por exemplo, 'o operador não tem camada de pontes nem carta antiga da área'.")
+        self.est["fontes_lidas"] = [x for x in self.est["fontes_lidas"] if not x.startswith("nenhuma")] or [f"nenhuma ({motivo})"]
+        self._guardar("sem_fontes", motivo=motivo)
+        return dict(fontes_lidas=self.est["fontes_lidas"])
+
+    # ================================================ OpenStreetMap: só consulta
+    def _consulta_osm(self, lugares, motivo):
+        """Pergunta ao OpenStreetMap o que há em volta de cada lugar. Devolve só palavras (tipo, nome, material, distância): a geometria é usada para medir a distância e jogada fora."""
+        if not motivo:
+            return dict(erro="Diga a dúvida que a imagem e as outras fontes não resolveram.")
+        if len(lugares) > CONSULTAS_OSM:
+            return dict(erro=f"O OpenStreetMap é só para tirar dúvida: no máximo {CONSULTAS_OSM} lugares por vez.")
+        raio, out = self._v("consulta_osm_m"), []
+        ida, volta = self._tr(self.est["crs"], "EPSG:4326"), self._tr("EPSG:4326", self.est["crs"])
+        for quem, p in lugares:
+            r = ida.transformBoundingBox(QgsRectangle(p[0] - raio, p[1] - raio, p[0] + raio, p[1] + raio))
+            es = json.loads(busca(f"{OSM_API}?bbox={r.xMinimum():.6f},{r.yMinimum():.6f},{r.xMaximum():.6f},{r.yMaximum():.6f}", b"QGIS inter_dsg"))["elements"]
+            nos, diz = {e["id"]: e for e in es if e["type"] == "node"}, []
+            for e in es:
+                a = self._le_osm(e)
+                if a is None:
+                    continue
+                ns = [e] if e["type"] == "node" else [nos[n] for n in e["nodes"] if n in nos]
+                l = [(q.x(), q.y()) for q in (volta.transform(QgsPointXY(n["lon"], n["lat"])) for n in ns)]
+                d = (linha(l) if len(l) > 1 else ponto(l[0])).distance(ponto(p)) if l else raio + 1
+                if d <= raio:
+                    diz.append(dict(a, distancia_m=round(d)))
+            out.append(dict(onde=quem, indica=sorted(diz, key=lambda x: x["distancia_m"])))
+        self.est["consultas_osm"] += [dict(x, motivo=motivo) for x in out]
+        self._guardar("consultar_osm", onde=[q for q, _ in lugares], motivo=motivo)
+        return dict(consultas=out, o_que_fazer="É só uma pista, sem posição. Olhe de novo a imagem e decida nela. Nada foi escrito nas obras.")
+
+    @staticmethod
+    def _le_osm(e):
+        """Tipo, nome e material que as etiquetas de um elemento indicam, ou None."""
+        g, no = e.get("tags") or {}, e["type"] == "node"
+        via, rio, tipo = "highway" in g or "railway" in g, "waterway" in g, None
+        if no and g.get("railway") == "level_crossing":
+            tipo = NIVEL
+        elif g.get("ford") not in (None, "no") and (via or no):
+            tipo = 402 if g["ford"] == "yes" and g.get("surface") in ("concrete", "paved", "sett") else 401
+        elif e["type"] == "way" and via and g.get("bridge") not in (None, "no"):
+            tipo = {"suspension": 202, "simple-suspension": 202, "cable-stayed": 204, "floating": 205}.get(g.get("bridge:structure"), 201 if g["bridge"] == "movable" else 203)
+        elif e["type"] == "way" and rio and g.get("tunnel") not in (None, "no"):
+            tipo = BUEIRO
+        elif e["type"] == "way" and via and g.get("tunnel") not in (None, "no"):
+            tipo = 101
+        if tipo is None:
+            return None
+        nome = g.get("bridge:name") or (g.get("name") if re.match(r"(?i)ponte|passagem", g.get("name", "")) else None)
+        return dict(tipo=NOMES[tipo], codigo=tipo, via="ferrovia" if g.get("railway") and "highway" not in g else "via" if via else None, nome=nome, material=g.get("bridge:material") or g.get("material"))
+
+    def _texto_osm(self):
+        """Parte do relatório sobre as consultas ao OpenStreetMap."""
+        t = ["", "## Consultas ao OpenStreetMap", "", "Só para tirar dúvida. Nenhuma geometria dele foi copiada nem ajustada; a obra foi desenhada pela imagem.", ""]
+        return t + ([f"- {x['onde']}: {x['motivo']}. Indica " + (", ".join(f"{y['tipo']}{' ' + y['nome'] if y['nome'] else ''} a {y['distancia_m']} m" for y in x["indica"]) or "nada") + "." for x in self.est["consultas_osm"]] or ["Nenhuma."])
 
     # ============================================================= regras
     def _erros_de_atributo(self, cam, at):
@@ -534,7 +580,7 @@ class Comum(Tarefa):
             return None, []
         tot = QImage(colunas * px * 2, math.ceil(len(lote) / colunas) * (px + 18), QImage.Format.Format_RGB32)
         tot.fill(QColor("black"))
-        P, im, fundo, ob = QPainter(tot), self._camada(self.est["imagem"]), self._fundo(), self._desenho_obras()
+        P, im, fundo, ob = QPainter(tot), self._imagem(), self._fundo(), self._desenho_obras()
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
         for i, (titulo, c, tam) in enumerate(lote):
             ox, oy, lado = (i % colunas) * px * 2, (i // colunas) * (px + 18) + 18, max(min_lado, 1.5 * tam)
@@ -564,7 +610,7 @@ class Comum(Tarefa):
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
         lado = lado or 150.0
-        im = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
+        im = self._render(centro[0], centro[1], lado, px, [self._imagem()])
         nome = f"vista_{janela or f'{centro[0]:.0f}_{centro[1]:.0f}_{lado:.0f}'}" + ("" if vetor else "_limpa")
         vis = []
         if vetor:

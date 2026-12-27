@@ -145,7 +145,8 @@ assert e.marcar([z + 1 for z in e.est["ed"][sil]["pts"][0]])["nao_entraram"]
 # 5. gravação: pendências, contagem, regravar não mexe em nada
 assert "erro" in e.gravar()
 e.marcar_vista(list(e.janelas()["centros"]))
-e.est["fontes_lidas"].append("operador")
+assert "fonte_oficial_nao_consultada" in e.gravar()["pendencias"], "gravou sem procurar dado oficial"
+e.sem_fonte_oficial("área simulada")
 v = e.validar()
 assert v["erros"] == 0, v
 g = e.gravar(salvar=True)
@@ -166,7 +167,7 @@ antes = {z["id"]: (z.geometry().asWkt(12), z.attributes()[1:]) for z in cam.getF
 k = [k for k, z in c.est["ed"].items() if z["at"].get("nome")][0]
 assert c.identificar(k, nome="Escola Municipal Nova", fonte="operador")["alteradas"] == 1
 c.marcar_vista(list(c.janelas()["centros"]))
-c.est["fontes_lidas"].append("operador")
+c.sem_fonte_oficial("área simulada")
 g = c.gravar(salvar=True)
 assert g["o_que_mudou"] == {"alteradas": 1, "sem mudança": 5}, g
 depois = {z["id"]: (z.geometry().asWkt(12), z.attributes()[1:]) for z in cam.getFeatures()}
@@ -203,5 +204,94 @@ c.excluir(k, "cópia posta pelo teste")
 c.gravar(salvar=True, mesmo_com_pendencias=True)
 assert cam.featureCount() == 2
 assert os.path.exists(c.ver()["arquivo"]) and os.path.exists(c.ver_edificacoes()["arquivo"]) and c.ficha() and os.path.exists(c.relatorio()["arquivo"])
+
+# 7. imagem: mapa público da internet só entra com pedido explícito de teste
+t = Edificacao(tempfile.mkdtemp())
+P.addMapLayer(QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20", "mapa", "wms"))
+assert "erro" in t.imagem_google() and "erro" in t.definir(imagem="mapa", area=area) and not t.est["imagem"]
+assert "imagem_de_teste" in t.definir(imagem="mapa", area=area, teste=True)
+assert "imagem_de_teste" not in t.definir(imagem="imagem", area=area)
+
+
+# 8. fontes: oficial > carta antiga > não oficial; a geometria nunca vem da fonte
+def pontos(nome, campos, linhas):
+    v = QgsVectorLayer("Point?crs=EPSG:31982&" + "&".join(f"field={x}" for x in campos), nome, "memory")
+    l = []
+    for p, at in linhas:
+        g = QgsFeature(v.fields())
+        g.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(*p)))
+        g.setAttributes(at)
+        l.append(g)
+    v.dataProvider().addFeatures(l)
+    P.addMapLayer(v)
+
+
+pe = [np.mean(cantos(ESCOLA), 0)[0] + 5, np.mean(cantos(ESCOLA), 0)[1]]
+crs = P.mapLayersByName("cobter_area_edificada_a")[0]
+de = QgsCoordinateTransform(QgsCoordinateReferenceSystem(t.est["crs"]), QgsCoordinateReferenceSystem("EPSG:31982"), P)
+pm = de.transform(QgsPointXY(*pe))
+pontos("cnefe", ["COD_ESPECIE:string", "DSC_ESTABELECIMENTO:string", "NOM_TIPO_SEGLOGR:string", "NOM_SEGLOGR:string", "NUM_ENDERECO:integer"], [((pm.x(), pm.y()), ["4", "ESCOLA MUNICIPAL DO CNEFE", "RUA", "DAS FLORES", 10]), ((pm.x(), pm.y()), ["1", None, "RUA", "DAS FLORES", 12])])
+pontos("folha_antiga", ["tipo:integer", "nome:string"], [((pm.x(), pm.y()), [519, "Escola da Carta"]), ((pm.x(), pm.y()), [0, None])])
+pontos("predios", ["nome:string"], [((pm.x(), pm.y()), ["Outro Nome"])])
+assert "erro" in t.fontes() and "erro" in t.fontes("predios"), "aceitou fonte sem origem"
+assert "erro" in t.consultar_osm("que escola é esta?"), "OSM antes das outras fontes"
+t._osm = lambda: [dict(p=list(pe), nome="Nome do OSM", tipo=521, classe="E", fonte="OSM", origem="nao_oficial", ref="way 1", endereco="Rua do OSM, 1", m2=None, texto="")]
+t.fontes("folha_antiga", origem="carta")
+assert t.est["fontes"]["1"]["tipo"] == 519 and len(t.est["fontes"]) == 1
+assert "erro" in t.da_fonte("F1", pontos=pe), "aceitou a posição da fonte"
+n = t.da_fonte("F1", pontos=cantos(ESCOLA))["predio"]
+z = t.est["ed"][n[1:]]
+assert t.fontes("cnefe")["fontes"][0]["origem"] == "oficial"
+assert "mantidos" not in t.da_fonte("F2", predio=n)
+assert (z["at"]["nome"], z["at"]["endereco"]) == ("Escola Municipal do Cnefe", "Rua das Flores, 10"), z["at"]
+certo = dict(z["at"])
+assert t.identificar(n, tipo=519, nome="Escola da Carta", fonte="carta antiga")["mantidos"] and z["at"] == certo, "carta antiga trocou dado oficial"
+assert "erro" in t.consultar_osm("") and t.consultar_osm("o nome mudou?")["por_resolver"] == 1
+assert "erro" in t.da_fonte("F3", predio=n), "não oficial sem apoio da imagem"
+assert len(t.da_fonte("F3", predio=n, apoio="pátio e quadra")["mantidos"]) == 2 and z["at"] == certo, "OSM trocou dado oficial"
+assert t.identificar(n, nome="Nome do Operador", fonte="operador")["alteradas"] == 1 and z["at"]["nome"] == "Nome do Operador"
+assert "erro" in t.identificar(n, nome="X", fonte="ouvi dizer")
+
+# 9. conferência final: só com o DSGTools; sem ele, diz que não foi feita
+c = Edificacao(tempfile.mkdtemp())
+c.definir(imagem="imagem", area=area, banco="constr_edificacao_p")
+c.carregar_do_destino()
+if not c._instalado():
+    assert "NÃO FEITA" in c.conferencia_final()["erro"] and "Não foi feita" in open(os.path.join(c.pasta, "relatorio.md"), encoding="utf-8").read()
+    print("DSGTools ausente: conferência final não testada")
+else:
+    c.conferencia_final()
+    a = P.mapLayersByName("constr_edificacao_a")[0]
+    if not a.isEditable():
+        a.startEditing()
+    k = next(k for k, x in c.est["ed"].items() if x["forma"] == "a" and x["classe"] == "E" and len(x["pts"]) == 4)
+    r = c.est["ed"][k]["pts"]
+    u = np.array(r[1]) - r[0]
+    w = np.array(r[0]) - r[3]
+    para = QgsCoordinateTransform(QgsCoordinateReferenceSystem(c.est["crs"]), a.crs(), P)
+
+    def poe(p, uid):
+        g = QgsGeometry.fromPolygonXY([[para.transform(QgsPointXY(*q)) for q in list(p) + [p[0]]]])
+        g.convertToMultiType()
+        f = QgsFeature(a.fields())
+        f.setGeometry(g)
+        f.setAttribute("id", uid)
+        a.addFeature(f)
+
+    # vizinha encostada no lado, começando no meio dele, e outra com vértice duplicado
+    b = np.array(r[0]) + u * .4
+    poe([b, b + u, b + u + w, b + w], "encostada")
+    b = np.array(r[0]) + w * 3
+    poe([b, b + u, b + u, b + u + w, b + w], "duplicado")
+    c.carregar_do_destino()
+    antes = {x["uid"]: c._g(x).area() for x in c.est["ed"].values() if x["forma"] == "a"}
+    f = c.conferencia_final()
+    assert f["antes"]["geometrias_invalidas"] == 1 and f["geometrias_consertadas"] == 1 and f["vertices_postos"] >= 2, f
+    assert f["depois"] == dict(geometrias_invalidas=0, vertices_nao_compartilhados=0) and not f["resta"], f
+    assert all(abs(c._g(x).area() - antes[x["uid"]]) < .5 for x in c.est["ed"].values() if x["forma"] == "a"), "a correção mudou a forma"
+    assert c.conferencia_final()["antes"] == dict(geometrias_invalidas=0, vertices_nao_compartilhados=0), "a segunda rodada ainda acha problema"
+    assert c.gravar(mesmo_com_pendencias=True)["o_que_mudou"] == {"sem mudança": len(c.est["ed"])}
+    a.rollBack()
+    print("conferência final com o DSGTools testada")
 print("ok", flush=True)
 os._exit(0)

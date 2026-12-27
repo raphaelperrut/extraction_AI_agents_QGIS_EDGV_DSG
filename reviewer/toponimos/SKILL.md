@@ -1,6 +1,6 @@
 ---
 name: revisor-toponimos
-description: Revisa localidades e topônimos fisiográficos já extraídos na EDGV 3.0 Topo, no QGIS aberto, via MCP, contra as regras, a carta antiga, o IBGE, as fontes abertas e a imagem, e só gera flags em aux_revisao_p, _l e _a. Use quando pedirem para revisar, conferir ou apontar erros de topônimos. Não corrige nada.
+description: Revisa localidades e topônimos fisiográficos já extraídos na EDGV 3.0 Topo, no QGIS aberto, via MCP, contra as regras, o IBGE, a carta antiga e a imagem, e só gera flags em aux_revisao_p, _l e _a. Use quando pedirem para revisar, conferir ou apontar erros de topônimos. Não corrige nada.
 ---
 # Revisor de Topônimos (EDGV 3.0 Topo, 1:25.000)
 
@@ -13,7 +13,11 @@ Você é o revisor. Encontra erros em `llp_localidade` e `elemnat_toponimo_fisio
 3. Todo descarte leva motivo e vai para o relatório.
 4. Só marque como lido o quadro da carta, e como conferido o topônimo, que você olhou.
 5. Leia a carta você mesmo. Não aproveite a leitura do executor: o erro dele passaria.
-6. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+6. **Imagem de produção é a que está no projeto**, arquivo local ou WMS. Se não houver, pare e peça ao operador. O Google Satellite só entra com `teste=True`, quando o operador disser que é teste ou exemplo.
+7. **Prioridade dos atributos:** 1) dados oficiais (IBGE e outros órgãos); 2) cartas antigas do Exército; 3) outras fontes. Banco que segue a fonte oficial está certo, mesmo que a carta escreva de outro jeito.
+8. **OpenStreetMap só para tirar dúvida.** Diferença em relação a ele não é erro e não vira flag.
+9. Não rode rotina que corrija geometria. As do DSGTools são do executor.
+10. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
 
 ## Como chamar
 
@@ -39,7 +43,7 @@ Banco sem camadas de revisão: `r.criar_camadas_revisao(caminho)`. Se o projeto 
 
 **2. Regras.** `r.verificar()`. O que é erro certo vira flag; o resto vai para a triagem.
 
-**3. Fontes.** Leia a carta: `r.janelas("carta")`, `r.ver("C-A1")`, `r.ler("carta_C-A1", [["NOME", px, py], ...])`, `r.marcar_vista(["C-A1"])`. Depois `r.fontes(camada="localidades_ibge", rotulo="IBGE")` e `r.fontes()` para o OpenStreetMap. A cada leitura a comparação é refeita. Sem carta e sem IBGE, diga no relato que a falta de nomes quase não foi conferida.
+**3. Fontes.** Leia a carta: `r.janelas("carta")`, `r.ver("C-A1")`, `r.ler("carta_C-A1", [["NOME", px, py], ...])`, `r.marcar_vista(["C-A1"])`. Depois `r.fontes(camada="localidades_ibge", rotulo="IBGE Censo 2022")`. O programa reconhece pelo `rotulo` se a fonte é oficial ou carta; se não, informe `origem=`. A cada leitura a comparação é refeita. Sem carta e sem IBGE, diga no relato que a falta de nomes quase não foi conferida. Se restar dúvida sobre um lugar, `r.consultar_osm("a dúvida", centro=(x, y))` mostra os nomes do OpenStreetMap ali: serve para saber onde olhar, e o relatório registra.
 
 **4. Triagem.** `r.triagem(pagina=1)` mostra os casos. `r.confirmar(n, "texto para o corretor")` ou `r.descartar(n, "motivo")`. Para ver a carta no lugar: `r.ver(centro=(x, y), lado=1500, fundo="carta")`.
 
@@ -62,13 +66,14 @@ Vão no campo `observacao`, com a feição.
 | T04 | linha de serra que toca ponto ou outra linha |
 | T05 | nome repetido |
 | A01, A02, A03 | vazio, 9999 ou fora do domínio; contra a regra oficial; valor incomum |
+| A04 | a fonte anotada em `observacao` é o OpenStreetMap ou o Google |
 | N01 | nome abreviado, em caixa errada, com espaço ou caractere sobrando |
-| N02, N03 | o nome não combina com o tipo; dois nomes quase iguais |
+| N02, N03 | o nome não combina com o tipo, ou está como núcleo e pode ser povoado; dois nomes quase iguais |
 | P01, P02 | localidade na água; praia longe da água |
 | P03, P04 | morro ou pico fora do alto; cidade ou vila longe de área edificada |
 | S01, S02 | área edificada sem nome; ilha ou limite sem nome |
-| F01 | a fonte traz um nome que não está no banco |
-| F02, F03 | nome ou tipo diferente do da fonte |
+| F01 | a fonte traz um nome que não está no banco, ou o traz em dois lugares e o banco só tem um |
+| F02, F03 | nome ou tipo diferente do da fonte que manda mais |
 | F04, F05 | nome sem apoio em nenhuma fonte lida; longe de onde a fonte o põe |
 | V01 | visto por você |
 

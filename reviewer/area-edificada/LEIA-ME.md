@@ -1,6 +1,6 @@
 # Agente revisor de Área Edificada
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 26/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -29,11 +29,18 @@ O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a t
 
 ## Usar
 
-Abra no QGIS o projeto com a imagem, o banco, a moldura, as vias, a ferrovia e a hidrografia e peça:
+Abra no QGIS o projeto com a imagem (local ou WMS), o banco, a moldura, as vias, a ferrovia e a hidrografia e peça:
 
 > Use o agente revisor-area-edificada. Revise a área edificada na moldura selecionada, com a imagem "Ortoimagem". Pasta de trabalho: C:\trabalho\folha1_revisao.
 
 As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção. O agente recusa o Google e quadros XYZ da internet, a não ser que você diga que é um teste; aí o relatório sai marcado como TESTE.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA, prefeitura e outros órgãos); 2) cartas antigas do Exército, que você fornece; 3) dados não oficiais, como o OpenStreetMap e o Google Buildings. Se você passar camadas de referência, o revisor compara `assentamento_precario` com a mais forte e pergunta na flag.
+- **OpenStreetMap:** só para consulta, para tirar dúvida, por causa da licença. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e julga pela imagem. Diferença para o OpenStreetMap não vira erro.
 
 ## Como a flag é preenchida
 
@@ -48,7 +55,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
+Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito. Esta revisão completa, com a imagem olhada, é da versão 0.3.0; as regras e a leitura da imagem não mudaram na 0.4.0. As vias do banco vieram da versão 0.1.2 do agente de vias, que aproveitava a geometria do OpenStreetMap.
 
 | | |
 |---|---|
@@ -61,12 +68,16 @@ Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimita
 
 - Duas quadras de casas foram apontadas no lugar certo com o código C07, que a lista de acertos não previa para esse erro; a lista foi corrigida depois. Sem isso, a conta seria 30.
 - A passagem fina inserida foi vista na varredura da imagem, não pela regra C08: outro erro ao lado a tinha alargado.
-- Outro sorteio, só com a parte automática e sem ninguém olhar a imagem: 29 de 32 (regra, 23 de 23; imagem, 6 de 9), com 56 flags.
+- Outro sorteio, só com a parte automática e sem ninguém olhar a imagem: 29 de 32 (regra, 23 de 23; imagem, 6 de 9), com 55 flags. Refeito na 0.4.0, com o mesmo resultado.
 - No banco sem erros inseridos, as regras não acusam erro nenhum.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu a área; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
 
 ## Novidades
+
+**0.4.0**
+- Só aceita imagem local ou WMS do projeto. O Google Satellite exige pedido explícito de teste, e o relatório sai marcado.
+- `conferir_fontes()` compara `assentamento_precario` com dado oficial, carta antiga do Exército ou dado não oficial, nessa ordem (código F01, sempre a conferir).
 
 **0.3.0**
 - Regra C08: trecho com menos de 50 m de largura ligando duas áreas edificadas, a conferir na imagem.
@@ -89,4 +100,5 @@ Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimita
 
 - EDGV Topo 2.0 v1.1.0 e Topo 1.4.7 (`dsgoficial/modelagens`, Apache 2.0); regras de atributação e fluxo de `dsgoficial/configuracoes_producao` (MIT, 1º Centro de Geoinformação); mínimos da ET-ADGV 3.0. Escolhas nossas em `edif_rev/dados/parametros.json`.
 - Este código: GPL 3 (`LICENSE`).
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Serve só para teste e exemplo; o agente não as usa em produção.
+- OpenStreetMap: dados © colaboradores do OpenStreetMap, licença ODbL. Só para consulta; nada dele é copiado.

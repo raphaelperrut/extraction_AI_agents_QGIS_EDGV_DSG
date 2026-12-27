@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import unicodedata
 
 import numpy as np
 from qgis.core import QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle
@@ -17,6 +18,10 @@ from .geometria import partes_area, partes_linha, poligono, ponto
 TIPO = dict(varchar=QMetaType.Type.QString, smallint=QMetaType.Type.Int, integer=QMetaType.Type.Int, real=QMetaType.Type.Double)
 CAMADAS = {("E", "p"): "constr_edificacao_p", ("E", "a"): "constr_edificacao_a", ("D", "p"): "constr_deposito_p", ("D", "a"): "constr_deposito_a"}
 DE_QUEM = {n: k for k, n in CAMADAS.items()}
+RANK = dict(operador=0, oficial=1, carta=2, imagem=3, nao_oficial=4)  # prioridade nos atributos; a geometria vem sempre da imagem em uso
+ORIGEM = dict(operador="operador", oficial="oficial", carta="carta antiga", imagem="imagem", nao_oficial="não oficial, só consulta")
+PALAVRAS = (("nao_oficial", ("osm", "openstreetmap", "google", "overture", "microsoft", "wikimapia", "wikidata")), ("operador", ("operador",)),
+            ("oficial", ("cnefe", "ibge", "inep", "cnes", "dnit", "ana", "aneel", "anp", "anatel", "prefeitura", "oficial")), ("carta", ("carta", "cartas", "bdgex")), ("imagem", ("imagem", "valor inicial")))
 OSM_API = "https://api.openstreetmap.org/api/0.6/map.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 QUADRO, MARGEM = 300.0, 45.0   # metros: a busca de telhados anda em quadros, com margem para o prédio da beirada
@@ -30,10 +35,23 @@ def r1(p):
     return (round(p[0], 1), round(p[1], 1))
 
 
+def _simples(s):
+    s = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", " ", s).strip()
+
+
 def grande(c):
     """Primeira letra maiúscula e sem espaço sobrando, como pede a regra oficial do nome."""
     c = re.sub(r"\s+", " ", str(c or "")).strip()
     return c[:1].upper() + c[1:] or None
+
+
+def titulo(c):
+    """Nome que a fonte traz todo em maiúsculas, como o CNEFE, com iniciais maiúsculas. Palavra de até 3 letras fica como está: costuma ser sigla."""
+    c = grande(c)
+    if not c or not c.isupper():
+        return c
+    return grande(" ".join(p.lower() if p in ("DE", "DA", "DO", "DAS", "DOS", "E", "EM") else p.capitalize() if len(p) > 3 or p == "RUA" else p for p in c.split()))
 
 
 class Comum(Tarefa):
@@ -229,8 +247,47 @@ class Comum(Tarefa):
         return l
 
     # ================================================== fontes de nome e tipo
+    def _origem(self, fonte):
+        """Classe de uma fonte: operador, oficial, carta, imagem ou nao_oficial. None se não dá para saber."""
+        o = (self.est.get("origens") or {}).get(fonte)
+        if o:
+            return o
+        t = _simples(fonte)
+        return next((o for o, ps in PALAVRAS for p in ps if re.search(rf"\b{p}\b", t)), None)
+
+    def _le_fonte(self, camada, rotulo, origem, campo_tipo, campo_nome, mapa):
+        """Lê uma camada de pontos ou polígonos aberta no projeto. Devolve (rótulo, pontos) ou (None, erro)."""
+        if camada is None:
+            return None, dict(erro="Diga a camada, aberta no projeto. Ordem: dado oficial (CNEFE do IBGE, INEP, CNES...), depois carta antiga do Exército, depois os outros. "
+                                   "O OpenStreetMap só tira dúvida: consultar_osm(duvida=...).")
+        c = self._camada(camada)
+        rot, nomes = rotulo or c.name(), {x.upper() for x in c.fields().names()}
+        origem = origem or ("oficial" if "COD_ESPECIE" in nomes else self._origem(rot))
+        if origem not in ("oficial", "carta", "nao_oficial"):
+            return None, dict(erro=f'Diga a origem de {rot}: origem="oficial" (IBGE, INEP, CNES, prefeitura...), "carta" (carta antiga do Exército) ou "nao_oficial" (Google Buildings, OSM...).')
+        if origem == "carta" and not campo_tipo and "TIPO" in nomes and not mapa:  # carta já na EDGV Topo
+            campo_tipo, campo_nome = "tipo", campo_nome or ("nome" if "NOME" in nomes else None)
+        self.est.setdefault("origens", {})[rot] = origem
+        l = self._da_camada(camada, rot, campo_tipo, campo_nome, mapa)
+        return rot, [dict(x, origem=origem) for x in l if x["tipo"] or x["nome"]]
+
+    def _pode_osm(self, duvida):
+        """O OpenStreetMap é o último recurso: depois das outras fontes, e com uma dúvida escrita."""
+        if not str(duvida or "").strip():
+            return dict(erro="Diga a dúvida que o OpenStreetMap vai tirar. Ele não é insumo: por causa da licença (ODbL), não se copia geometria dele.")
+        if not self.est["fontes_lidas"] and not self.est.get("sem_oficial"):
+            return dict(erro='Leia antes as fontes oficiais e as cartas antigas, com a camada aberta no projeto. Se o operador disser que não há, use sem_fonte_oficial("motivo").')
+
+    def sem_fonte_oficial(self, motivo):
+        """Registra, dito pelo operador, que não há dado oficial nem carta antiga para esta área."""
+        if not str(motivo or "").strip():
+            return dict(erro="Diga o motivo.")
+        self.est["sem_oficial"] = motivo
+        self._guardar("sem_fonte_oficial", motivo=motivo)
+        return dict(sem_fonte_oficial=motivo)
+
     def _osm(self):
-        """Pontos de interesse do OpenStreetMap na área: [dict(p, nome, tipo, classe, fonte, texto, endereco)]."""
+        """Consulta ao OpenStreetMap: só um ponto de referência por lugar, com nome e tipo. O contorno não sai daqui; o revisor o usa apenas para acusar cópia (_osm_contornos)."""
         b = self._area().boundingBox()
         r = self._tr(self.est["crs"], "EPSG:4326").transformBoundingBox(b)
         try:
@@ -243,6 +300,7 @@ class Comum(Tarefa):
         nos = {e["id"]: (e["lon"], e["lat"]) for e in d if e["type"] == "node"}
         vias = {e["id"]: e for e in d if e["type"] == "way"}
         t, out = self._tr("EPSG:4326", self.est["crs"]), []
+        self._osm_contornos = [[(q.x(), q.y()) for q in (t.transform(QgsPointXY(*nos[n])) for n in v["nodes"])] for v in vias.values() if (v.get("tags") or {}).get("building") and len(v["nodes"]) > 3 and all(n in nos for n in v["nodes"])]
         for e in d:
             tg = e.get("tags") or {}
             m = next((x for x in self.par["osm"] if tg.get(x[0]) == x[1]), None)
@@ -269,7 +327,7 @@ class Comum(Tarefa):
                 tipo = {"christian": 601, "muslim": 606, "jewish": 607}.get(tg.get("religion"), 602)
             if tipo == 518 and nome and re.search(r"\bEMEI\b|\bCEI\b|creche", nome, re.I):
                 tipo = 516
-            out.append(dict(p=list(c), nome=nome, tipo=tipo, classe=m[2], fonte="OSM", ref=f"{e['type']} {e['id']}", endereco=", ".join(x for x in (rua, num) if x) or None, m2=round(poligono([pts]).area()) if len(pts) > 3 else None,
+            out.append(dict(p=list(c), nome=nome, tipo=tipo, classe=m[2], fonte="OSM", origem="nao_oficial", ref=f"{e['type']} {e['id']}", endereco=", ".join(x for x in (rua, num) if x) or None, m2=None,
                             texto="; ".join(f"{k}={v}" for k, v in tg.items() if k in {x[0] for x in self.par["osm"]} | {"abandoned", "disused", "isced:level", "religion", "operator", "ref:INEP", "ref:CNES"})))
         vistos, fica = set(), []
         for x in sorted(out, key=lambda x: (x["nome"] is None, x["ref"])):  # escola mapeada no terreno e no prédio
@@ -294,11 +352,13 @@ class Comum(Tarefa):
             q = (g if g.type().value == 0 and not g.isMultipart() else g.centroid()).asPoint()
             if not self._dentro((q.x(), q.y())):
                 continue
+            rua = " ".join(str(z) for a in ("NOM_TIPO_SEGLOGR", "NOM_TITULO_SEGLOGR", "NOM_SEGLOGR") if a in n and (z := limpo(f[n[a]])))
+            num = str(limpo(f[n["NUM_ENDERECO"]]) or "").split(".")[0] if "NUM_ENDERECO" in n else ""
             v = str(limpo(f[campo_tipo])).split(".")[0] if campo_tipo else None
             tipo = (mapa or {}).get(v, (mapa or {}).get(int(v)) if v and v.isdigit() else None) if mapa else int(v) if v and v.isdigit() else None
             if mapa and tipo is None:
                 continue
-            out.append(dict(p=[q.x(), q.y()], nome=grande(limpo(f[campo_nome])) if campo_nome else None, tipo=tipo, classe="E", fonte=rotulo, ref=f"{c.name()} {f.id()}", endereco=None, m2=None, texto=f"{campo_tipo}={v}" if campo_tipo else ""))
+            out.append(dict(p=[q.x(), q.y()], nome=titulo(limpo(f[campo_nome])) if campo_nome else None, tipo=tipo, classe="E", fonte=rotulo, ref=f"{c.name()} {f.id()}", endereco=(titulo(rua) + (f", {num}" if num not in ("", "0") else "")) if rua else None, m2=None, texto=f"{campo_tipo}={v}" if campo_tipo else ""))
         return out
 
     # =============================================================== regras

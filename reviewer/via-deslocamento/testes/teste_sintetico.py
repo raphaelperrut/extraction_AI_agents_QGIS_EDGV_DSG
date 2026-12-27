@@ -8,7 +8,8 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry,
-                       QgsPointXY, QgsProject, QgsVectorLayer)
+                       QgsPointXY, QgsProject, QgsRasterLayer, QgsVectorLayer)
+from qgis.PyQt.QtGui import QColor, QImage
 app = QgsApplication([], False)
 app.initQgis()
 from via_rev import Revisor
@@ -115,11 +116,28 @@ CERTO = [("infra_trecho_duto_l", [(-40, 60), (520, 60)], dict(tipo=308)),
          ("infra_elemento_viario_l", [(20, 10), (50, 10)], dict(tipo=203))]   # ponte: outro agente cuida
 
 
+def fundo():
+    """Imagem local em branco, no lugar da ortoimagem."""
+    a = os.path.join(D, "fundo.png")
+    if not os.path.exists(a):
+        q = QImage(64, 64, QImage.Format.Format_RGB32)
+        q.fill(QColor("gray"))
+        q.save(a)
+        x, y = geo([(-100, 600)])[0]
+        with open(os.path.join(D, "fundo.pgw"), "w") as f:
+            f.write(f"0.0002\n0\n0\n-0.0002\n{x}\n{y}\n")
+    c = QgsRasterLayer(a, "fundo")
+    assert c.isValid()
+    c.setCrs(QgsCoordinateReferenceSystem("EPSG:4674"))
+    PROJ.addMapLayer(c)
+
+
 def revisa(nome, na_classe=False):
     r = Revisor(os.path.join(D, nome))
     if na_classe:   # como na Topo 1.4: a obra também em infra_elemento_viario_l
         r.par["obra_em_classe_propria"]["valor"] = ["2.0"]
-    print(r.definir(area="aux_moldura_a"))
+    fundo()
+    print(r.definir(area="aux_moldura_a", imagem="fundo"))
     r.verificar()
     g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
     assert g["camada_de_vias_intacta"], g
@@ -199,6 +217,75 @@ for x in g["todos"]:
     print("  ", x["cod"], x["grav"], x["vias"], x["desc"])
 falta = {"O02", "O03", "O06", "T01", "T02", "T03", "T04", "T05", "T07", "T08", "A01", "A03", "N01"} - {x["cod"] for x in g["todos"]}   # inclui o que fica para confirmar na imagem
 assert not falta, falta
+
+# ---- imagem do Google: só com pedido de teste
+monta(nada)
+r = Revisor(os.path.join(D, "fontes"))
+g = QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}", "nome qualquer", "wms")
+PROJ.addMapLayer(g)
+assert "erro" in r.definir(area="aux_moldura_a", imagem="nome qualquer") and "erro" in r.imagem_google()
+assert r.definir(area="aux_moldura_a", imagem="nome qualquer", teste=True)["modo"] == "teste"
+s = r.definir(area="aux_moldura_a")   # voltou à produção: a imagem que ficou não serve
+for f in (r.ver, r.triagem, r.gravar_flags):
+    try:
+        f(**(dict(centro=(X0, Y0)) if f == r.ver else {}))
+        assert f == r.triagem, "usou a imagem do Google na produção"   # sem nada a triar, não abre imagem
+    except ValueError:
+        pass
+fundo()
+assert "modo" not in r.definir(area="aux_moldura_a", imagem="fundo")
+
+# ---- ordem das fontes: oficial, carta antiga, não oficial, em qualquer ordem de consulta
+r.verificar()
+via = next(f for f, v in r.vias.items() if v["at"]["nome"] == "Rua Horizontal B" and v["pts"][0][0] - X0 > 100)
+
+
+def fonte(nome, campos, extra=()):
+    c = camada(nome, "LineString", [(k, "string") for k in campos])
+    fs = []
+    for pts, vals in [([(0, 120), (480, 120)], list(campos.values())), *extra]:
+        f = QgsFeature(c.fields())
+        f.setGeometry(QgsGeometry.fromPolylineXY(geo(pts)))
+        f.setAttributes(vals)
+        fs.append(f)
+    c.dataProvider().addFeatures(fs)
+
+
+abertos = lambda c: {x["fonte"] for x in r.est["ap"] if x["cod"] == "F03" and x["campo"] == c and x["sit"] == "triar"}
+falta = [(30, 180), (90, 200), (330, 200), (450, 180)]   # via que não está no banco
+fonte("ruas_osm", dict(name="Rua da Internet", highway="residential", surface="dirt"), [(falta, ["Rua Nova", "residential", None])])
+fonte("carta_1980", dict(nm="Rua da Carta", rev="Pavimentado"))
+fonte("base_ibge", dict(NM_LOG="RUA DO IBGE", faixas="2"))
+assert "erro" in r.comparar_fonte("carta_1980", {"nome": "nm"}), "origem é obrigatória"
+q = dict(name="name", highway="highway", surface="surface")
+assert r.comparar_fonte("ruas_osm", q, origem="oficial")["origem"] == "osm", "OpenStreetMap não passa por oficial"
+assert abertos("nome") == {"OpenStreetMap"} and abertos("revestimento") == {"OpenStreetMap"}
+f1 = [x for x in r.est["ap"] if x["cod"] == "F01"]
+assert f1 and all(x["tipo"] == "a" and all(c % 10 == 0 for p in x["geom"] for c in p) for x in f1), "geometria do OpenStreetMap foi para a flag"
+r.comparar_fonte("carta_1980", {"nome": "nm", "revestimento": "rev"}, origem="carta")
+assert abertos("nome") == {"carta_1980"}, abertos("nome")
+assert not abertos("revestimento"), "a carta confirma o banco: a dúvida do OpenStreetMap cai"
+r.comparar_fonte("base_ibge", {"nome": "title(NM_LOG)", "nr_faixas": "faixas"}, origem="oficial", nome="IBGE")
+assert abertos("nome") == {"IBGE"} and not abertos("nr_faixas"), abertos("nome")
+r.comparar_fonte("ruas_osm", q, origem="outra")
+assert abertos("nome") == {"IBGE"}, "a ordem das consultas não pode mudar o resultado"
+assert "erro" in r.consultar_osm("") and "erro" in r.consultar_osm("nome da rua"), "sem motivo ou sem olhar as janelas"
+
+# ---- diferença com fonte não oficial só vira flag depois de confirmada; a linha é a desenhada na imagem
+assert not any(x["cod"] == "F01" for _, _, l, _ in r._montar() for x in l)
+n = next(x["n"] for x in r.est["ap"] if x["cod"] == "F01")
+meu = [(X0 + 28, Y0 + 181), (X0 + 92, Y0 + 203), (X0 + 452, Y0 + 179)]
+r.confirmar(n, "Falta rua visível na imagem", linha=meu)
+r.comparar_fonte("ruas_osm", q, origem="outra")   # comparar de novo não apaga o desenho
+x = [g for t, g, l, _ in r._montar() if l[0]["cod"] == "F01"]
+assert x == [[list(p) for p in meu]], x
+g = r.gravar_flags(mesmo_com_pendencias=True, salvar=True)
+assert g["camada_de_vias_intacta"], g
+with open(g["relatorio"], encoding="utf-8") as f:
+    s = f.read()
+assert "IBGE: oficial" in s and "carta_1980: carta antiga" in s and "OpenStreetMap: não oficial" in s, s
+from via_rev import nomes  # noqa: E402
+assert nomes.mesmo_nome("Rua 2", "Rua Dois") and nomes.mesmo_nome("Rua José", "RUA JOSE") and not nomes.mesmo_nome("Rua 2", "Rua Três")
 print("OK")
 sys.stdout.flush()
 os._exit(0)

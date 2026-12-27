@@ -25,7 +25,6 @@ from .geometria import comprimento, ponto_em
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 GEO = "EPSG:4674"
-GOOGLE = "type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26x%3D{x}%26y%3D{y}%26z%3D{z}&zmin=0&zmax=20"
 CORES = dict(R="#ffe600", F="#ffffff", H="#00d5ff", A="#ff9f40", E="#30ff60", P="#ff50ff", D="#40c8ff", Q="#ffff30", N="#ffffff", O="#b0b0b0", L="#ff2fd0", G="#ff2020")
 
 
@@ -173,15 +172,31 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
-        c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
-        if not c.isValid():
-            return dict(erro="Não foi possível abrir o Google Satellite.")
-        QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
-        self._grava_estado()
-        return dict(camada=c.id())
+    def _imagem_google(self):
+        """A imagem em uso é do Google?"""
+        c = QgsProject.instance().mapLayer(self.est.get("imagem") or "")
+        return bool(c) and "google" in urllib.parse.unquote(f"{c.source()} {c.name()}").lower()
+
+    def _usa_imagem(self, imagem, teste):
+        """Guarda a camada de imagem. Só raster local ou serviço WMS/WMTS que o operador abriu no projeto; Google só em teste declarado. Devolve o erro, ou None."""
+        c = self._camada(imagem)
+        if not isinstance(c, QgsRasterLayer):
+            return "A imagem tem de ser uma camada raster: arquivo local (ortoimagem) ou serviço WMS aberto no projeto."
+        if not teste and dict(urllib.parse.parse_qsl(c.source())).get("type") == "xyz" and "google" not in urllib.parse.unquote(c.source()).lower():
+            return "Camada de mapa da internet (XYZ) não se usa em produção. Abra no projeto a ortoimagem local ou o WMS da produção."
+        velha, self.est["imagem"] = self.est.get("imagem"), c.id()
+        if self._imagem_google() and not teste:
+            self.est["imagem"] = velha
+            return "Google Satellite não se usa em produção. Abra no projeto a ortoimagem local ou o WMS da produção e informe o nome da camada."
+        self.est["teste"] = bool(teste)
+        return None
+
+    def _nome_imagem(self):
+        c = QgsProject.instance().mapLayer(self.est.get("imagem") or "")
+        return (c.name() if c else "não aberta") + (". TESTE, com imagem do Google: não serve para produção" if self._imagem_google() else "")
+
+    def _imagem_proibida(self):
+        return self._imagem_google() and not self.est.get("teste")
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""
@@ -268,13 +283,14 @@ class Tarefa:
         ms.setExtent(QgsRectangle(x - lado / 2, y - lado / 2, x + lado / 2, y + lado / 2))
         ms.setBackgroundColor(QColor("white"))
         ms.setTransformContext(QgsProject.instance().transformContext())
+        rede = any(c.providerType() == "wms" for c in camadas)  # arquivo local branco é branco mesmo
         for tentativa in range(2):
             job = QgsMapRendererParallelJob(ms)
             job.start()
             job.waitForFinished()
             q = job.renderedImage().convertToFormat(QImage.Format.Format_RGB32)
             t = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), dtype=np.uint32)[::7] & 0xFFFFFF
-            if float((t == 0xFFFFFF).mean()) < 0.02:  # quadro que não chegou pela rede fica branco: tenta de novo
+            if not rede or float((t == 0xFFFFFF).mean()) < 0.02:  # quadro que não chegou pela rede fica branco: tenta de novo
                 break
             time.sleep(0.4 * (tentativa + 1))
         return q

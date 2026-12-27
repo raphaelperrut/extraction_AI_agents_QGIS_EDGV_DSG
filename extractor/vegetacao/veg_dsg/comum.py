@@ -46,6 +46,11 @@ class Comum(Tarefa):
         nomes = (self.est["camadas_limite"] or {}).get(letra) or self.par["linhas"][letra]
         return [c for n in nomes for c in QgsProject.instance().mapLayersByName(n) if c.isValid()]
 
+    def _limites_de_osm(self):
+        """Camadas de limite que vieram de fonte não oficial, pelo nome: a geometria delas não pode ser copiada para o contorno da vegetação."""
+        cs = [c for x in "RFHAO" for c in self._camadas_de(x)] + [c for c, _ in self._mascaras_abertas()]
+        return sorted({c.name() for c in cs if self._origem_da_camada(c) == 3})
+
     def _mascaras_abertas(self):
         """[(camada, letra se o contorno dela tem de servir de linha)]"""
         par = {"cobter_massa_dagua_a": "delimitador_massa_dagua_l", "cobter_area_edificada_a": "delimitador_area_edificada_l", "llp_area_sem_dados_a": "delimitador_area_sem_dados_l"}
@@ -141,7 +146,9 @@ class Comum(Tarefa):
         chave = [self.est["imagem"], self.est["area"]]
         if not (meta == chave and os.path.exists(arq)):
             if not self.est["imagem"]:
-                raise ValueError("Diga a imagem em definir(imagem=...) ou chame imagem_google().")
+                raise ValueError("Diga em definir(imagem=...) a ortoimagem local ou o WMS aberto no QGIS.")
+            if (e := self._confere_imagem(self._camada(self.est["imagem"]), self.est.get("teste"))):
+                raise ValueError(e["erro"])
             lado, im = 1000, self._camada(self.est["imagem"])
             m = np.zeros((alt, larg, 3), np.uint8)
             for j in range(0, alt, lado):

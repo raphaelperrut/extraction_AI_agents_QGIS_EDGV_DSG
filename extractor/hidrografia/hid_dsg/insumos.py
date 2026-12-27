@@ -104,6 +104,7 @@ class Insumos:
         if getattr(self, "_mos", None) is not None:
             return self._mos
         arq, im = self._arq("mosaico.npz"), self._camada(self.est["imagem"])
+        self._confere_imagem([im])
         chave = f'{im.source()}|{self.est["area"]}'
         if os.path.exists(arq):
             d = np.load(arq, allow_pickle=False)

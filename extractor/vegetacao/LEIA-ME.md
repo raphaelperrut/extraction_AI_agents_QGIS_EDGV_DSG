@@ -1,8 +1,13 @@
 # Agente executor de Vegetação
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 26/12/2026. Em teste.
 
-**O que mudou da 0.1.0**
+**O que mudou da 0.2.0**
+- Imagem só local ou WMS, aberta no QGIS. O Google Satellite virou opção de teste, e o agente o recusa fora disso.
+- Quando as fontes discordam num atributo, vale a oficial, depois a carta antiga, depois a não oficial. O agente recusa geometria do OpenStreetMap.
+- No fim, roda duas rotinas do DSGTools na área de trabalho e corrige: geometria inválida e vértice não compartilhado.
+
+**O que mudou na 0.2.0**
 - Extrai também o **terreno sujeito a inundação** (TSI): onde há brejo ou pântano há TSI, e várzeas podem vir de uma fonte ou de desenho.
 - Corrigido: sem a camada `delimitador_massa_dagua_l`, o delimitador que encostava no polígono de água não ganhava vértice comum, e o polígono de vegetação não fechava no DSGTools.
 
@@ -49,7 +54,7 @@ O mesmo tipo dos dois lados de uma via são dois polígonos, cada um com o seu c
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/vegetacao` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado: o agente roda os algoritmos dele para conferir o fechamento.
+5. Instale e ative o DSGTools (testado o 5.4.1). Sem ele o agente extrai, mas avisa que a conferência final não foi feita.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
@@ -63,7 +68,15 @@ Extraia antes as vias, a ferrovia, a hidrografia e a área edificada. Abra no QG
 
 As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz os hectares por tipo e o motivo de cada decisão.
 
-**Atenção:** ao gravar, o agente acrescenta à via, à ferrovia ou ao rio um vértice onde o delimitador encosta. A forma não muda. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools. Se alguma via ou rio para a menos de 5 m da linha vizinha, o agente avisa; só com o seu acordo ele leva a ponta até a linha.
+**Atenção:** ao gravar, o agente acrescenta à via, à ferrovia, ao rio, à massa d'água e à área edificada o vértice que falta onde a vegetação encosta, e tira vértice duplicado. A forma não muda, e o relatório diz quantos foram por camada. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools. Se alguma via ou rio para a menos de 5 m da linha vizinha, o agente avisa; só com o seu acordo ele leva a ponta até a linha.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção: sem o pedido de teste, o agente recusa, e o relatório registra "TESTE".
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+- **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam. Depois roda de novo, e o relatório traz o antes e o depois.
 
 ## Regras usadas
 
@@ -88,12 +101,16 @@ Duas áreas de Palmas/TO, QGIS 4.2.3 em Linux, imagem Google Satellite. Vias, hi
 | Área sem tipo | 0 | 0 |
 | Polígono com dois centroides | 0 | 0 |
 | Erros nas regras | 0 | 0 |
+| DSGTools, geometria inválida: antes e depois da correção | 5 e 0 | 2 e 0 |
+| DSGTools, vértice não compartilhado: antes e depois | 3.710 e 0 | 402 e 0 |
 
 O algoritmo oficial do DSGTools montou os mesmos 172 polígonos, sem delimitador sobrando, centroide em conflito ou ponta solta. Na área sul ele aponta 2 ângulos muito fechados, onde vias da carta oficial cruzam a moldura; a 0.1.0 dizia, por engano, que não havia nenhum.
 
+**Rotinas finais (0.3.0).** Os defeitos existiam no resultado da 0.2.0 e só apareceram com essas duas rotinas. Na maioria, era a mesma coordenada com arredondamento diferente em duas camadas. Foram inseridos 2.054 vértices na área norte e 192 na sul, contando as camadas vizinhas; os hectares por tipo não mudaram. Sobraram na norte 2 apontamentos entre camadas de outras subfases, que o relatório lista. A tolerância é de 2 cm; com raio de 1 m, a rotina do DSGTools também aponta linhas densas que já compartilham os vértices.
+
 **Comparação com a carta oficial**, de data diferente da imagem e com as classes agrupadas: 65% da área norte e 76% da área sul têm o mesmo tipo. As diferenças maiores são pasto dado como cultivo na carta, cerrado contra floresta e cerrado contra campo.
 
-**Tempo.** Uns 25 s de máquina na área norte e 15 s na sul, mais 25 a 40 s para baixar a imagem. O tempo da IA olhando e corrigindo não foi medido.
+**Tempo.** Uns 40 s de máquina na área norte (10,92 km²) e 20 s na sul (8,84 km²), já com as rotinas finais, mais 25 a 40 s para baixar a imagem. O tempo da IA olhando e corrigindo não foi medido.
 
 ## Limites
 
@@ -108,4 +125,5 @@ O algoritmo oficial do DSGTools montou os mesmos 172 polígonos, sem delimitador
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação e fluxo: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Só para teste e exemplo; na produção, use ortoimagem local ou WMS.
+- OpenStreetMap: nenhum dado dele é copiado por este agente.

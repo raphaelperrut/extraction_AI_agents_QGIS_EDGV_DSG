@@ -23,12 +23,17 @@ class Checagens:
             por[x["uid"]].append(k)
             if x["partes"] > 1 and x["forma"] != "a":
                 self._ap("G03", "erro", self._meio(x), f"Feição com {x['partes']} partes: uma feição por lugar", [k])
+            if self._proibida(x["at"].get("observacao")):
+                self._ap("A04", "conferir", self._meio(x), "observacao: a fonte anotada é só de consulta (OpenStreetMap ou Google); trocar por fonte oficial, carta antiga ou campo", [k], campo="observacao")
         for u, ks in por.items():
             for k in ks if not u else ks[1:]:
                 self._ap("G05", "erro", self._meio(self.f[k]), "Campo id vazio" if not u else f"Campo id repetido com {ks[0]}", [k], campo="id")
         for cod, grav, fs, p, texto, campo in self._regras_do_conjunto(self.f):
             de_linha = fs and self.f[fs[0]]["forma"] == "l" and not campo and cod in ("G02", "G07", "T01")
             self._ap(cod, grav, self.f[fs[0]]["pts"] if de_linha else p, texto, fs, campo)
+        for k, x in self.f.items():
+            if x["classe"] == "L" and x["at"].get("tipo") == 5:
+                self._ap("N02", "conferir", self._meio(x), f"tipo: {x['at'].get('nome') or k} está como Núcleo, que é aglomerado ligado a um só dono. Se há comércio, escola ou igreja de uso comum, é povoado", [k], campo="tipo")
         for x in self._nomeaveis():
             if x["exige"] and not x["nome"]:
                 q = x["g"].pointOnSurface().asPoint()
@@ -73,24 +78,34 @@ class Checagens:
             self._soltas.add(i)
             sem = f"; há um topônimo sem nome aqui, {aqui[1]}" if aqui[0] < 300 else ""
             self._ap("F01", "conferir", y["p"], f"{y['nome']} ({y['fonte']}, {CLASSE[y['classe']]}: {self._nome_tipo(y['classe'], y['tipo'])}) não está no banco{sem}", [f"F{i}"])
+        for i, y in fontes.items():  # a mesma fonte escreve o nome em dois lugares, e o banco só tem um deles
+            gemea = next((j for j, z in fontes.items() if j != i and i in par and j in par and z["fonte"] == y["fonte"] and N.chave(z["nome"]) == N.chave(y["nome"]) and par[j][3] == par[i][3] and par[j][2] < par[i][2]), None)
+            if gemea and par[i][0] == 0 and par[i][2] > 300 and y["classe"] != "O" and not any(gs[k].distance(ponto(y["p"])) < 300 and N.igual(x["at"].get("nome"), y["nome"], self.par["genericos"]) for k, x in self.f.items()):
+                self._soltas.add(i)
+                self._ap("F01", "conferir", y["p"], f"{y['nome']} ({y['fonte']}) aparece em dois lugares na fonte e o banco só tem um, {par[i][3]}, a {par[i][2]:.0f} m daqui. Falta este pedaço?", [f"F{i}"])
         for k, x in self.f.items():
             l = [(a, fontes[i]) for i, a in apoio[k]]
             p, nome, t = self._meio(x), x["at"].get("nome"), x["at"].get("tipo")
             if not l:
                 if self.est["fontes_lidas"] and nome and k not in trocados:
-                    self._ap("F04", "conferir", p, f"nome: nenhuma fonte lida traz {nome} por aqui", [k], campo="nome")
+                    cita = str(x["at"].get("observacao") or "").partition("Fonte do nome: ")[2]
+                    cita = f" (a observação cita {cita})" if cita and not any(y in cita for y in self.est["fontes_lidas"]) else ""
+                    self._ap("F04", "conferir", p, f"nome: nenhuma fonte lida traz {nome} por aqui{cita}", [k], campo="nome")
                 continue
-            if min(a[0] for a, _ in l) > 0:
-                a, y = min(l, key=lambda z: z[0])
+            if min(a[0] for a, _ in l) > 0:  # nome diferente em todas: vale a grafia da fonte que manda mais, entre as mais parecidas
+                a, y = min(l, key=lambda z: (z[0][0], self._ordem(z[1]), z[0]))
                 self._ap("F02", "conferir", p, f"nome: {nome} no banco, {y['nome']} em {y['fonte']}", [k], campo="nome")
-            iguais = [y for a, y in l if a[0] == 0]
-            for y in sorted(iguais, key=lambda y: y["fonte"] == "OSM"):
-                if y["classe"] == x["classe"] == "L" and y["texto"] not in ("", "lido na carta") and y["tipo"] not in (8, 11, t):
-                    self._ap("F03", "conferir", p, f"tipo: {self._nome_tipo('L', t)} no banco, {self._nome_tipo('L', y['tipo'])} em {y['fonte']}", [k], campo="tipo")
-                    break
-                if y["classe"] != x["classe"] and y["classe"] != "O":
-                    self._ap("F03", "conferir", p, f"tipo: {CLASSE[x['classe']]} no banco, {CLASSE[y['classe']]} em {y['fonte']}", [k], campo="tipo")
-                    break
+            else:  # a carta escreve igual, mas a fonte oficial escreve de outro jeito
+                y = next((y for a, y in l if self._ordem(y) == 0 and a[2] < perto and N.outra_grafia(nome, y["nome"], self.par["genericos"])), None)
+                if y:
+                    self._ap("F02", "conferir", p, f"nome: {nome} no banco, {y['nome']} em {y['fonte']}, que é fonte oficial e vale mais", [k], campo="nome")
+            iguais = sorted((y for a, y in l if a[0] == 0), key=self._ordem)
+            tipo = next((y for y in iguais if x["classe"] == "L" and self._diz_tipo(y)), None)
+            classe = next((y for y in iguais if y["classe"] not in ("O", x["classe"])), None)
+            if tipo and tipo["tipo"] != t and not (tipo["tipo"] == 11 and t == 8):
+                self._ap("F03", "conferir", p, f"tipo: {self._nome_tipo('L', t)} no banco, {self._nome_tipo('L', tipo['tipo'])} em {tipo['fonte']}", [k], campo="tipo")
+            elif classe:
+                self._ap("F03", "conferir", p, f"tipo: {CLASSE[x['classe']]} no banco, {CLASSE[classe['classe']]} em {classe['fonte']}", [k], campo="tipo")
             m = min(a[2] for a, _ in l)
             if m > self._v("longe_da_fonte_m"):
                 self._ap("F05", "conferir", p, f"{nome} a {m:.0f} m de onde a fonte mais próxima põe o nome", [k])

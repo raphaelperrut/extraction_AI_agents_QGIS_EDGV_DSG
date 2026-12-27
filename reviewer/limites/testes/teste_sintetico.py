@@ -34,7 +34,7 @@ def revisa(area, fontes=True):
     assert "erro" not in s, s
     v = r.verificar()
     for c, k in FONTES if fontes else ():
-        x = r.conferir_fontes(camada=c, classe=k)
+        x = r.conferir_fontes(camada=c, classe=k, origem="oficial")
         assert "erro" not in x, x
     r.marcar_vistos()
     return r, v

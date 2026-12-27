@@ -263,33 +263,40 @@ class Checagens:
 
     # ============================================================== fontes
     def _ch_fontes(self):
-        """Tipo, nome e material contra as fontes. Fonte não é verdade: tudo é para conferir."""
-        folga, com_nome = self._v("fonte_perto_m"), set()
-        for s in self.est["fontes"]:
+        """Tipo, nome e material contra as fontes, da mais para a menos prioritária: a que vem depois não contesta o que a anterior já disse. Fonte não é verdade: tudo é para conferir."""
+        folga, com_nome, com_material, com_tipo = self._v("fonte_perto_m"), set(), set(), set()
+        for s in sorted(self.est["fontes"], key=lambda x: x["ordem"]):
             g = linha(s["linha"]) if len(s["linha"]) > 1 else ponto(s["p"])
             perto = sorted((self._g(o).distance(g), i) for i, o in enumerate(self.O) if self._g(o).distance(g) <= folga)
             igual = [self.O[i] for _, i in perto if familia(self.O[i]["tipo"]) == familia(s["tipo"])]
             cz = [x for x in self.C if self._fonte_em(s, x)]
             if igual:
                 o = igual[0]
-                if s["nome"]:
+                com_tipo.add(id(o))
+                if s["nome"] and id(o) not in com_nome:
                     if _simples(o["at"].get("nome")) != _simples(s["nome"]):
                         self._ap("F03", "conferir", o, f"nome: está {o['at'].get('nome') or 'vazio'}, e o {s['fonte']} traz {s['nome']}", campo="nome")
                     com_nome.add(id(o))
-                if s["material"] and o["at"].get("material") not in (s["material"], None, 97):
-                    self._ap("F03", "conferir", o, f"material: está {o['at'].get('material')}, e o {s['fonte']} indica {s['material']}", campo="material")
+                if s["material"] and id(o) not in com_material:
+                    com_material.add(id(o))
+                    if o["at"].get("material") not in (s["material"], None, 97):
+                        self._ap("F03", "conferir", o, f"material: está {o['at'].get('material')}, e o {s['fonte']} indica {s['material']}", campo="material")
             elif cz and any(self._de_outra_subfase(x) for x in cz):
                 continue
             elif cz and perto:
                 o = self.O[perto[0][1]]
+                if id(o) in com_tipo:
+                    continue
+                com_tipo.add(id(o))
                 self._ap("F02", "conferir", o, f"tipo: está {NOMES[o['tipo']]}, e o {s['fonte']} indica {NOMES[s['tipo']]}", campo="tipo_elemento_viario")
             elif s["tipo"] in PONTES + (101,) and not cz and any(g.crosses(v["g"]) for m in "RF" for v in self._perto(m, g)):
                 continue  # viaduto ou túnel de terra: outra subfase
             elif cz or s["tipo"] not in (BUEIRO,) or any(self._perto(m, g, 2) for m in "RF") and self._perto("H", g, folga):
                 self._ap("F01", "conferir", s["p"], f"O {s['fonte']} indica {NOMES[s['tipo']]} aqui, e não há obra desse tipo por perto")
+        leu = [x for x in self.est["fontes_lidas"] if not x.startswith("nenhuma")]
         for o in self.O:
             if o["at"].get("nome") and o["tipo"] != NIVEL and id(o) not in com_nome and self.est["fontes_lidas"]:
-                self._ap("F04", "conferir", o, f"nome: {o['at']['nome']}, sem apoio em nenhuma fonte consultada", campo="nome")
+                self._ap("F04", "conferir", o, f"nome: {o['at']['nome']}, sem apoio em nenhuma fonte consultada" if leu else f"nome: {o['at']['nome']}, e não há fonte para conferir", campo="nome")
 
     # ============================================================== imagem
     def _ch_imagem(self):

@@ -25,3 +25,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Atributos e domínios no mesmo arquivo, de dsgoficial/modelagens, sob a Apache License 2.0 (texto em `LICENSE-APACHE-2.0.txt`). Convertidos e reduzidos às classes de via, ferrovia, trecho de drenagem e elemento viário.
+
+## OpenStreetMap e Google
+
+Este pacote não traz dados do OpenStreetMap nem imagens do Google.
+
+- **OpenStreetMap** (© colaboradores do OpenStreetMap, ODbL 1.0): evitado por causa da licença. Só é consultado a pedido, para tirar dúvida num lugar. Nenhuma geometria dele é copiada nem ajustada.
+- **Google Satellite:** só para teste e exemplo. Na produção, use a imagem local ou o WMS aberto no projeto.

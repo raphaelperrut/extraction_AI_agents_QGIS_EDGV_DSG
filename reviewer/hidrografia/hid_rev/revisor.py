@@ -16,7 +16,7 @@ from qgis.core import (
 from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF
 
-from .base import GEO, Tarefa, busca, caixa_texto, imagem_de, leia, limpo
+from .base import GEO, SO_CONSULTA, Tarefa, busca, caixa_texto, e_osm, imagem_de, leia, limpo
 from .checagens import Checagens
 from .insumos import ANA, ANA_MASSAS, Insumos, dec, linha, partes_area, poligono
 from .rede import comprimento, ponto_em
@@ -84,12 +84,17 @@ class Revisor(Checagens, Insumos, Tarefa):
         return "vazio" if v is None else f"{d[str(v)]} ({v})" if str(v) in d else str(v)
 
     # ============================================================ preparo
-    def definir(self, banco="elemnat_trecho_drenagem_l", imagem=None, area=None, equidistancia=None, subfase_id=None):
+    def definir(self, banco="elemnat_trecho_drenagem_l", imagem=None, area=None, equidistancia=None, subfase_id=None, teste=False):
         """Diz o que revisar.
 
         banco: nome ou id de uma camada de hidrografia do banco; as outras do mesmo banco abertas no projeto entram sozinhas.
+        imagem: arquivo local ou WMS aberto no projeto. O Google Satellite é recusado, salvo com teste=True, a pedido do operador.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela" (aí ponta na beirada não é erro).
         """
+        if imagem:
+            erro = self._usa_imagem(imagem, teste)
+            if erro:
+                return erro
         ref = self._camada(banco)
         ogr = ref.providerType() == "ogr"
         fonte = (lambda c: c.source().split("|")[0]) if ogr else (lambda c: re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source()))
@@ -111,10 +116,8 @@ class Revisor(Checagens, Insumos, Tarefa):
         if falta:
             return dict(erro="A camada de drenagem não segue a EDGV Topo 1.4 nem 2.0.", campos_ausentes=falta)
         if self.est["fonte"] not in (None, fonte(ref)):  # outro banco: outra revisão
-            self.est.update(ap=[], prox=1, vistas={}, atributos_vistos=[], feitas=[])
+            self.est.update(ap=[], prox=1, vistas={}, atributos_vistos=[], feitas=[], nomes_fontes={}, ap_fontes={})
         self.est.update(camadas=cams, fonte=fonte(ref), modelo=modelo, revisao={})
-        if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
         if equidistancia:
             self.est["equidistancia"] = equidistancia
         if subfase_id is not None:
@@ -226,6 +229,8 @@ class Revisor(Checagens, Insumos, Tarefa):
             s["sem_feicoes"] = "As camadas do banco não estão abertas neste projeto (ou a área está vazia): chame definir() de novo; as decisões tomadas continuam."
         if not self.est["mdt"]:
             s["sem_mdt"] = "Sem MDT não há conferência de relevo: use usar_mdt()."
+        if self._aviso_teste():
+            s["teste"] = self._aviso_teste()
         return s
 
     # ======================================================= apontamentos
@@ -295,8 +300,11 @@ class Revisor(Checagens, Insumos, Tarefa):
         self._guardar("medir", **{k: r[k] for k in ("erros", "a_confirmar")})
         return r
 
-    def comparar_ana(self, rios=None, campo="NORIOCOMP", massas=None):
-        """Compara nomes e completude com a base da ANA. Sem argumentos, baixa os rios e as massas d'água da área.
+    def comparar_ana(self, rios=None, campo="NORIOCOMP", massas=None, fonte=None):
+        """Compara nomes e completude com a base da ANA ou outra fonte. Sem argumentos, baixa os rios e as massas d'água da área.
+
+        fonte: "ANA", "IBGE", "carta antiga"...; obrigatória se a camada não for a da ANA. Chame uma vez por fonte: em cada trecho, o nome
+        do banco é comparado com o da fonte de maior prioridade (oficial, carta antiga, não oficial). OpenStreetMap é recusado.
 
         rios, massas: camadas abertas no projeto ou caminhos de arquivo, quando o servidor não responde. Serve também para vetor de carta antiga (campo = coluna do nome).
         """
@@ -319,19 +327,31 @@ class Revisor(Checagens, Insumos, Tarefa):
                 QgsProject.instance().addMapLayer(c)
                 return c, None
             return self._camada(ref), None
+        if not fonte:
+            if rios is not None and campo.lower() != "noriocomp":
+                return dict(erro='Diga a fonte: "IBGE", "carta antiga"... Ela define a prioridade do nome.')
+            fonte = "ANA"
         c, erro = abre(rios, ANA, "ANA: rios (revisão)", "ana_rios.geojson")
         if erro:
             return erro
+        if e_osm(c) or re.search(r"(?<![a-z])osm(?![a-z])|openstreetmap", fonte, re.I):
+            return dict(erro=SO_CONSULTA)
         campo = next((n for n in c.fields().names() if n.lower() == campo.lower()), None)
         if not campo and c.featureCount():
             return dict(erro="Campo do nome não encontrado.", campos=c.fields().names())
         self._novos = []
         if not self.nos:
             self._monta_nos()
-        self._ch_ana(c, campo)
-        d, erro2 = abre(massas, ANA_MASSAS, "ANA: massas d'água (revisão)", "ana_massas.geojson")
-        if not erro2:
-            self._ch_massas_ana(d)
+        self._ch_ana(c, campo, fonte)
+        erro2 = None
+        if massas is not None or fonte == "ANA":
+            d, erro2 = abre(massas, ANA_MASSAS, "ANA: massas d'água (revisão)", "ana_massas.geojson")
+            if not erro2:
+                self._ch_massas_ana(d)
+        guarda = self.est.setdefault("ap_fontes", {})  # cada fonte troca só o que ela mesma apontou
+        guarda[fonte] = self._novos
+        self._novos = [dict(x) for l in guarda.values() for x in l]
+        self._ch_nomes()
         r = self._entra({"F01", "F02", "F03"})
         self._feito("ana")
         self._guardar("comparar_ana", rios=c.featureCount(), **{k: r[k] for k in ("erros", "a_confirmar")})
@@ -635,7 +655,9 @@ class Revisor(Checagens, Insumos, Tarefa):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
         n = sum(f["letra"] != "C" for f in self.f.values())
-        t = ["# Relatório da revisão de hidrografia", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
+        im = QgsProject.instance().mapLayer(self.est["imagem"] or "")
+        t = ["# Relatório da revisão de hidrografia", ""] + ([f"**{self._aviso_teste()}**", ""] if self._aviso_teste() else []) + [
+             f'Imagem: {im.name() if im else "não está aberta no projeto"}. Fontes de nome: {", ".join(self.est.get("nomes_fontes", {})) or "nenhuma"}.', f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6)} km².',
              f'Drenagem revisada: {dec(s["km_drenagem"], 2)} km. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}. Feições com atributos comparados à imagem: {n - s["atributos_por_ver"]} de {n}.',
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}. MDT: ' + (", ".join(x["arquivo"].replace("\\", "/").split("/")[-1] for x in (self.est["mdt"] or {}).get("arquivos", [])) or "não informado") + ".",
              "As camadas de hidrografia não foram alteradas pelo revisor.", "", "## Flags", "", "| Nº | Camada | Código | Feição | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]

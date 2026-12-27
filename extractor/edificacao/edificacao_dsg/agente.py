@@ -16,7 +16,8 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 from . import geometria as G
 from .base import GEO, caixa_texto, leia, limpo
-from .comum import CAMADAS, DE_QUEM, TIPO, Comum, dec, grande, r1
+from .comum import CAMADAS, DE_QUEM, ORIGEM, RANK, TIPO, Comum, dec, grande, r1
+from .conferencia import Conferencia, lugar
 from .geometria import poligono, ponto
 
 NOME = dict(E="edificação", D="depósito")
@@ -31,7 +32,7 @@ def pelo_tipo(classe, tipo):
     return dict(material_construcao=0, finalidade={1: 8, 2: 4}.get(tipo // 100, 0))  # 1xx armazenamento, 2xx distribuição de água
 
 
-class Edificacao(Comum):
+class Edificacao(Conferencia, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: Q é proposta do programa (telhado sugerido); E é edificação; D é depósito; F é ponto de uma fonte de nomes (OSM, IBGE...).
@@ -132,17 +133,18 @@ class Edificacao(Comum):
             return c.source().split("|")[0]
         return re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source())
 
-    def definir(self, imagem=None, area=None, banco=None, area_edificada=None, linhas=None, sem_area_edificada=None):
+    def definir(self, imagem=None, area=None, banco=None, area_edificada=None, linhas=None, sem_area_edificada=None, teste=False):
         """Diz com que imagem, área, banco e área edificada trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da camada, aberta no QGIS: arquivo local ou WMS/WMTS. Mapa público da internet (Google e outros) é recusado; teste=True aceita, só para teste ou exemplo. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: camada constr_edificacao_p do banco de destino; as outras três são achadas pelo nome.
         area_edificada: camada de polígonos da área edificada, se não for cobter_area_edificada_a.
         sem_area_edificada: motivo, dito pelo operador, para trabalhar sem ela (por exemplo, "folha rural, não há").
         linhas: vias, ferrovias e drenagem com outro nome. Exemplo: {"R": ["minhas_vias"]}.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            if r := self._usa_imagem(imagem, teste):
+                return r
         if area is not None:
             velha = self.est["area"]
             if not self._le_area(area):
@@ -187,6 +189,8 @@ class Edificacao(Comum):
             d.update(prerequisitos=self.prerequisitos(), janelas=j["total"], janelas_por_ver=j["por_ver"])
             d.update(edificacoes=sum(x["classe"] == "E" for x in e), depositos=sum(x["classe"] == "D" for x in e), poligonos=sum(x["forma"] == "a" for x in e), pontos=sum(x["forma"] == "p" for x in e),
                      dentro_da_area_edificada=sum(x["dentro"] for x in e), propostas_abertas=len(self._abertas()), fontes_por_resolver=sum(x["sit"] is None for x in self.est["fontes"].values()), fontes_lidas=self.est["fontes_lidas"])
+            if self.est.get("imagem_de_teste"):
+                d["imagem_de_teste"] = f'{self.est["imagem_de_teste"]}: só para teste ou exemplo, não serve para produção'
             s = self._sem_edificada()
             if s:
                 d["aviso"] = s["erro"]
@@ -316,7 +320,7 @@ class Edificacao(Comum):
         return dict(recusadas=len(ns), abertas=len(self._abertas()))
 
     # ============================================================= desenho
-    def desenhar(self, pontos, vista=None, tipo=None, nome=None, fonte=None, classe="E", reto=True, redondo=False, motivo="visto na imagem", **atributos):
+    def desenhar(self, pontos, vista=None, tipo=None, nome=None, fonte=None, classe="E", reto=True, redondo=False, motivo="visto na imagem", apoio=None, **atributos):
         """Uma edificação que faltava, pelos cantos do telhado, em ordem. Com vista, os pontos são pixels do arquivo de ver().
 
         Três cantos bastam para um retângulo; dois ou mais lados viram L ou U. Com menos de 625 m² vira ponto no centro. reto=False mantém o contorno (prédio que não é em esquadro), com motivo.
@@ -333,18 +337,20 @@ class Edificacao(Comum):
             p.append((p[0][0] + p[2][0] - p[1][0], p[0][1] + p[2][1] - p[1][1]))
         if len(p) < 3:
             return dict(erro="Dê ao menos três cantos, ou use marcar() para um ponto.")
-        return self._entra([p], "desenho", tipo, nome, fonte, classe, motivo, reto=reto, **atributos)
+        return self._entra([p], "desenho", tipo, nome, fonte, classe, motivo, reto=reto, apoio=apoio, **atributos)
 
-    def marcar(self, pontos, vista=None, tipo=None, nome=None, fonte=None, classe="E", motivo="visto na imagem", **atributos):
+    def marcar(self, pontos, vista=None, tipo=None, nome=None, fonte=None, classe="E", motivo="visto na imagem", apoio=None, **atributos):
         """Uma ou várias edificações pequenas, por ponto no centro do telhado: [x, y] ou [[x, y], ...]. Prédio de 625 m² ou mais vai por desenhar()."""
         if (s := self._sem_edificada()):
             return s
         l = [pontos] if isinstance(pontos[0], (int, float)) else pontos
-        return self._entra([[self._coord(q, vista)] for q in l], "ponto", tipo, nome, fonte, classe, motivo, **atributos)
+        return self._entra([[self._coord(q, vista)] for q in l], "ponto", tipo, nome, fonte, classe, motivo, apoio=apoio, **atributos)
 
-    def _entra(self, lista, origem, tipo, nome, fonte, classe, motivo, reto=True, **at):
+    def _entra(self, lista, origem, tipo, nome, fonte, classe, motivo, reto=True, apoio=None, **at):
         if tipo and not fonte:
-            return dict(erro="Todo tipo precisa de fonte: OSM, CNEFE, operador, carta antiga, ou 'imagem' quando a forma não deixa dúvida (silo, posto de combustível, aviário).")
+            return dict(erro="Todo tipo precisa de fonte: dado oficial (CNEFE, INEP, CNES...), carta antiga, operador, ou 'imagem' quando a forma não deixa dúvida (silo, posto de combustível, aviário).")
+        if fonte and (s := self._checa_fonte(fonte, apoio)):
+            return s
         ruim = [k for k in at if k not in {a["nome"] for a in self._atributos(CAMADAS[classe, "p"])} | {"observacao"}]
         if ruim:
             return dict(erro=f"Atributo inexistente: {', '.join(ruim)}.")
@@ -361,6 +367,8 @@ class Edificacao(Comum):
                 continue
             x = self.est["ed"][r["id"]]
             x["de"] = {k: fonte or "imagem" for k in ["tipo"] * bool(tipo) + ["nome"] * bool(nome) + list(at)}
+            if apoio:
+                x["apoio"] = apoio
             if not reto and not G.redondo(p):
                 self.est["justificados"].append(dict(id=r["id"], tipo="angulo", motivo=motivo))
             novos.append(self._rot(r["id"]))
@@ -454,17 +462,35 @@ class Edificacao(Comum):
         return dict(excluidas=len(ns), restam=len(self.est["ed"]))
 
     # =========================================================== atributos
-    def identificar(self, ids, tipo=None, nome=None, fonte="", classe=None, **atributos):
+    def _checa_fonte(self, fonte, apoio):
+        o = self._origem(fonte)
+        if o is None:
+            return dict(erro=f'Não sei a origem de "{fonte}". Leia a camada com fontes(origem=...) ou comece o nome por "oficial:", "carta:", "operador" ou "imagem:".')
+        if o == "nao_oficial" and not apoio:
+            return dict(erro="Fonte não oficial só tira dúvida e não basta sozinha: diga em apoio= o que a imagem mostra que combina com ela.")
+
+    def _cede(self, x, a, valor, fonte):
+        """O atributo já tem valor de fonte mais forte? Ordem: operador, oficial, carta antiga, imagem, não oficial."""
+        v = x["at"].get(a)
+        if v in (None, "", 9999) or a == "tipo" and v == 0 or v == valor or x["de"].get(a) is None and x["origem"] != "banco":
+            return False
+        return RANK[self._origem(fonte)] > RANK.get(self._origem(x["de"].get(a) or ""), 3)
+
+    def identificar(self, ids, tipo=None, nome=None, fonte="", classe=None, apoio=None, trocar=None, **atributos):
         """Diz o tipo, o nome e outros atributos de edificações já extraídas. fonte é obrigatória: de onde você soube.
 
         classe="D" passa para depósito (galpão, silo, tanque, caixa d'água); classe="E" volta para edificação. nome="" apaga o nome.
+        Dado oficial vence carta antiga, que vence fonte não oficial: o que vem de fonte mais fraca não troca o que já está e volta em "mantidos". trocar="motivo" força, por decisão do operador.
+        apoio: obrigatório com fonte não oficial (OSM, Google Buildings): o que a imagem mostra que combina.
         Num conjunto (escola, hospital), só o prédio principal leva o tipo e o nome; os outros ficam genéricos, ou nem entram, se dentro da área edificada.
         """
         ns, ruim = self._pega(ids)
         if ruim:
             return ruim
         if not fonte:
-            return dict(erro="Diga a fonte: OSM, CNEFE, operador, carta antiga, ou 'imagem' quando a forma não deixa dúvida.")
+            return dict(erro="Diga a fonte: dado oficial (CNEFE, INEP, CNES...), carta antiga, operador, ou 'imagem' quando a forma não deixa dúvida.")
+        if s := self._checa_fonte(fonte, apoio):
+            return s
         if nome and len(ns) > 1:
             return dict(erro="O nome é de um prédio só: identifique o principal.")
         for k in ns:
@@ -479,8 +505,22 @@ class Edificacao(Comum):
                 if a != "observacao" and (a not in x or x[a].get("valores") and str(v) not in x[a]["valores"]):
                     return dict(erro=f"{a} = {v}: atributo ou valor que não existe.", valores=x.get(a, {}).get("valores"))
         self._antes()
+        mantidos, pedido = [], dict(tipo=tipo, nome=nome, classe=classe, at=atributos)
         for k in ns:
             x = self.est["ed"][k]
+            tipo, nome, classe, atributos = pedido["tipo"], pedido["nome"], pedido["classe"], dict(pedido["at"])
+            if not trocar:
+                for a, v in dict(({"tipo": int(tipo)} if tipo is not None else {}), **({"nome": grande(nome)} if nome is not None else {}), **atributos).items():
+                    if a != "situacao_fisica" and self._cede(x, a, v, fonte):
+                        mantidos.append(f'{self._rot(k)}: {a} = {x["at"][a]} ({x["de"].get(a) or "já no banco"}); {fonte} diz {v}')
+                        if a == "tipo":
+                            tipo = classe = None
+                        elif a == "nome":
+                            nome = None
+                        else:
+                            atributos.pop(a)
+            if apoio:
+                x["apoio"] = apoio
             if classe and classe != x["classe"]:
                 v = {a["nome"]: x["at"].get(a["nome"], INICIAL.get(a["nome"])) for a in self._atributos(CAMADAS[classe, x["forma"]])}
                 x.update(classe=classe, at=dict(v, observacao=x["at"].get("observacao")))
@@ -495,20 +535,32 @@ class Edificacao(Comum):
                 x["at"][a] = v
                 x["de"][a] = fonte
             x["mudou"] = True
-        self._guardar("identificar", ids=[self._rot(k) for k in ns], tipo=tipo, nome=nome, fonte=fonte, **atributos)
+        self._guardar("identificar", ids=[self._rot(k) for k in ns], tipo=pedido["tipo"], nome=pedido["nome"], fonte=fonte, **{a: v for a, v in dict(pedido["at"], trocar=trocar, mantidos=mantidos).items() if v})
         e = [f"{self._rot(k)}: {t}" for k in ns for _, t, g in self._erros_de_atributo(CAMADAS[self.est["ed"][k]["classe"], self.est["ed"][k]["forma"]], self.est["ed"][k]["at"])]
-        return dict(alteradas=len(ns), **(dict(regras_a_conferir=sorted(set(e))[:12]) if e else {}))
+        return dict(alteradas=len(ns), **(dict(mantidos=mantidos) if mantidos else {}), **(dict(regras_a_conferir=sorted(set(e))[:12]) if e else {}))
 
     # ============================================================== fontes
-    def fontes(self, camada=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
-        """Lê onde há escola, saúde, igreja, órgão público, indústria... e numera como F. Sem camada, busca no OpenStreetMap.
+    def fontes(self, camada=None, origem=None, rotulo=None, campo_tipo=None, campo_nome=None, mapa=None):
+        """Lê onde há escola, saúde, igreja, órgão público, indústria... e numera como F. Leia todas as oficiais, depois as cartas antigas.
 
-        camada: pontos já abertos no projeto. O CNEFE do IBGE é reconhecido sozinho; nas outras, diga campo_tipo, campo_nome e, se os valores não são os da EDGV, mapa={"valor": codigo}.
+        camada: já aberta no projeto. origem: "oficial" (IBGE, INEP, CNES, prefeitura), "carta" (carta antiga do Exército) ou "nao_oficial" (Google Buildings...). O OpenStreetMap é à parte: consultar_osm(). O CNEFE do IBGE é reconhecido sozinho; nas outras, diga campo_tipo, campo_nome e, se os valores não são os da EDGV, mapa={"valor": codigo}.
         O tipo é sugestão. Cada F precisa de decisão: identificar o prédio com da_fonte(), ou descartar_fonte() com motivo.
         """
+        rot, novos = self._le_fonte(camada, rotulo, origem, campo_tipo, campo_nome, mapa)
+        return self._poe_fontes(rot, novos) if rot else novos
+
+    def consultar_osm(self, duvida):
+        """OpenStreetMap, só para tirar dúvida, depois das fontes oficiais e das cartas antigas. duvida: o que você quer saber.
+
+        Dá um ponto de referência com nome e tipo. Não dá contorno: a edificação é sempre desenhada na imagem.
+        """
+        if r := self._pode_osm(duvida):
+            return r
+        self._guardar("consultar_osm", duvida=duvida)
+        return self._poe_fontes("OSM", self._osm())
+
+    def _poe_fontes(self, rot, novos):
         self._antes()
-        rot = rotulo or ("OSM" if camada is None else self._camada(camada).name())
-        novos = self._osm() if camada is None else self._da_camada(camada, rot, campo_tipo, campo_nome, mapa)
         vistos, n = {(x["fonte"], x["ref"]) for x in self.est["fontes"].values()}, 0
         for x in novos:
             if (x["fonte"], x["ref"]) not in vistos:
@@ -523,18 +575,19 @@ class Edificacao(Comum):
     def lista_fontes(self, todas=False):
         """Fontes por resolver, com tipo sugerido e as edificações já extraídas por perto."""
         out, raio = [], self.par["fonte_perto_m"]["valor"]
-        for k, x in self.est["fontes"].items():
+        for k, x in sorted(self.est["fontes"].items(), key=lambda z: RANK.get(z[1].get("origem"), 4)):
             if x["sit"] and not todas:
                 continue
             d = sorted((round(self._g(e).distance(ponto(x["p"]))), self._rot(i)) for i, e in self.est["ed"].items() if self._g(e).distance(ponto(x["p"])) < raio)
-            out.append(dict(id=f"F{k}", nome=x["nome"], tipo=x["tipo"], tipo_nome=self._nome_tipo(x["classe"], x["tipo"]), classe=x["classe"], dentro_da_area_edificada=x["dentro"], centro=r1(x["p"]), fonte=x["fonte"], texto=x["texto"], m2_no_mapa=x["m2"],
+            out.append(dict(id=f"F{k}", nome=x["nome"], tipo=x["tipo"], tipo_nome=self._nome_tipo(x["classe"], x["tipo"]), classe=x["classe"], dentro_da_area_edificada=x["dentro"], centro=r1(x["p"]), fonte=x["fonte"], origem=x.get("origem"), texto=x["texto"],
                             perto=[f"{i} a {m} m" for m, i in d[:4]], sit=x["sit"]))
         return dict(por_resolver=sum(x["sit"] is None for x in self.est["fontes"].values()), fontes=out)
 
-    def da_fonte(self, f, predio=None, pontos=None, vista=None, tipo=None, nome=None, **atributos):
+    def da_fonte(self, f, predio=None, pontos=None, vista=None, tipo=None, nome=None, apoio=None, **atributos):
         """Resolve uma fonte: leva tipo, nome e endereço para o prédio certo, visto na imagem.
 
         predio: uma E já extraída ou uma proposta Q. pontos: os cantos do prédio, se ele ainda não existe (dentro da área edificada, em geral). tipo e nome trocam a sugestão.
+        A posição e o contorno são os da imagem, nunca os da fonte. Se a fonte não é oficial, apoio= diz o que a imagem mostra que combina com ela.
         """
         k = self._numeros(f)[0]
         if k not in self.est["fontes"]:
@@ -543,17 +596,21 @@ class Edificacao(Comum):
         t, nm = x["tipo"] if tipo is None else tipo, x["nome"] if nome is None else nome
         if t is None:
             return dict(erro="A fonte não diz o tipo: informe tipo.")
-        if x["endereco"] and "endereco" not in atributos and any(a["nome"] == "endereco" for a in self._atributos(CAMADAS[x["classe"], "p"])):
+        if x.get("origem") == "nao_oficial" and not apoio:
+            return self._checa_fonte(x["fonte"], apoio) or dict(erro="Fonte não oficial: diga o apoio.")
+        if pontos and isinstance(pontos[0], (int, float)) and math.dist(self._coord(pontos, vista), x["p"]) < .5:
+            return dict(erro="Este é o ponto da própria fonte. Olhe a imagem e marque o centro do telhado.")
+        if x.get("origem") != "nao_oficial" and x["endereco"] and "endereco" not in atributos and any(a["nome"] == "endereco" for a in self._atributos(CAMADAS[x["classe"], "p"])):
             atributos["endereco"] = x["endereco"]
         if predio and str(predio)[0] in "Qq":
             pontos, vista = self.est["prop"][str(predio)[1:]]["pts"], None
             predio = None
         if predio:
-            r = self.identificar(predio, t, nm, x["fonte"], classe=x["classe"] if tipo is None else None, **atributos)
+            r = self.identificar(predio, t, nm, x["fonte"], classe=x["classe"] if tipo is None else None, apoio=apoio, **atributos)
             id_ = str(predio)
         elif pontos:
             fn = self.marcar if isinstance(pontos[0], (int, float)) else self.desenhar
-            r = fn(pontos, vista, t, nm, x["fonte"], x["classe"], motivo=f"F{k}", **atributos)
+            r = fn(pontos, vista, t, nm, x["fonte"], x["classe"], motivo=f"F{k}", apoio=apoio, **atributos)
             id_ = (r.get("novas") or [None])[0]
         else:
             return dict(erro="Diga o predio ou os pontos.")
@@ -561,7 +618,7 @@ class Edificacao(Comum):
             return r
         self.est["fontes"][k]["sit"] = id_
         self._guardar("da_fonte", fonte=f"F{k}", predio=id_)
-        return dict(fonte=f"F{k}", predio=id_, **{a: v for a, v in r.items() if a in ("forma", "m2", "regras_a_conferir")})
+        return dict(fonte=f"F{k}", predio=id_, **{a: v for a, v in r.items() if a in ("forma", "m2", "mantidos", "regras_a_conferir")})
 
     def descartar_fonte(self, f, motivo):
         """A fonte não gera edificação: já não existe, é ponto comum de comércio, é o terreno de outra já resolvida..."""
@@ -747,7 +804,7 @@ class Edificacao(Comum):
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         v, s = self.validar(), self.situacao()
-        pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], fontes_nao_consultadas=not self.est["fontes_lidas"]).items() if x}
+        pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], fonte_oficial_nao_consultada=not self.est.get("sem_oficial") and not any(self._origem(f) in ("operador", "oficial", "carta") for f in self.est["fontes_lidas"])).items() if x}
         if pend and not mesmo_com_pendencias:
             return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
         por = collections.defaultdict(list)
@@ -810,13 +867,15 @@ class Edificacao(Comum):
         for x in self.est["ed"].values():
             x["mudou"] = False
         self.est["apaga"] = []
+        if any(k != "sem mudança" for k in cont):
+            self.est["final"] = None
         if salvar:
             for n in set(por) | set(sai):
                 c = self._camada(self.est["destino"][n])
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes={n: len(l) for n, l in por.items()}, salvo=salvar, pendencias=pend)
-        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"], **({} if self.est.get("final") else dict(falta="conferencia_final(): sem ela o trabalho não está pronto")))
 
     def conferir(self, dsgtools=False):
         """Relê o banco e compara com o trabalho: quantidade, genérica dentro da área edificada, mínimos e atributos. dsgtools=True roda os algoritmos oficiais, se o complemento estiver instalado."""
@@ -838,6 +897,21 @@ class Edificacao(Comum):
                 out["dsgtools"] = f"O DSGTools parou: {str(x).strip().splitlines()[-1][:300]}"
         return out
 
+    @staticmethod
+    def _no_lado(c, marca):
+        """O vértice apontado está no meio de um lado reto?"""
+        g = min((f.geometry() for f in c.getFeatures(QgsFeatureRequest().setFilterRect(marca.boundingBox().buffered(1e-7)))), key=lambda h: h.distance(marca), default=None)
+        if g is None:
+            return False
+        q = marca.vertexAt(0)
+        i = lugar(g, QgsPointXY(q))[3]
+        a, b = g.adjacentVertices(i)
+        if a < 0 or b < 0:
+            return False
+        a, v, b = g.vertexAt(a), g.vertexAt(i), g.vertexAt(b)
+        giro = math.degrees(math.atan2(b.y() - v.y(), b.x() - v.x()) - math.atan2(v.y() - a.y(), v.x() - a.x()))
+        return abs((giro + 180) % 360 - 180) < 1
+
     def _dsgtools(self):
         from qgis.core import QgsApplication
         if not QgsApplication.processingRegistry().algorithmById("dsgtools:identifywrongbuildinganglesalgorithm"):
@@ -850,7 +924,9 @@ class Edificacao(Comum):
                 continue
             d = dict(INPUT=c, SELECTED=False, FLAGS="memory:")
             if n == "constr_edificacao_a":
-                out["angulos_de_construcao_incorretos"] = processing.run("dsgtools:identifywrongbuildinganglesalgorithm", dict(d, TOLERANCE=self.par["angulo_tolerancia_graus"]["valor"], IGNORE_CIRCLES=True))["FLAGS"].featureCount()
+                l = [f.geometry() for f in processing.run("dsgtools:identifywrongbuildinganglesalgorithm", dict(d, TOLERANCE=self.par["angulo_tolerancia_graus"]["valor"], IGNORE_CIRCLES=True))["FLAGS"].getFeatures()]
+                no_lado = sum(self._no_lado(c, g) for g in l)  # vértice compartilhado no meio de um lado reto: 180 graus, que a rotina também aponta
+                out.update(angulos_de_construcao_incorretos=len(l) - no_lado, vertices_compartilhados_no_meio_do_lado=no_lado)
             out.setdefault("geometrias_repetidas", 0)
             out["geometrias_repetidas"] += processing.run("dsgtools:identifyduplicatedgeometries", d)["FLAGS"].featureCount()
             if n.endswith("_a"):
@@ -951,7 +1027,9 @@ class Edificacao(Comum):
         t = ["# Relatório da extração de edificação", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Janelas conferidas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}.', "",
              "## Área e pré-requisitos", "", f'- Área: {dec(r["area_km2"], 2)} km², dos quais {dec(r["edificada_km2"], 2)} km² de área edificada e {dec(r["fora_km2"], 2)} km² fora dela.',
              "- Área edificada: " + (f'{", ".join(p["area_edificada"])}, {p["poligonos_na_area"]} polígono(s) na área.' if p["area_edificada"] else f'não consultada. Motivo: {self.est["sem_area_edificada"]}.'),
-             "- Camadas anteriores no fluxo que não estavam abertas: " + (", ".join(p["faltam"]) or "nenhuma") + ".", f'- Fontes de nome e tipo: {", ".join(self.est["fontes_lidas"]) or "nenhuma"}.', "",
+             "- Camadas anteriores no fluxo que não estavam abertas: " + (", ".join(p["faltam"]) or "nenhuma") + ".", "- Fontes de nome e tipo: " + (", ".join(f'{f} ({ORIGEM.get(self._origem(f), "?")})' for f in self.est["fontes_lidas"]) or "nenhuma") + ".",
+             *([f'- Sem dado oficial nem carta antiga: {self.est["sem_oficial"]}.'] if self.est.get("sem_oficial") else []),
+             *([f'- **Imagem de teste ({self.est["imagem_de_teste"]}): resultado só para teste ou exemplo, não serve para produção.**'] if self.est.get("imagem_de_teste") else []), "",
              "## Resultado", "", "| | Fora da área edificada | Dentro | Total |", "|---|---|---|---|"]
         e = self.est["ed"].values()
         for nome, cond in (("Edificação, ponto", ("E", "p")), ("Edificação, polígono", ("E", "a")), ("Depósito, ponto", ("D", "p")), ("Depósito, polígono", ("D", "a"))):
@@ -961,6 +1039,12 @@ class Edificacao(Comum):
               f'- Propostas do programa: {r["propostas"]}; aceitas: {r["propostas_aceitas"]}. Origem do que entrou: ' + ", ".join(f"{k} {n}" for k, n in r["origem"].items()) + ".",
               "", "## Edificações com tipo ou nome", "", "| Id | Camada | Tipo | Nome | Endereço | Onde | Fonte |", "|---|---|---|---|---|---|---|"]
         t += [f'| {x["id"]} | {x["camada"]} | {x["tipo"]} | {x["nome"] or "-"} | {x["endereco"] or "-"} | {"dentro" if x["dentro_da_area_edificada"] else "fora"} | {x["fonte"] or "-"} |' for x in self.ficha()]
+        fr = [(self._rot(k), x) for k, x in self.est["ed"].items() if any(self._origem(f) == "nao_oficial" for f in x["de"].values() if f)]
+        if fr:
+            t += ["", "### Só com fonte não oficial: confirmar", "", "| Id | Atributos | Fonte | O que a imagem mostra |", "|---|---|---|---|"]
+            for i, x in fr:
+                a = [n for n, f in x["de"].items() if f and self._origem(f) == "nao_oficial"]
+                t.append(f'| {i} | {", ".join(a)} | {x["de"][a[0]]} | {x.get("apoio") or "-"} |')
         t += ["", "## Atributos", "", "| Camada | Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|---|"]
         t += [f'| {x["camada"]} | {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in self.tabela_atributos()]
         t += ["", "## O que ficou de fora", "", "- Dentro da área edificada, as edificações sem identificação: já são representadas pela mancha."]
@@ -969,6 +1053,19 @@ class Edificacao(Comum):
         t += ["", "## Visto e deixado para outra subfase", ""] + ([f'- {x["classe"]} em {x["p"]}: {x["descricao"]}' for x in self.est["anotacoes"]] or ["Nada anotado."])
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["tipo"]}: {x["descricao"]} ({x["id"]}, {x["centro"]})' for x in v["exemplos"]]
         t += [f'- Justificado, {x["id"]}, {x["tipo"]}: {x["motivo"]}' for x in self.est["justificados"]]
+        f = self.est.get("final")
+        t += ["", "## Conferência final com o DSGTools", ""]
+        if not f or not f["feita"]:
+            t.append("**Não foi feita" + (": o DSGTools não está instalado ou ativo." if f else ".") + "** Sem ela o trabalho não está pronto.")
+        else:
+            t += [f'{f["feicoes"]} feições da área de trabalho.', "", "| Rotina | Antes | Corrigido | Depois |", "|---|---|---|---|",
+                  f'| Geometrias inválidas | {f["antes"]["geometrias_invalidas"]} | {f["geometrias_consertadas"]} | {f["depois"]["geometrias_invalidas"]} |',
+                  f'| Vértices não compartilhados | {f["antes"]["vertices_nao_compartilhados"]} | {f["vertices_postos"]} | {"não conferido" if f["depois"]["vertices_nao_compartilhados"] is None else f["depois"]["vertices_nao_compartilhados"]} |', ""]
+            t += [f'- Falta corrigir: {x["id"]}, {x["problema"]}.' for x in f["resta"]]
+            if f["falsos_alarmes"]:
+                t.append(f'- Alarme falso: a rotina de geometria inválida ainda aponta {len(f["falsos_alarmes"])} feição(ões) que está(ão) certa(s). O validador do QGIS perde precisão em graus quando há dois vértices no mesmo lado; em metros, ele e o GEOS aceitam. São: {", ".join(f["falsos_alarmes"])}.')
+            t += [f"- Vértices postos em {n}, de outra subfase, sem mudar a forma: {q}. A camada ficou em edição." for n, q in f["postos_em_outra_subfase"].items()]
+            t += [f"- Faltam {q} vértice(s) em {n}, que é de outra subfase e não foi alterada." for n, q in f["falta_em_outra_subfase"].items()]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {x}" for k, x in self.est["vistas"].items() if x != "conferida"] or ["Nenhuma."])
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={str(z)[:120]}" for k, z in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:
