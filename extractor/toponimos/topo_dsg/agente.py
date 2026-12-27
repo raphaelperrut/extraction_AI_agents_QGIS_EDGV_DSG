@@ -15,7 +15,7 @@ from qgis.PyQt.QtCore import QMetaType
 from . import nomes as N
 from .base import GEO, leia, limpo
 from .comum import CAMADAS, CLASSE, DE_QUEM, SERRA, TIPO, Comum, dec, r1
-from .geometria import linha, partes_area, poligono, ponto, une
+from .geometria import insere_vertice, linha, partes_area, poligono, ponto, une
 
 # valor inicial do que só serve à edição da carta
 INICIAL = dict(visivel=1, justificativa_txt=2)
@@ -911,8 +911,7 @@ class Toponimos(Comum):
                     q = QgsPointXY(*p)
                     if g.closestVertex(q)[4] <= (perto / 100) ** 2:
                         continue
-                    d, _, depois, _ = g.closestSegmentWithContext(q)
-                    if 0 <= d <= perto ** 2 and g.insertVertex(q.x(), q.y(), depois):
+                    if insere_vertice(g, q, perto):
                         feitos["vértice inserido"] += 1
                         mexidos[n][f.id()] = g
         for n, l in mexidos.items():

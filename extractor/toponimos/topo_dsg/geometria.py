@@ -117,3 +117,19 @@ def emenda(linhas, tol=0.01):
         else:
             return None
     return atual
+
+
+def insere_vertice(g, q, perto):
+    """Põe o vértice q no segmento mais próximo de g, se ele passa a menos de `perto`. Devolve False, sem mudar g, quando não dá.
+
+    A tolerância padrão do QGIS na busca do segmento (1e-8, ao quadrado) equivale a uns 10 m em camada em graus: perto de um vértice
+    ela devolve o segmento vizinho, e a linha daria uma volta. Por isso a tolerância mínima e a conferência do comprimento.
+    """
+    d, _, depois, _ = g.closestSegmentWithContext(q, 1e-24)
+    if not 0 <= d <= perto ** 2:
+        return False
+    novo = QgsGeometry(g)
+    if not novo.insertVertex(q.x(), q.y(), depois) or abs(novo.length() - g.length()) > 2 * perto:
+        return False
+    g.set(novo.constGet().clone())
+    return True

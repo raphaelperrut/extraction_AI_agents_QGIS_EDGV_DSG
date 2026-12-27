@@ -253,6 +253,15 @@ if MODELO == "2.0":
     ok("localidade em polígono", "id" in r and abs(r["hectares"] - 16) < .2, r)
     r = c.gravar(True, salvar=True)
     ok("polígono no banco", r.get("feicoes", {}).get("llp_localidade_a") == 1 and r["conferencia"]["ok"], r)
+# vértice novo a poucos metros de outro, em camada em graus: tem de entrar no segmento certo
+from topo_dsg.geometria import insere_vertice
+certos = 0
+for i in range(1, 60):
+    g = QgsGeometry.fromPolylineXY([QgsPointXY(-48.4, -10.2), QgsPointXY(-48.39, -10.2), QgsPointXY(-48.39, -10.19)])
+    q, k = (QgsPointXY(-48.39 - i * 2e-6, -10.2), QgsPointXY(-48.39, -10.2 + i * 2e-6))[i % 2], g.length()
+    certos += insere_vertice(g, q, 1e-6) and abs(g.length() - k) < 1e-9 and g.constGet().nCoordinates() == 4
+ok("vértice inserido no segmento certo, em graus", certos == 59, certos)
+
 # DSGTools: com a pasta que contém o complemento em DSGTOOLS_DIR, roda de verdade; sem ela, o agente tem de avisar
 if os.environ.get("DSGTOOLS_DIR"):
     sys.path.append(os.path.join(QgsApplication.pkgDataPath(), "python", "plugins"))
