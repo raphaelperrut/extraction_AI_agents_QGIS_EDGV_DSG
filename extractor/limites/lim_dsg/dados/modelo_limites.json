@@ -1,0 +1,1512 @@
+{
+ "1.4": {
+  "modelo": "EDGV 3.0 Topo",
+  "versao": "1.4.7",
+  "camadas": {
+   "llp_limite_especial_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Terra indígena",
+       "5": "Unidade de Conservação",
+       "24": "Área de Proteção Ambiental – APA",
+       "25": "Área de Relevante Interesse Ecológico – ARIE",
+       "26": "Floresta – FLO",
+       "27": "Reserva de Desenvolvimento Sustentável – RDS",
+       "28": "Reserva Extrativista – RESEX",
+       "29": "Reserva de Fauna – REFAU",
+       "30": "Reserva Particular do Patrimônio Natural – RPPN",
+       "31": "Estação Ecológica – ESEC",
+       "32": "Parque – PAR",
+       "33": "Monumento Natural – MONA",
+       "34": "Reserva Biológica – REBIO",
+       "35": "Refúgio de Vida Silvestre – RVS",
+       "36": "Área militar"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "llp_unidade_federacao_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "sigla",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "AC",
+       "2": "AL",
+       "3": "AM",
+       "4": "AP",
+       "5": "BA",
+       "6": "CE",
+       "7": "DF",
+       "8": "ES",
+       "9": "GO",
+       "10": "MA",
+       "11": "MG",
+       "12": "MS",
+       "13": "MT",
+       "14": "PA",
+       "15": "PB",
+       "16": "PE",
+       "17": "PI",
+       "18": "PR",
+       "19": "RJ",
+       "20": "RN",
+       "21": "RO",
+       "22": "RR",
+       "23": "RS",
+       "24": "SC",
+       "25": "SE",
+       "26": "SP",
+       "27": "TO"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "llp_ponto_controle_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "cod_ponto",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Vértice de Triangulação – VT",
+       "2": "Referência de Nível – RN",
+       "3": "Estação Gravimétrica – EG",
+       "4": "Estação de Poligonal – EP",
+       "5": "Ponto Astronômico – PA",
+       "6": "Ponto Barométrico – B",
+       "7": "Ponto Trigonométrico – RV",
+       "8": "Ponto de Satélite – SAT",
+       "9": "Ponto de controle",
+       "14": "Marco internacional",
+       "15": "Marco estadual",
+       "16": "Marco municipal"
+      }
+     },
+     {
+      "nome": "tipo_ref",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Altimétrico",
+       "2": "Planimétrico",
+       "3": "Planialtimétrico",
+       "4": "Gravimétrico"
+      }
+     },
+     {
+      "nome": "altitude_ortometrica",
+      "tipo": "varchar(255)",
+      "obrigatorio": true
+     },
+     {
+      "nome": "altitude_geometrica",
+      "tipo": "varchar(255)",
+      "obrigatorio": true
+     },
+     {
+      "nome": "sistema_geodesico",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "SAD 69",
+       "2": "SIRGAS 2000",
+       "3": "WGS-84",
+       "4": "Córrego Alegre",
+       "5": "Astro Chuá",
+       "6": "SAD-69 (96)",
+       "98": "Outra referência"
+      }
+     },
+     {
+      "nome": "referencial_altim",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Torres",
+       "2": "Imbituba",
+       "3": "Santana",
+       "99": "Outra referência"
+      }
+     },
+     {
+      "nome": "referencial_grav",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Potsdam 1930",
+       "2": "IGSN71",
+       "3": "Absoluto",
+       "4": "Local",
+       "5": "RGFB",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "situacao_marco",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Bom",
+       "2": "Destruído",
+       "3": "Destruído sem chapa",
+       "4": "Destruído com chapa danificada",
+       "5": "Não encontrado",
+       "6": "Não visitado",
+       "97": "Não aplicável"
+      }
+     },
+     {
+      "nome": "orgao_responsavel",
+      "tipo": "varchar(255)",
+      "obrigatorio": true
+     },
+     {
+      "nome": "latitude",
+      "tipo": "varchar(255)",
+      "obrigatorio": true
+     },
+     {
+      "nome": "longitude",
+      "tipo": "varchar(255)",
+      "obrigatorio": true
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "referencial_altim",
+      "descricao": "referencial_altim - Preencher atributo",
+      "regra": "referencial_altim in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Preencher atributo",
+      "regra": "referencial_grav in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Atributo incorreto para este tipo (R146_V)",
+      "regra": "tipo in (1, 2, 4, 5, 6, 7, 8, 9, 14, 15, 16) and not (referencial_grav in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Atributo incorreto para este tipo (R147_V)",
+      "regra": "tipo in (3) and not (referencial_grav in (1, 2, 3, 4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "sistema_geodesico",
+      "descricao": "sistema_geodesico - Preencher atributo",
+      "regra": "sistema_geodesico in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Preencher atributo",
+      "regra": "situacao_marco in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Atributo incorreto para este tipo (R148_V)",
+      "regra": "tipo in (1, 2, 3, 4, 5, 6, 7, 8, 9) and not (situacao_marco in (1, 2, 3, 4, 5, 6))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Atributo incorreto para este tipo (R149_V)",
+      "regra": "tipo in (14, 15, 16) and not (situacao_marco in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Preencher atributo",
+      "regra": "tipo_ref in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R143_V)",
+      "regra": "tipo in (1, 4, 5, 7, 8, 9, 14, 15, 16) and not (tipo_ref in (2, 3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R144_V)",
+      "regra": "tipo in (3) and not (tipo_ref in (4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R145_V)",
+      "regra": "tipo in (2,6) and not (tipo_ref in (1))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "llp_pais_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "-"
+     },
+     {
+      "nome": "sigla",
+      "tipo": "varchar(3)",
+      "obrigatorio": false,
+      "descricao": "-"
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "llp_area_sem_dados_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     }
+    ],
+    "regras": []
+   },
+   "llp_limite_legal_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Limite Internacional",
+       "2": "Limite Estadual"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "sobreposto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "exibir_rotulo_aproximado",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "exibir_rotulo_aproximado",
+      "descricao": "exibir_rotulo_aproximado - Preencher atributo",
+      "regra": "exibir_rotulo_aproximado in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "exibir_rotulo_aproximado",
+      "descricao": "exibir_rotulo_aproximado - Incomum, confirmar atributação (R5_A)",
+      "regra": "exibir_rotulo_aproximado in (2)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "sobreposto",
+      "descricao": "sobreposto - Preencher atributo",
+      "regra": "sobreposto in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "centroide_area_sem_dados_p": {
+    "geom": "p",
+    "atributos": [],
+    "regras": []
+   },
+   "delimitador_area_sem_dados_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "delimitador_limite_especial_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "centroide_limite_especial_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Terra indígena",
+       "5": "Unidade de Conservação",
+       "24": "Área de Proteção Ambiental – APA",
+       "25": "Área de Relevante Interesse Ecológico – ARIE",
+       "26": "Floresta – FLO",
+       "27": "Reserva de Desenvolvimento Sustentável – RDS",
+       "28": "Reserva Extrativista – RESEX",
+       "29": "Reserva de Fauna – REFAU",
+       "30": "Reserva Particular do Patrimônio Natural – RPPN",
+       "31": "Estação Ecológica – ESEC",
+       "32": "Parque – PAR",
+       "33": "Monumento Natural – MONA",
+       "34": "Reserva Biológica – REBIO",
+       "35": "Refúgio de Vida Silvestre – RVS",
+       "36": "Área militar"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "2.0": {
+  "modelo": "EDGV Topo 2.0",
+  "versao": "1.1.0",
+  "camadas": {
+   "llp_limite_especial_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Terra indígena",
+       "3": "Território quilombola",
+       "4": "Assentamento rural",
+       "5": "Unidade de Conservação",
+       "24": "Área de Proteção Ambiental – APA",
+       "25": "Área de Relevante Interesse Ecológico – ARIE",
+       "26": "Floresta – FLO",
+       "27": "Reserva de Desenvolvimento Sustentável – RDS",
+       "28": "Reserva Extrativista – RESEX",
+       "29": "Reserva de Fauna – REFAU",
+       "30": "Reserva Particular do Patrimônio Natural – RPPN",
+       "31": "Estação Ecológica – ESEC",
+       "32": "Parque – PAR",
+       "33": "Monumento Natural – MONA",
+       "34": "Reserva Biológica – REBIO",
+       "35": "Refúgio de Vida Silvestre – RVS",
+       "36": "Área militar"
+      },
+      "descricao": "Natureza do regime especial incidente sobre a área, conforme o domínio tipo_limite_especial; define as restrições de uso aplicáveis."
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o limite foi traçado por inferência ou de forma aproximada, sem levantamento preciso da divisa real."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "llp_ponto_controle_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "cod_ponto",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Código ou designação do marco no cadastro da instituição responsável (por exemplo, a estação na RBMC ou na rede altimétrica do IBGE)."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Vértice de Triangulação – VT",
+       "2": "Referência de Nível – RN",
+       "3": "Estação Gravimétrica – EG",
+       "4": "Estação de Poligonal – EP",
+       "5": "Ponto Astronômico – PA",
+       "6": "Ponto Barométrico – B",
+       "7": "Ponto Trigonométrico – RV",
+       "8": "Ponto de Satélite – SAT",
+       "9": "Ponto de controle",
+       "14": "Marco internacional",
+       "15": "Marco estadual",
+       "16": "Marco municipal"
+      },
+      "descricao": "Função geodésica do marco (triangulação, nivelamento, gravimetria, satélite, divisa), conforme o domínio tipo_pto."
+     },
+     {
+      "nome": "tipo_ref",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Altimétrico",
+       "2": "Planimétrico",
+       "3": "Planialtimétrico",
+       "4": "Gravimétrico"
+      },
+      "descricao": "Natureza da referência que o marco fornece: altimétrica, planimétrica, planialtimétrica ou gravimétrica, conforme o domínio tipo_ref."
+     },
+     {
+      "nome": "altitude_ortometrica",
+      "tipo": "varchar(255)",
+      "obrigatorio": true,
+      "descricao": "Altitude em relação ao geoide (próxima do nível médio do mar), em metros; é a altitude de uso cartográfico."
+     },
+     {
+      "nome": "altitude_geometrica",
+      "tipo": "varchar(255)",
+      "obrigatorio": true,
+      "descricao": "Altitude em relação ao elipsoide de referência, em metros; difere da ortométrica pela ondulação geoidal."
+     },
+     {
+      "nome": "sistema_geodesico",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "SAD 69",
+       "2": "SIRGAS 2000",
+       "3": "WGS-84",
+       "4": "Córrego Alegre",
+       "5": "Astro Chuá",
+       "6": "SAD-69 (96)",
+       "98": "Outra referência"
+      },
+      "descricao": "Datum horizontal a que as coordenadas estão amarradas (SIRGAS 2000, SAD 69, WGS-84, etc.), conforme o domínio sistema_geodesico."
+     },
+     {
+      "nome": "referencial_altim",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Torres",
+       "2": "Imbituba",
+       "3": "Santana",
+       "99": "Outra referência"
+      },
+      "descricao": "Datum vertical a que a altitude está amarrada (Imbituba, Torres, Santana), conforme o domínio referencial_altim."
+     },
+     {
+      "nome": "referencial_grav",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Potsdam 1930",
+       "2": "IGSN71",
+       "3": "Absoluto",
+       "4": "Local",
+       "5": "RGFB",
+       "97": "Não aplicável"
+      },
+      "descricao": "Sistema gravimétrico de referência do marco, conforme o domínio referencial_grav."
+     },
+     {
+      "nome": "situacao_marco",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Bom",
+       "2": "Destruído",
+       "3": "Destruído sem chapa",
+       "4": "Destruído com chapa danificada",
+       "5": "Não encontrado",
+       "6": "Não visitado",
+       "97": "Não aplicável"
+      },
+      "descricao": "Estado de conservação do marco na última visita a campo (bom, destruído, não encontrado, não visitado), conforme o domínio situacao_marco."
+     },
+     {
+      "nome": "orgao_responsavel",
+      "tipo": "varchar(255)",
+      "obrigatorio": true,
+      "descricao": "Instituição responsável pela implantação e manutenção do marco (por exemplo, IBGE, DSG)."
+     },
+     {
+      "nome": "latitude",
+      "tipo": "varchar(255)",
+      "obrigatorio": true,
+      "descricao": "Latitude geográfica do ponto, no datum informado em sistema_geodesico."
+     },
+     {
+      "nome": "longitude",
+      "tipo": "varchar(255)",
+      "obrigatorio": true,
+      "descricao": "Longitude geográfica do ponto, no datum informado em sistema_geodesico."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "referencial_altim",
+      "descricao": "referencial_altim - Preencher atributo",
+      "regra": "referencial_altim in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Preencher atributo",
+      "regra": "referencial_grav in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Atributo incorreto para este tipo (R146_V)",
+      "regra": "tipo in (1, 2, 4, 5, 6, 7, 8, 9, 14, 15, 16) and not (referencial_grav in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "referencial_grav",
+      "descricao": "referencial_grav - Atributo incorreto para este tipo (R147_V)",
+      "regra": "tipo in (3) and not (referencial_grav in (1, 2, 3, 4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "sistema_geodesico",
+      "descricao": "sistema_geodesico - Preencher atributo",
+      "regra": "sistema_geodesico in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Preencher atributo",
+      "regra": "situacao_marco in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Atributo incorreto para este tipo (R148_V)",
+      "regra": "tipo in (1, 2, 3, 4, 5, 6, 7, 8, 9) and not (situacao_marco in (1, 2, 3, 4, 5, 6))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "situacao_marco",
+      "descricao": "situacao_marco - Atributo incorreto para este tipo (R149_V)",
+      "regra": "tipo in (14, 15, 16) and not (situacao_marco in (97))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Preencher atributo",
+      "regra": "tipo_ref in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R143_V)",
+      "regra": "tipo in (1, 4, 5, 7, 8, 9, 14, 15, 16) and not (tipo_ref in (2, 3))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R144_V)",
+      "regra": "tipo in (3) and not (tipo_ref in (4))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo_ref",
+      "descricao": "tipo_ref - Atributo incorreto para este tipo (R145_V)",
+      "regra": "tipo in (2,6) and not (tipo_ref in (1))",
+      "tipo_estilo": "Atributo incorreto"
+     }
+    ]
+   },
+   "llp_area_sem_dados_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      },
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa."
+     }
+    ],
+    "regras": []
+   },
+   "llp_limite_legal_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome da unidade territorial delimitada (país, UF, município, distrito) ou a denominação do limite marítimo."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Limite Internacional",
+       "2": "Limite Estadual",
+       "3": "Limite Municipal",
+       "4": "Limite Distrital",
+       "5": "Mar Territorial (12 MN)",
+       "6": "Zona Contígua (24 MN)",
+       "7": "Zona Econômica Exclusiva (200 MN)"
+      },
+      "descricao": "Nível do limite político-administrativo ou faixa marítima, conforme o domínio tipo_limite_legal; governa a partir de que escala o limite aparece."
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o traçado do limite foi obtido por inferência ou de forma aproximada, sem o memorial descritivo preciso."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "sobreposto",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o segmento de limite coincide com o eixo de outra feição (corre sobre um rio, uma via ou um divisor de águas), o que afeta a simbologia para evitar traço duplicado."
+     },
+     {
+      "nome": "exibir_rotulo_aproximado",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Controla a exibição do rótulo que sinaliza ao leitor o caráter aproximado do limite naquele trecho."
+     },
+     {
+      "nome": "em_litigio",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o traçado é objeto de contestação ou pendência judicial entre as partes, condição representada por simbologia própria."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "exibir_rotulo_aproximado",
+      "descricao": "exibir_rotulo_aproximado - Preencher atributo",
+      "regra": "exibir_rotulo_aproximado in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "exibir_rotulo_aproximado",
+      "descricao": "exibir_rotulo_aproximado - Incomum, confirmar atributação (R5_A)",
+      "regra": "exibir_rotulo_aproximado in (2)",
+      "tipo_estilo": "Atributo incomum"
+     },
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "sobreposto",
+      "descricao": "sobreposto - Preencher atributo",
+      "regra": "sobreposto in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "llp_limite_legal_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome da unidade territorial delimitada (país, UF, município, distrito) ou a denominação do limite marítimo."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Limite Internacional",
+       "2": "Limite Estadual",
+       "3": "Limite Municipal",
+       "4": "Limite Distrital",
+       "5": "Mar Territorial (12 MN)",
+       "6": "Zona Contígua (24 MN)",
+       "7": "Zona Econômica Exclusiva (200 MN)"
+      },
+      "descricao": "Nível do limite político-administrativo ou faixa marítima, conforme o domínio tipo_limite_legal; governa a partir de que escala o limite aparece."
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      },
+      "descricao": "Indica que o traçado do limite foi obtido por inferência ou de forma aproximada, sem o memorial descritivo preciso."
+     },
+     {
+      "nome": "sigla",
+      "tipo": "varchar(10)",
+      "obrigatorio": false,
+      "descricao": "Sigla da unidade delimitada (por exemplo, a sigla da UF ou do país em uso corrente)."
+     },
+     {
+      "nome": "geocodigo_ibge",
+      "tipo": "varchar(15)",
+      "obrigatorio": false,
+      "descricao": "Código da unidade territorial no cadastro do IBGE, chave para cruzar com dados oficiais de população e área."
+     },
+     {
+      "nome": "cod_iso",
+      "tipo": "varchar(3)",
+      "obrigatorio": false,
+      "descricao": "Código do país no padrão ISO 3166-1 alpha-3 (por exemplo, BRA), usado nos limites internacionais."
+     },
+     {
+      "nome": "codigo_uf",
+      "tipo": "varchar(20)",
+      "obrigatorio": false,
+      "descricao": "Chave da UF a que a unidade pertence: na UF, o código da própria UF; no município, o da UF que o contém (código IBGE de 2 dígitos no Brasil, GID_1 do GADM fora dele). É a chave pela qual a UF se constrói juntando os municípios."
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false,
+      "descricao": "População residente estimada da unidade territorial, em habitantes."
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "sigla",
+      "descricao": "sigla - Preencher para pais/UF (R_LL01)",
+      "regra": "tipo in (1,2) and (sigla is null or sigla = '')",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "geocodigo_ibge",
+      "descricao": "geocodigo_ibge - Preencher para municipio (R_LL02)",
+      "regra": "tipo in (3) and (geocodigo_ibge is null or geocodigo_ibge = '')",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "centroide_area_sem_dados_p": {
+    "geom": "p",
+    "atributos": [],
+    "regras": []
+   },
+   "delimitador_area_sem_dados_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "delimitador_limite_especial_l": {
+    "geom": "l",
+    "atributos": [],
+    "regras": []
+   },
+   "delimitador_limite_legal_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Limite Internacional",
+       "2": "Limite Estadual",
+       "3": "Limite Municipal",
+       "4": "Limite Distrital"
+      }
+     },
+     {
+      "nome": "em_litigio",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "centroide_limite_especial_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "2": "Terra indígena",
+       "3": "Território quilombola",
+       "4": "Assentamento rural",
+       "5": "Unidade de Conservação",
+       "24": "Área de Proteção Ambiental – APA",
+       "25": "Área de Relevante Interesse Ecológico – ARIE",
+       "26": "Floresta – FLO",
+       "27": "Reserva de Desenvolvimento Sustentável – RDS",
+       "28": "Reserva Extrativista – RESEX",
+       "29": "Reserva de Fauna – REFAU",
+       "30": "Reserva Particular do Patrimônio Natural – RPPN",
+       "31": "Estação Ecológica – ESEC",
+       "32": "Parque – PAR",
+       "33": "Monumento Natural – MONA",
+       "34": "Reserva Biológica – REBIO",
+       "35": "Refúgio de Vida Silvestre – RVS",
+       "36": "Área militar"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "centroide_limite_legal_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Limite Internacional",
+       "2": "Limite Estadual",
+       "3": "Limite Municipal",
+       "4": "Limite Distrital"
+      }
+     },
+     {
+      "nome": "geometria_aproximada",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     },
+     {
+      "nome": "sigla",
+      "tipo": "varchar(10)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "geocodigo_ibge",
+      "tipo": "varchar(15)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "cod_iso",
+      "tipo": "varchar(3)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "codigo_uf",
+      "tipo": "varchar(20)",
+      "obrigatorio": false
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "geometria_aproximada",
+      "descricao": "geometria_aproximada - Preencher atributo",
+      "regra": "geometria_aproximada in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,85 @@
+{
+ "_leia": "Valores em metros no terreno. 'escolha' = valor nosso, pode ser mudado aqui.",
+ "escala_padrao": 25000,
+ "desvio_fonte_m": {
+  "valor": {"municipio": 125, "uf": 125, "uc": 60, "ti": 50, "osm": 40, "outra": 50},
+  "fonte": "escolha: até onde o limite da fonte pode estar da feição real que ele acompanha. Municípios e UFs do IBGE são da base 1:250.000, em que 0,5 mm são 125 m"
+ },
+ "via_fator": {
+  "valor": 0.4,
+  "fonte": "escolha: para via, ferrovia e cerca o desvio aceito é esta fração do de cima, porque há quase sempre uma via paralela por perto"
+ },
+ "peso_feicao": {
+  "valor": {"H": 1.0, "M": 1.2, "R": 1.5, "F": 1.5, "C": 1.2, "L": 0.8, "E": 0.8},
+  "fonte": "escolha: preferência entre as feições que podem levar o limite. H drenagem, M margem de massa d'água, R via, F ferrovia, C cerca ou muro, L limite legal já traçado, E limite especial já traçado"
+ },
+ "troca_m": {
+  "valor": 0.6,
+  "fonte": "escolha: passar da linha da fonte para a feição custa esta fração do desvio aceito. Impede que um cruzamento vire limite"
+ },
+ "firme_m": {
+  "valor": 0.35,
+  "fonte": "escolha: afastamento médio até esta fração do desvio aceito é ajuste firme; acima, vai para olhar"
+ },
+ "acompanha_min_m": {
+  "valor": 60,
+  "fonte": "escolha: a feição só leva o limite se ele a acompanha por pelo menos isto, e por dez vezes o afastamento médio"
+ },
+ "exterior_min_m2": {
+  "valor": 20000,
+  "fonte": "escolha: fora de todos os municípios e menor que isto é fresta entre as fontes, não outro país nem mar"
+ },
+ "face_min_m2": {
+  "valor": 625,
+  "fonte": "escolha: pedaço de território menor que 1 mm² na carta é apontado para o operador, porque costuma ser fresta entre duas linhas. A ET-ADGV não dá mínimo para limites"
+ },
+ "sobreposicao_mesmo_tipo_m2": {
+  "valor": 2500,
+  "fonte": "escolha: sobreposição entre dois territórios do mesmo tipo a partir disto manda o menor direto para llp_limite_especial_a, como faz o motor da DSG"
+ },
+ "confere_desvio_m": {
+  "valor": 50,
+  "fonte": "escolha: diferença entre duas fontes que o relatório passa a citar (2 mm na carta)"
+ },
+ "sem_imagem_min_m2": {
+  "valor": 40000,
+  "fonte": "escolha: mancha sem imagem (cor única) a partir disto é sugerida ao operador como área sem dados"
+ },
+ "sobre_linha_m": {
+  "valor": 0.5,
+  "fonte": "escolha: limite a menos disto da feição está em cima dela"
+ },
+ "ponta_min_m": {
+  "valor": 2,
+  "fonte": "escolha: a divisão da feição a menos disto da ponta vai para a ponta"
+ },
+ "deslocado_mm": {
+  "valor": 5,
+  "fonte": "escolha do revisor: limite do banco mais longe que isto na carta (125 m em 1:25.000) da linha da fonte vira apontamento"
+ },
+ "toca_m": {
+  "valor": 0.05,
+  "fonte": "escolha do revisor: ponta de linha mais longe que isto de outra linha está solta"
+ },
+ "camadas": {
+  "drenagem": "elemnat_trecho_drenagem_l",
+  "margem": "delimitador_massa_dagua_l",
+  "via": "infra_via_deslocamento_l",
+  "ferrovia": "infra_ferrovia_l",
+  "cerca": "llp_delimitacao_fisica_l",
+  "barragem": "infra_barragem_l",
+  "delimitador_legal": "delimitador_limite_legal_l",
+  "centroide_legal": "centroide_limite_legal_p",
+  "delimitador_especial": "delimitador_limite_especial_l",
+  "centroide_especial": "centroide_limite_especial_p",
+  "delimitador_sem_dados": "delimitador_area_sem_dados_l",
+  "centroide_sem_dados": "centroide_area_sem_dados_p",
+  "linha_legal": "llp_limite_legal_l",
+  "area_legal": "llp_limite_legal_a",
+  "area_especial": "llp_limite_especial_a",
+  "area_sem_dados": "llp_area_sem_dados_a",
+  "pais": "llp_pais_a",
+  "uf": "llp_unidade_federacao_a",
+  "ponto_controle": "llp_ponto_controle_p"
+ }
+}

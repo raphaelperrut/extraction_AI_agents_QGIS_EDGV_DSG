@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos e de planimetria estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria e de limites estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -19,6 +19,7 @@ Cada agente cuida de uma subfase da extração.
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.1.1, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.1, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
+| Limite especial e legal, com área sem dados | [0.1.1, em teste](extractor/limites/LEIA-ME.md) | [0.1.1, em teste](reviewer/limites/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -431,12 +432,42 @@ Nas duas áreas do Tocantins, o agente trabalhou sem ver a planimetria da carta 
 
 ![Tabela com as 48 flags](docs/figuras/planimetria_revisor_tabela_flags.png)
 
+### Limite especial e legal, com área sem dados
+
+Testes em Foz do Iguaçu/PR, 174 km², na fronteira com a Argentina, e em Palmas/TO, 1.138 km². O mapa de Palmas mostra linhas da carta oficial, por isso só a tabela está aqui.
+
+#### Executor
+
+O agente extrai limites internacionais, estaduais e municipais, unidades de conservação, terras indígenas e outros limites especiais, a área sem dados e os pontos de controle. Quando a divisa acompanha um rio, uma via ou uma cerca, ele a leva para cima dessa feição.
+
+A área sem dados fora do Brasil é delimitada a partir do limite internacional. Nos demais casos, como nuvem ou falta de imagem, quem delimita é o operador.
+
+![Limite internacional sobre o Rio Iguaçu, Parque Nacional do Iguaçu e área sem dados na Argentina](docs/figuras/limites_executor_mapa.jpg)
+
+![Tabelas de atributos de Foz do Iguaçu](docs/figuras/limites_executor_tabela.png)
+
+![Tabelas de atributos de Palmas](docs/figuras/limites_executor_tabela_palmas.png)
+
+- **Quilombola, assentamento, unidade de conservação estadual e área militar precisam de camada do operador** para sair completos. A fonte da ANA também não traz APA.
+- Em Palmas, as unidades de conservação vieram da camada oficial. Ali o teste mede o traçado, não a fonte.
+- O limite internacional oficial é o da comissão demarcadora. Confira a linha antes de publicar a carta.
+- Fronteira seca não foi testada. Ponto de controle e costa só passaram por cena simulada.
+
+#### Revisor
+
+Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos de propósito. Na primeira, 44 de 56. As duas rodadas usaram a 0.1.0; a 0.1.1 acrescentou a conferência da população com o Censo 2022. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+
+![Flags do revisor de limites em Foz do Iguaçu, numeradas](docs/figuras/limites_revisor_flags.jpg)
+
+![Tabela com as 7 flags, com a mesma numeração](docs/figuras/limites_revisor_tabela_flags.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
 - Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
+- Limites: municípios e população do IBGE, unidades de conservação do ICMBio, publicação da ANA, e contribuidores do OpenStreetMap.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e contribuidores do OpenStreetMap.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
