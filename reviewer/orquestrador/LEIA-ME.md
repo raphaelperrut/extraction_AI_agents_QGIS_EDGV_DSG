@@ -1,8 +1,8 @@
 # Orquestrador de revisão
 
-Versão 0.1.0, 27/12/2026. Em teste.
+Versão 0.2.0, 27/12/2026. Em teste.
 
-Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) com perfil próprio. Recebe a tarefa que o SAP distribuir, de qualquer subfase de Extração, escolhe o agente revisor (via de deslocamento, ferrovia, hidrografia, topônimos...), revisa pelo roteiro dele, finaliza e pede a próxima. A cada tarefa, escolhe de novo. Só cria flags; nunca altera feição. Execução e correção são do `orquestrador-extracao`.
+Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) com perfil próprio. Recebe a tarefa que o SAP distribuir, de qualquer subfase de Extração, escolhe o agente revisor (via de deslocamento, ferrovia, hidrografia, topônimos...), revisa pelo roteiro dele, finaliza e pergunta se pode iniciar a próxima; no modo autônomo, segue sozinho. A cada tarefa, escolhe de novo. Só cria flags; nunca altera feição. Execução e correção são do `orquestrador-extracao`.
 
 ## O que ele faz sozinho
 
@@ -18,9 +18,23 @@ Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) co
 - **Não deixa passar revisão vazia sem olhar.** Sem nenhuma flag, o SAP apaga a etapa de correção, sem volta: ele exige uma confirmação explícita.
 - **Para e avisa** quando a tarefa não é da fase de Extração, não é em 1:25.000, não tem agente ou não tem imagem.
 
-## Atenção
+## Modos de trabalho
 
-Por padrão ele **finaliza no SAP sem perguntar**, e finalizar não tem volta. Para conferir cada tarefa antes, peça o modo acompanhado: "trabalhe no modo acompanhado".
+| Modo | Finaliza no SAP | Inicia a próxima tarefa | Como pedir |
+|---|---|---|---|
+| **padrão** | sem perguntar | pergunta e espera o seu sim | não precisa pedir |
+| **autônomo** | sem perguntar | sem perguntar, até acabar a fila | "ligue o modo autônomo" |
+| **acompanhado** | pergunta antes | pergunta e espera o seu sim | "trabalhe no modo acompanhado" |
+
+Finalizar no SAP não tem volta. Para conferir cada tarefa antes disso, use o acompanhado.
+
+O **autônomo** é para adiantar a produção fora do expediente. Antes de sair:
+
+- deixe o QGIS aberto, com o servidor do QGIS MCP ligado e o agente já com acesso ao SAP, e o computador sem suspensão automática;
+- no Claude Code, no Codex ou no cliente que usar, permita a ferramenta `execute_code` do QGIS sem confirmação a cada chamada. Com a confirmação ligada, ele fica parado esperando;
+- confira se os workflows das subfases da fila terminam (veja "Limites conhecidos"). O SAP só entrega outra tarefa quando a atual é finalizada: se uma tiver pendência que o agente não pode resolver, ele a deixa em execução, escreve o motivo e para ali.
+
+Na volta, peça o resumo ou veja o histórico. O modo fica ligado até acabar a fila ou você dizer "volte ao modo padrão".
 
 ## Instalar
 
@@ -36,11 +50,13 @@ Por padrão ele **finaliza no SAP sem perguntar**, e finalizar não tem volta. P
 
 ## Usar
 
-> Use o orquestrador-revisao. Entre com a autenticação "SAP agente" e trabalhe até acabar a fila. Pasta de trabalho: C:\trabalho\agente.
+> Use o orquestrador-revisao. Entre com a autenticação "SAP agente" e pegue a próxima tarefa. Pasta de trabalho: C:\trabalho\agente.
+
+> Ligue o modo autônomo e trabalhe até acabar a fila.
 
 > Use o orquestrador-revisao no modo acompanhado. Pegue uma tarefa só.
 
-Na pasta de trabalho ficam `tarefas/<atividade>/<agente>/`, com o relatório de cada uma, e `historico_revisao.jsonl`, com agente, versão, horários e número de flags de cada tarefa entregue.
+Na pasta de trabalho ficam `tarefas/<atividade>/<agente>/`, com o relatório de cada uma, e `historico_revisao.jsonl`, com modo, agente, versão, horários e número de flags de cada tarefa entregue.
 
 ## Conteúdo
 
@@ -50,7 +66,7 @@ Na pasta de trabalho ficam `tarefas/<atividade>/<agente>/`, com o relatório de 
 | `AGENTS.md` | entrada para o Codex e outros |
 | `orq_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `orq_rev/dados/subfases.json` | que agente faz cada subfase |
-| `testes/teste_sem_qgis.py` | atualização dos agentes e escolha, sem internet |
+| `testes/teste_sem_qgis.py` | atualização dos agentes, escolha e modos, sem internet nem SAP |
 
 ## Resultado do teste
 
@@ -59,6 +75,7 @@ QGIS 4.2.3 em Linux, com o SAP_Operador 3.31.5, o DSGTools 5.4.1, o PostGIS na E
 - **Atualização**, contra o repositório real: na primeira vez baixou os 10 agentes em 1,4 a 4,6 s; na segunda, nenhum, em 0,5 s. Com repositório simulado: versão nova, versão local mais nova, sem internet, sha256 errado e zip trocado (nesses dois, manteve o que já funcionava).
 - **Fila**: recebeu a revisão de uma unidade, gravou a flag no banco e finalizou; pediu outra e manteve o agente; sem flag, recusou finalizar até a confirmação, e então o SAP retirou a etapa de correção. Sem mais tarefa, parou.
 - **Com um revisor de verdade** (`revisor-via-deslocamento` 0.2.0) dentro da tarefa do SAP: achou o cruzamento sem nó plantado, e as flags foram para `aux_revisao_p` com a subfase certa.
+- **Modos**: no padrão, finalizou e recusou iniciar a próxima até receber o sim, mesmo com o andamento retomado do zero; no autônomo, foi de uma tarefa à outra e parou no fim da fila; no acompanhado, recusou finalizar sem o sim. Quem conduziu foi um programa de teste: uma noite inteira com o agente de IA no comando ainda não foi testada.
 - **Travas**: tentativa de salvar feição alterada, de rodar o workflow, etapa de outro perfil, outra fase, outra escala e banco em SRC diferente do SAP.
 - **Escolha**: as 13 subfases de Extração das linhas de produção EDGV 3.0 Topo, nas 5 etapas.
 

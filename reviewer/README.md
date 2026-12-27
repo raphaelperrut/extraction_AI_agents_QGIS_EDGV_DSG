@@ -4,7 +4,7 @@ Agentes que revisam a extração, uma pasta por subfase da EDGV 3.0 Topo. O revi
 
 | Pasta | Subfase | Situação |
 |---|---|---|
-| [`orquestrador`](orquestrador/LEIA-ME.md) | Todas: recebe a tarefa de revisão do SAP e chama o revisor da subfase, 1:25.000 | 0.1.0, em teste |
+| [`orquestrador`](orquestrador/LEIA-ME.md) | Todas: recebe a tarefa de revisão do SAP e chama o revisor da subfase, 1:25.000 | 0.2.0, em teste |
 | [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, com viadutos, túneis, dutos e demais transportes, 1:25.000 | 0.3.0, em teste |
 | [`ferrovia`](ferrovia/LEIA-ME.md) | Ferrovia, com viadutos e túneis, 1:25.000 | 0.3.0, em teste |
 | [`hidrografia`](hidrografia/LEIA-ME.md) | Hidrografia e curvas de nível, 1:25.000 | 0.2.0, em teste |

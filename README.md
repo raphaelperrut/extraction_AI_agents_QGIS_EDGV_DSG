@@ -10,7 +10,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| **Orquestrador** (todas, pela fila do SAP) | [0.1.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.1.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
+| **Orquestrador** (todas, pela fila do SAP) | [0.2.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.2.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
 | Via de deslocamento | [0.3.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
@@ -37,14 +37,25 @@ Os orquestradores trabalham na fila do SAP (Sistema de Apoio à Produção), cad
 1. **Atualiza os agentes.** Consulta as releases deste repositório e baixa para a própria pasta só os especializados que faltam ou estão mais antigos.
 2. **Recebe a tarefa** do SAP e escolhe o especializado pela subfase e pela etapa.
 3. **Faz a tarefa** pelo roteiro do especializado, confere as pendências e finaliza.
-4. **Pede a próxima** e escolhe de novo: mantém o agente ou troca.
+4. **Pergunta se pode iniciar a próxima.** Com o seu sim, escolhe de novo: mantém o agente ou troca.
+
+Há três modos de trabalho:
+
+| Modo | Finaliza no SAP | Inicia a próxima tarefa |
+|---|---|---|
+| **Padrão** | sem perguntar | pergunta antes |
+| **Autônomo**, para adiantar a produção fora do expediente | sem perguntar | sem perguntar, até acabar a fila |
+| **Acompanhado** | pergunta antes | pergunta antes |
+
+O autônomo só liga quando o operador pede: "ligue o modo autônomo".
 
 Leia antes de usar:
 
-- **Por padrão, finaliza no SAP sem perguntar, e finalizar não tem volta.** Para aprovar cada tarefa antes, peça o modo acompanhado.
+- **Finalizar no SAP não tem volta.** Para aprovar cada tarefa antes, peça o modo acompanhado.
+- No modo autônomo, uma tarefa com pendência que o agente não pode resolver para a fila: ele a deixa em execução e escreve o motivo. Uma noite inteira de trabalho ainda não foi testada.
 - Foram testados com um servidor SAP de verdade, mas com projeto, fila e tarefas de teste. O trabalho de extração foi simulado.
 - Não foram testados no Windows nem no SAP da DSG. Comece pelo modo acompanhado e com uma unidade de trabalho de teste.
-- O workflow oficial de via de deslocamento para no passo 22 até ser acertado no SAP. O conserto está no [`LEIA-ME.md`](extractor/orquestrador/LEIA-ME.md).
+- O workflow oficial de via de deslocamento para no passo 22 até ser acertado no SAP, e com ele a fila do modo autônomo. O conserto está no [`LEIA-ME.md`](extractor/orquestrador/LEIA-ME.md).
 
 Quem não usa o SAP pode chamar cada especializado diretamente.
 

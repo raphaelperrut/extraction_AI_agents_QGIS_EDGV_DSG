@@ -11,9 +11,14 @@ from .escolha import escolher
 from .repositorio import Repositorio
 from .sap import ErroSap, Sap
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 AQUI = Path(__file__).resolve().parent
 PAPEL = json.loads((AQUI / "dados" / "papel.json").read_text("utf-8"))
+MODOS = {
+    "padrao": "finaliza a tarefa e pergunta ao operador se pode iniciar a próxima",
+    "autonomo": "finaliza a tarefa e já inicia a próxima, até acabar a fila",
+    "acompanhado": "pergunta antes de finalizar e antes de iniciar a próxima",
+}
 
 
 def _agora():
@@ -44,9 +49,11 @@ class Orquestrador:
         self.grupo = {"extracao": "extractor", "revisao": "reviewer"}[self.papel]
         self.repo = repositorio or Repositorio(PAPEL["repositorio"], AQUI.parent)
         self._arq = self.pasta / f"estado_{self.papel}.json"
-        self.est = dict(modo="automatico", tarefa=None, escolha=None, anterior=None, falsos_positivos=[])
+        self.est = dict(modo="padrao", tarefa=None, escolha=None, anterior=None, falsos_positivos=[], aguarda_sim=None)
         if self._arq.exists():
             self.est.update(json.loads(self._arq.read_text("utf-8")))
+        if self.est["modo"] not in MODOS:   # estado gravado pela 0.1.0
+            self.est["modo"] = "padrao"
         self._sap = None
 
     def _guardar(self):
@@ -64,7 +71,7 @@ class Orquestrador:
     @_publico
     def iniciar(self):
         """Sempre a primeira chamada: põe em dia os agentes da pasta e diz se há acesso ao SAP."""
-        r = dict(orquestrador=f"{PAPEL['nome']} {__version__}", modo=self.est["modo"],
+        r = dict(orquestrador=f"{PAPEL['nome']} {__version__}", modo=self._modo(),
                  agentes=self.repo.sincronizar(self.grupo, minha_versao=__version__))
         try:
             r["sap"] = "conectado" if self.sap.conectado() else "sem acesso: entre com o perfil do agente"
@@ -75,13 +82,18 @@ class Orquestrador:
         return r
 
     @_publico
-    def configurar(self, modo):
-        """automatico: finaliza e pede a próxima. acompanhado: só finaliza com o sim do operador."""
-        if modo not in ("automatico", "acompanhado"):
-            raise ValueError("modo: automatico ou acompanhado")
+    def configurar(self, modo, autorizado=False):
+        """Troca o modo de trabalho (veja MODOS). O autônomo só liga a pedido do operador."""
+        if modo not in MODOS:
+            raise ValueError("modo: " + ", ".join(MODOS))
+        if modo == "autonomo" and not autorizado:
+            raise ValueError("O modo autônomo só liga a pedido do operador, feito na conversa. Se ele pediu, use autorizado=True.")
         self.est["modo"] = modo
         self._guardar()
-        return dict(modo=modo)
+        return dict(modo=self._modo())
+
+    def _modo(self):
+        return f"{self.est['modo']}: {MODOS[self.est['modo']]}"
 
     @_publico
     def entrar(self, config, servidor=None):
@@ -109,9 +121,17 @@ class Orquestrador:
         return self._receber(p)
 
     @_publico
-    def pedir_tarefa(self):
-        """Se já há tarefa em execução, devolve essa; senão, pede a próxima da fila do SAP."""
-        p = self.sap.atual() or self.sap.iniciar_proxima()
+    def pedir_tarefa(self, autorizado=False):
+        """Se já há tarefa em execução, devolve essa; senão, inicia a próxima da fila do SAP.
+
+        Depois da primeira, iniciar outra exige o sim do operador, menos no modo autônomo.
+        """
+        p = self.sap.atual()
+        if p is None:
+            if self.est["aguarda_sim"] and self.est["modo"] != "autonomo" and not autorizado:
+                raise ValueError(f"A tarefa anterior ({self.est['aguarda_sim']}) terminou. Pergunte ao operador se pode iniciar a próxima e, com o sim dele, use pedir_tarefa(autorizado=True).")
+            p = self.sap.iniciar_proxima()
+            self.est["aguarda_sim"] = None
         if p is None:
             self.est.update(tarefa=None, escolha=None)
             self._guardar()
@@ -287,12 +307,17 @@ class Orquestrador:
         env = self.sap.finalizar(observacao)
         nomes = [a["nome"] for a in self.est["escolha"]["agentes"]]
         reg = dict(id=t["id"], tarefa=t["nome"], projeto=t["projeto"], lote=t["lote"], agentes={a["nome"]: a["versao"] for a in self.est["escolha"]["agentes"]},
-                   recebida=t["recebida"], finalizada=_agora(), flags=c["flags"], sem_correcao=env["sem_correcao"], falsos_positivos=self.est["falsos_positivos"])
+                   modo=self.est["modo"], recebida=t["recebida"], finalizada=_agora(), flags=c["flags"], sem_correcao=env["sem_correcao"], falsos_positivos=self.est["falsos_positivos"])
         with open(self.pasta / f"historico_{self.papel}.jsonl", "a", encoding="utf-8") as f:
             f.write(json.dumps(reg, ensure_ascii=False) + "\n")
-        self.est.update(tarefa=None, escolha=None, anterior=nomes, falsos_positivos=[])
+        self.est.update(tarefa=None, escolha=None, anterior=nomes, falsos_positivos=[], aguarda_sim=t["nome"])
         self._guardar()
-        return dict(finalizada=t["nome"], etapa_de_correcao_retirada=env["sem_correcao"], proximo="pedir_tarefa()")
+        return dict(finalizada=t["nome"], etapa_de_correcao_retirada=env["sem_correcao"], proximo=self._proximo())
+
+    def _proximo(self):
+        if self.est["modo"] == "autonomo":
+            return "pedir_tarefa(), sem esperar o operador"
+        return "Mostre o resultado, pergunte ao operador se pode iniciar a próxima tarefa e espere. Com o sim: pedir_tarefa(autorizado=True)"
 
     @_publico
     def problema(self, tipo=None, descricao=None, autorizado=False):
@@ -306,9 +331,9 @@ class Orquestrador:
         if sujas:
             raise ValueError(f"Há edição não salva em {', '.join(sujas)}. Salve ou desfaça antes: a tarefa sai do QGIS depois do aviso.")
         r = self.sap.problema(int(tipo), descricao)
-        self.est.update(tarefa=None, escolha=None)
+        self.est.update(tarefa=None, escolha=None, aguarda_sim=t["nome"])
         self._guardar()
-        return dict(sap=r, tarefa=t["nome"])
+        return dict(sap=r, tarefa=t["nome"], proximo=self._proximo())
 
     @_publico
     def historico(self, n=20):
@@ -316,11 +341,13 @@ class Orquestrador:
         return dict(tarefas=[json.loads(x) for x in a.read_text("utf-8").splitlines()[-n:]] if a.exists() else [])
 
     def encerrar(self):
-        """Devolve ao operador as janelas de aviso do SAP_Operador, caladas enquanto o agente trabalha."""
+        """Fim do trabalho: desliga o modo autônomo e devolve ao operador as janelas de aviso do SAP_Operador."""
+        if self.est["modo"] == "autonomo":
+            self.configurar("padrao")
         if self._sap or self._tenta_sap():
             self._sap.devolver_janelas()
         self._sap = None
-        return dict(encerrado=True)
+        return dict(encerrado=True, modo=self._modo())
 
     def _tenta_sap(self):
         try:
