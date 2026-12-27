@@ -17,7 +17,7 @@ Cada agente cuida de uma subfase da extração.
 | Vegetação | [0.2.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.1.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.1.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.1.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.1.0, em teste](reviewer/intersecao/LEIA-ME.md) |
-| Topônimos | [0.1.1, em teste](extractor/toponimos/LEIA-ME.md) | [0.1.1, em teste](reviewer/toponimos/LEIA-ME.md) |
+| Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
 | Limite especial e legal, com área sem dados | [0.1.1, em teste](extractor/limites/LEIA-ME.md) | [0.1.1, em teste](reviewer/limites/LEIA-ME.md) |
 
@@ -382,31 +382,30 @@ O revisor achou 54 dos 56 erros inseridos de propósito em três áreas. Os dois
 
 ### Topônimos
 
-Teste em duas folhas 1:25.000 de Palmas/TO, com 379 km² no total. Os mapas desse teste mostram linhas da carta oficial, por isso só as tabelas estão aqui. Os nomes nelas foram lidos da carta 1:25.000 da DSG e do OpenStreetMap.
+Teste em duas folhas 1:25.000 de Palmas/TO, com 379 km² no total. Os mapas desse teste mostram linhas da carta oficial, por isso só as tabelas estão aqui. Os nomes nelas vêm da carta 1:25.000 da DSG e do IBGE. O OpenStreetMap não entrou no teste.
 
 #### Executor
 
-O agente reúne nomes de cartas antigas, do IBGE e do OpenStreetMap, confere o lugar na imagem e grava localidades e topônimos fisiográficos, como serra, morro e praia. A fonte de cada nome vai para o campo `observacao`.
+O agente reúne nomes do IBGE, de outros dados oficiais e de cartas antigas, nessa ordem de prioridade, confere o lugar na imagem e grava localidades e topônimos fisiográficos, como serra, morro e praia. A fonte de cada nome vai para o campo `observacao`. Nome que só o OpenStreetMap traz não entra no banco: vai para o relatório, como nome a confirmar.
 
 | | Folha do Jaú | Folha de Luzimangues |
 |---|---|---|
-| Topônimos gravados | 28 | 51 |
+| Topônimos gravados | 27 | 49 |
 | Nomes no vetor oficial | 32 | 53 |
-| Achados com carta e OpenStreetMap | 26 | 49 |
-| Achados só com o OpenStreetMap | não medido | 12 |
+| Achados | 26 | 49 |
 
 - **A carta lida foi a própria carta oficial.** O teste mede a leitura, não a completude com uma carta antiga de verdade.
 - **O IBGE não substitui a carta antiga.** Nas oito folhas 1:25.000 de Palmas, o arquivo de localidades do Censo 2022 traz 11 lugares, contra 216 localidades e nomes locais do vetor oficial. Ele serve para o tipo do lugar e para a zona rural.
 - Sem carta antiga, falta a maior parte dos nomes.
-- A tabela não conta o IBGE, lido depois: nenhum lugar na folha do Jaú e 3 na de Luzimangues, um deles novo.
+- O IBGE trouxe 3 lugares na folha de Luzimangues, um deles ausente do vetor oficial, e nenhum na do Jaú.
 
-![Tabela com os atributos e a fonte dos 28 topônimos da folha do Jaú](docs/figuras/toponimos_executor_tabela.png)
+![Tabela com os atributos e a fonte dos 27 topônimos da folha do Jaú](docs/figuras/toponimos_executor_tabela.png)
 
 #### Revisor
 
-O revisor achou 62 dos 65 erros inseridos de propósito. Os três perdidos mostraram defeitos no programa, que foram corrigidos. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e a leitura da carta foi a mesma do executor.
+O revisor achou 61 dos 64 erros inseridos de propósito. Para os três perdidos, o programa ganhou checagens novas, e a repetição achou os 64. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros, e a leitura da carta foi a mesma do executor.
 
-![Tabela com as 38 flags da folha de Luzimangues](docs/figuras/toponimos_revisor_tabela_flags.png)
+![Tabela com as 42 flags da folha de Luzimangues](docs/figuras/toponimos_revisor_tabela_flags.png)
 
 ### Planimetria
 
@@ -491,7 +490,7 @@ Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos d
 - Tipos, nomes e endereços das edificações, e fontes das obras de interseção: contribuidores do OpenStreetMap.
 - Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
 - Limites: municípios e população do IBGE, unidades de conservação do ICMBio, publicação da ANA, e contribuidores do OpenStreetMap.
-- Nomes das tabelas de topônimos: carta 1:25.000 da DSG e contribuidores do OpenStreetMap.
+- Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).
 

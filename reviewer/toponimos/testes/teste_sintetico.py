@@ -57,7 +57,14 @@ r, v, w = revisa("rev_certo", os.path.join(D, "banco.gpkg"))
 print("     ", v, w)
 ok("banco certo sem erro de regra", v["erros"] == 0, r.est["ap"])
 ok("regra a confirmar explicada", v["a_confirmar"] == 0, r.est["ap"])
-ok("fontes: só o que o teste do executor recusou ou mudou", {x["cod"] for x in r.est["ap"]} <= {"F01", "F03"}, r.est["ap"])
+ok("fontes: só o que o teste do executor recusou ou mudou", {x["cod"] for x in r.est["ap"]} <= {"F01", "F03", "F04"} and all("cita" in x["desc"] for x in r.est["ap"] if x["cod"] == "F04"), r.est["ap"])
+ok("tipo da fonte oficial cobrado", any(x["cod"] == "F03" and "IBGE" in x["desc"] for x in r.est["ap"]), r.est["ap"])
+ok("OpenStreetMap e Google não entram", "erro" in r.fontes() and "erro" in r.imagem_google())
+r._novos, velha = [], r.f["L1"]["at"]["observacao"]
+r.f["L1"]["at"]["observacao"] = "Fonte do nome: OSM"
+r._ch_regras()
+ok("fonte só de consulta acusada", any(x["cod"] == "A04" for x in r._novos), r._novos)
+r.f["L1"]["at"]["observacao"] = velha
 ok("gravar cobra pendência", "erro" in r.gravar_flags())
 ok("folhas", os.path.exists(r.triagem()["arquivo"]) and os.path.exists(r.ver_toponimos()["arquivo"]) and os.path.exists(r.ver()["arquivo"]))
 r.descartar([x["n"] for x in r.est["ap"]], "decidido no teste do executor")

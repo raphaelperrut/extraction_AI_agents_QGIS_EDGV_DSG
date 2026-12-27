@@ -63,13 +63,17 @@ class Revisor(Checagens, Comum):
         self._guardar()
         return dict(a_confirmar=r["a_confirmar"], por_codigo=r["por_codigo"])
 
+    def _meus_nomes(self):
+        return [(k, x["at"].get("nome"), self._meio(x)) for k, x in self.f.items()] + [(f"F{k}", x["nome"], x["p"]) for k, x in self.est["fontes"].items()]
+
     def _geo(self, k):
         return self.f[k]["g"]
 
     # ============================================================ preparo
-    def definir(self, banco="llp_localidade_p", imagem=None, area=None, carta=None, carta_rotulo=None, mdt=None, mdt_fator=1.0, subfase_id=None):
+    def definir(self, banco="llp_localidade_p", imagem=None, area=None, carta=None, carta_rotulo=None, mdt=None, mdt_fator=1.0, subfase_id=None, teste=False):
         """Diz o que revisar.
 
+        imagem: a que o operador abriu no QGIS, arquivo ou WMS. A do Google é recusada, salvo teste=True.
         banco: camada llp_localidade_p do banco; as outras e as de revisão, do mesmo banco, entram sozinhas.
         area: camada de moldura (usa a seleção, se houver), [xmin, ymin, xmax, ymax] em graus, ou "tela".
         carta, mdt: carta antiga georreferenciada e modelo do terreno, em raster, como no executor.
@@ -95,10 +99,12 @@ class Revisor(Checagens, Comum):
         if "tipo" not in nomes or "nome" not in nomes:
             return dict(erro="A localidade não segue a EDGV Topo: faltam os atributos nome e tipo.")
         if self.est["fonte"] not in (None, fonte(ref)):  # outro banco: outra revisão
-            self.est.update(ap=[], prox=1, quadros={}, conferidos=[], feitas=[], fontes={}, fontes_lidas=[])
+            self.est.update(ap=[], prox=1, quadros={}, conferidos=[], feitas=[], fontes={}, fontes_lidas=[], osm=[])
         self.est.update(camadas=cams, fonte=fonte(ref), modelo="2.0" if "geocodigo" in nomes else "1.4", revisao={})
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            ruim = self._define_imagem(imagem, teste)
+            if ruim:
+                return ruim
         if carta:
             c = self._camada(carta)
             if not c.crs().isValid():
@@ -437,7 +443,7 @@ class Revisor(Checagens, Comum):
     def relatorio(self):
         """relatorio_revisao.md na pasta de trabalho."""
         s, ap = self.situacao(), self.est["ap"]
-        t = ["# Relatório da revisão de topônimos", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km².',
+        t = ["# Relatório da revisão de topônimos", ""] + (["**TESTE: imagem do Google ao fundo. Não serve de produto.**", ""] if self.est.get("teste") else []) + [f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(self._area().area() / 1e6, 2)} km².',
              f'Localidades: {s["localidades"]}. Topônimos fisiográficos: {s["fisiograficos"]}. Fontes consultadas: {", ".join(s["fontes_lidas"]) or "nenhuma"}. Conferidos na imagem: {len(self.f) - s["por_conferir_na_imagem"] if self.est["imagem"] else 0} de {len(self.f)}.'
              + (f' Carta antiga: {s["quadros_da_carta"] - s["quadros_por_ler"]} de {s["quadros_da_carta"]} quadros lidos.' if self.est["carta"] else " Sem carta antiga."),
              f'Checagens feitas: {", ".join(s["checagens_feitas"]) or "nenhuma"}.',
@@ -453,6 +459,7 @@ class Revisor(Checagens, Comum):
         t += ["", "Código da feição: L localidade em ponto, LA em polígono, R topônimo fisiográfico em ponto, S linha de serra; depois o fid. F é nome de fonte.",
               "Erros de atributo da mesma feição ficam juntos num ponto só na camada.", "", "## Indicações descartadas", ""]
         t += [f'- {x["cod"]}, {", ".join(x["fs"][:4]) or "-"}: {x["desc"]}. Motivo: {x["motivo"]}' for x in fora] or ["Nenhuma."]
+        t += ["", "## Consultas ao OpenStreetMap", ""] + self._linhas_osm()
         t += ["", "## Observações dos quadros", ""] + ([f"- {k}: {v}" for q in self.est["quadros"].values() for k, v in q["vistas"].items() if v != "conferida"] or ["Nenhuma."])
         with open(self._arq("relatorio_revisao.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")

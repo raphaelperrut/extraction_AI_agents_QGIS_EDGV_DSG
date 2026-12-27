@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -173,15 +174,26 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
+    def _define_imagem(self, nome, teste=False):
+        """Usa como fundo uma imagem que o operador já abriu no QGIS: arquivo local ou WMS. Do Google, só em teste, e o relatório diz."""
+        c = self._camada(nome)
+        google = bool(re.search(r"google|khms\d?\.|/vt/lyrs", urllib.parse.unquote(c.source()), re.I))
+        if google and not teste:
+            return dict(erro="Imagem do Google não se usa na produção. Peça ao operador a imagem do projeto, em arquivo ou WMS, já aberta no QGIS. Só para testar o agente: teste=True.")
+        self.est["imagem"], self.est["teste"] = c.id(), google
+        return None
+
+    def imagem_google(self, teste=False):
+        """Só para testar o agente ou fazer figura de exemplo: exige teste=True, e o relatório sai marcado. Na produção a imagem é a que o operador abriu no QGIS."""
+        if not teste:
+            return dict(erro="O Google Satellite não se usa na produção. Peça ao operador a imagem do projeto, em arquivo ou WMS, já aberta no QGIS. Só para testar o agente: teste=True.")
         c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
         if not c.isValid():
             return dict(erro="Não foi possível abrir o Google Satellite.")
         QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
+        self.est["imagem"], self.est["teste"] = c.id(), True
         self._grava_estado()
-        return dict(camada=c.id())
+        return dict(camada=c.id(), aviso="Só para teste. O relatório sai marcado.")
 
     # -------------------------------------------------------------- imagem
     def _quadros(self, im, x, y, lado, px):

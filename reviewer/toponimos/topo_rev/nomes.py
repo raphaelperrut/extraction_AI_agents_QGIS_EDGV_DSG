@@ -90,6 +90,16 @@ def igual(a, b, genericos=()):
     return None
 
 
+def outra_grafia(a, b, genericos=()):
+    """O mesmo nome escrito de outro jeito (acento, letra trocada)? O termo genérico a mais ou a menos não conta."""
+    if not a or not b or nome_proprio(a) == nome_proprio(b):
+        return False
+    if chave(a) == chave(b):
+        return True
+    ea, eb = especifico(a, genericos), especifico(b, genericos)
+    return ea != eb and igual(a, b, genericos) == "parecido"
+
+
 def forma(n):
     """O que está fora do padrão no nome, ou None."""
     if n is None:

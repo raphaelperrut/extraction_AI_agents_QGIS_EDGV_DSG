@@ -1,10 +1,10 @@
 # Agente revisor de Topônimos
 
-Versão 0.1.1, 26/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
-Mudança em relação à 0.1.0: lê o arquivo real de localidades do Censo 2022 do IBGE, com a categoria.
+Mudanças em relação à 0.1.1: o Google Satellite só abre em teste declarado; o nome oficial tem prioridade sobre o da carta antiga; o OpenStreetMap deixou de entrar na comparação e virou consulta; checagens novas para núcleo, para nome que a fonte traz em dois lugares e para fonte anotada que não serve.
 
-Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a escrita do nome, o tipo, a posição, a repetição, os atributos, o que falta e a concordância com carta antiga, IBGE e OpenStreetMap. Não usa aprendizado de máquina: um modelo que enxerga imagens lê a carta e decide, e o código em Python do QGIS compara e desenha.
+Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a escrita do nome, o tipo, a posição, a repetição, os atributos, o que falta e a concordância com o IBGE e a carta antiga. Não usa aprendizado de máquina: um modelo que enxerga imagens lê a carta e decide, e o código em Python do QGIS compara e desenha.
 
 ## Conteúdo
 
@@ -39,6 +39,15 @@ As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.m
 
 Para revisar uma cópia do banco, salve e feche o banco no QGIS antes de copiar o arquivo: com ele aberto, as últimas edições podem estar no arquivo `-wal` ao lado e não ir na cópia.
 
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, ANA, DNIT, FUNAI, INCRA, prefeitura e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+
+O revisor não aponta erro por diferença em relação ao OpenStreetMap. Também **não roda as rotinas do DSGTools** de geometria inválida e de vértice não compartilhado: quem roda e corrige é o executor.
+
 ## Como a flag é preenchida
 
 | Campo | Conteúdo |
@@ -52,28 +61,29 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Cópias dos bancos das duas folhas do teste do executor (379 km², 79 topônimos), com 65 erros de 22 tipos inseridos por sorteio.
+Cópias dos bancos das duas folhas do teste do executor 0.2.0 (379 km², 76 topônimos), com 64 erros inseridos por sorteio. Fontes: a carta e o IBGE, sem o OpenStreetMap. Google ao fundo, por ser teste.
 
 | | |
 |---|---|
-| Erros inseridos | 65 |
-| Achados na primeira versão | 62 |
-| Achados depois de corrigir o programa | 65 |
-| Erros de regra (versão final) | 36 de 36 |
-| Erros que só a fonte ou a imagem mostram (versão final) | 29 de 29 |
-| Flags criadas | 76 |
+| Erros inseridos | 64 |
+| Achados na primeira passada | 61 |
+| Achados depois de completar o programa | 64 |
+| Erros de regra | 36 de 36 nas duas passadas |
+| Erros que só a fonte ou a imagem mostram | 25 de 28 na primeira, 28 de 28 na segunda |
+| Flags criadas | 79 |
 | Topônimos alterados | nenhum |
 
-- **O número que vale como medida é 62 de 65.** Os três perdidos mostraram dois defeitos: o programa jogava fora a flag de ponto fora da moldura, e calava sobre um bairro chamado Laguna I por achar que era água. Corrigidos, a repetição já não é às cegas.
-- As flags a mais que os erros são avisos em dobro sobre o mesmo erro (por exemplo, fora da moldura e também sem fonte).
-- Nos bancos sem erros: 0 erro de regra e 9 casos para conferir: oito já decididos na extração e um, Bom Jesus do Jaú, que faltava mesmo.
+- **O número que vale como medida é 61 de 64.** Os três perdidos foram dois povoados marcados como núcleo e um loteamento que a carta escreve em dois lugares e do qual sobrou um só. O programa ganhou uma checagem para cada caso; a repetição já não é às cegas.
+- As flags a mais que os erros são, na maior parte, avisos em dobro sobre o mesmo erro (por exemplo, fora da moldura e também sem fonte).
+- Nos bancos sem erros: 0 erro de regra e 5 casos para conferir, todos já decididos na extração.
+- Na versão 0.1.1, com o OpenStreetMap entre as fontes, tinham sido 62 de 65.
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu as folhas, e a leitura da carta foi a mesma do executor: um nome lido errado nas duas pontas passaria. Na produção, o revisor deve ler a carta por conta própria.
 
 ## Limites
 
-- Sem carta antiga e sem IBGE, o revisor quase não vê nome que falta: o OpenStreetMap trouxe 12 dos 53 nomes de uma das folhas.
-- Com o IBGE real (Censo 2022) na folha de Luzimangues, os 3 lugares do arquivo casaram com o banco sem gerar suspeita falsa. Os erros plantados foram testados sem o IBGE.
+- Sem carta antiga e sem IBGE, o revisor quase não vê nome que falta. O OpenStreetMap não resolve: na versão anterior, sozinho, ele trouxe 12 dos 53 nomes de uma das folhas.
+- Com o IBGE real (Censo 2022) na folha de Luzimangues, os 3 lugares do arquivo casaram com o banco sem gerar suspeita falsa.
 - Leia a carta antiga junto. Só com o IBGE, quase todo topônimo da cidade aparece como "nenhuma fonte lida traz este nome", porque o arquivo tem poucos lugares.
 - Rodou no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG.
 
@@ -81,4 +91,4 @@ Cópias dos bancos das duas folhas do teste do executor (379 km², 79 topônimos
 
 - EDGV Topo 2.0 v1.1.0 e Topo 1.4.7 (`dsgoficial/modelagens`, Apache 2.0); regras de atributação e fluxo de `dsgoficial/configuracoes_producao` (MIT, 1º Centro de Geoinformação); ET-ADGV 3.0. Escolhas nossas em `topo_rev/dados/parametros.json`.
 - Este código: GPL 3 (`LICENSE`).
-- OpenStreetMap: © colaboradores, ODbL. Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste.
+- OpenStreetMap, só consultado: © colaboradores, ODbL. Google Satellite: os termos do Google restringem digitalizar a partir das imagens; por isso só abre em teste ou exemplo.

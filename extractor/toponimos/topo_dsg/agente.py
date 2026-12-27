@@ -9,23 +9,29 @@ import re
 import uuid
 
 from qgis.core import (
-    NULL, QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsFeature, QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsProject, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes)
+    NULL, QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsFeature, QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes)
 from qgis.PyQt.QtCore import QMetaType
 
 from . import nomes as N
 from .base import GEO, leia, limpo
 from .comum import CAMADAS, CLASSE, DE_QUEM, SERRA, TIPO, Comum, dec, r1
-from .geometria import linha, poligono, ponto, une
+from .geometria import linha, partes_area, poligono, ponto, une
 
 # valor inicial do que só serve à edição da carta
 INICIAL = dict(visivel=1, justificativa_txt=2)
 TXT = "varchar(255)"
+ROTINAS = {  # as do DSGTools que rodam no fim, sobre o que ficou no banco
+    "geometria inválida": "dsgtools:identifyandfixinvalidgeometries",
+    "vértice duplicado": "dsgtools:identifyduplicatedvertexesalgorithm",
+    "vértice não compartilhado em interseção": "dsgtools:identifyunsharedvertexonintersectionsalgorithm",
+    "vértice não compartilhado em lado comum": "dsgtools:identifyunsharedvertexonsharededgesalgorithm",
+}
 
 
 class Toponimos(Comum):
     """Uma tarefa: uma área e um banco. O estado fica na pasta de trabalho.
 
-    Códigos: F é nome dado por uma fonte (OSM, IBGE, carta antiga...); T é topônimo aceito, que vai para o banco.
+    Códigos: F é nome dado por uma fonte (IBGE, carta antiga...); T é topônimo aceito, que vai para o banco.
     """
     TRABALHO = ("topo", "prox", "fontes", "nomear", "justificados", "fora", "apaga")
 
@@ -121,16 +127,18 @@ class Toponimos(Comum):
             return c.source().split("|")[0]
         return re.sub(r"\s*(table|key|estimatedmetadata|srid|type|checkPrimaryKeyUnicity|sql)=.*", "", c.source())
 
-    def definir(self, imagem=None, area=None, banco=None, carta=None, carta_rotulo=None, mdt=None, mdt_fator=1.0):
+    def definir(self, imagem=None, area=None, banco=None, carta=None, carta_rotulo=None, mdt=None, mdt_fator=1.0, teste=False):
         """Diz com que imagem, área, banco, carta antiga e relevo trabalhar.
 
-        imagem: nome ou id da camada. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
+        imagem: nome ou id da camada que o operador abriu no QGIS, arquivo ou WMS. A do Google é recusada, salvo teste=True. area: [xmin, ymin, xmax, ymax] em graus, camada de moldura (usa a seleção) ou "tela".
         banco: camada llp_localidade_p do banco de destino; as outras três são achadas pelo nome.
         carta: carta antiga georreferenciada, em raster; carta_rotulo diz escala e ano e vai para a fonte de cada nome lido.
         mdt: modelo do terreno, em raster; mdt_fator=0.01 se as altitudes estão em centímetros (FathomDEM).
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            ruim = self._define_imagem(imagem, teste)
+            if ruim:
+                return ruim
         if area is not None:
             velha = self.est["area"]
             if not self._le_area(area):
@@ -177,7 +185,9 @@ class Toponimos(Comum):
             if falta:
                 av.append(f"Não abertas: {', '.join(falta)}. Sem elas o programa não acusa área edificada sem nome, localidade na água nem praia longe da água.")
             if not self.est["carta"]:
-                av.append("Sem carta antiga. No teste em Palmas, só com o OpenStreetMap ficou de fora a maior parte dos nomes da carta oficial: peça ao operador a carta antiga e os dados do IBGE.")
+                av.append("Sem carta antiga: peça ao operador. No teste em Palmas, o IBGE trouxe 3 lugares numa folha em que a carta oficial tem 53 nomes.")
+            if self.est.get("teste"):
+                av.append("Imagem do Google ao fundo: só vale como teste do agente.")
             if av:
                 d["avisos"] = av
         return d
@@ -234,18 +244,25 @@ class Toponimos(Comum):
         peso = {}
         for k in ks:
             x = self.est["fontes"][k]
-            peso[k] = 0 if self.est["carta"] and x["fonte"] == self.est["carta"]["rotulo"] else 1
+            peso[k] = 0 if self.est["carta"] and x["fonte"] == self.est["carta"]["rotulo"] else 1  # o ponto do IBGE pode estar a quilômetros
         for k in ks:
             g = next((g for g in out if self._casa(self.est["fontes"][k], self.est["fontes"][g[0]]) == "igual" and not self._outro_da_mesma_fonte(k, g)), None)
             g.append(k) if g else out.append([k])
         return [sorted(g, key=lambda k: (peso[k], int(k))) for g in out]
 
     def _sugestao(self, g):
-        """[classe, tipo] do lugar: o da fonte que informa o tipo da localidade (camada antes do OSM) vale mais que o palpite pelo nome."""
+        """[classe, tipo] do lugar: manda a fonte oficial que informa o tipo, depois a carta, depois as outras; o palpite pelo nome fica por último."""
         fs = [self.est["fontes"][k] for k in g]
-        com = [y for y in fs if y["classe"] == "L" and fs[0]["classe"] in ("L", "O") and y["tipo"] != 8 and y["texto"] not in ("", "lido na carta")]
-        y = min(com, key=lambda y: y["fonte"] == "OSM") if com else fs[0]
+        com = [y for y in fs if self._diz_tipo(y) and fs[0]["classe"] in ("L", "O")]
+        y = min(com, key=self._ordem) if com else fs[0]
         return y["classe"], y["tipo"]
+
+    def _nome_que_vale(self, g):
+        """A fonte que manda na grafia: a oficial, depois a carta, depois as outras."""
+        return min((self.est["fontes"][k] for k in g), key=self._ordem)
+
+    def _meus_nomes(self):
+        return [(f"T{k}", x["at"].get("nome"), self._meio(x)) for k, x in self.est["topo"].items()] + [(f"F{k}", x["nome"], x["p"]) for k, x in self.est["fontes"].items() if not str(x["sit"]).startswith("T")]
 
     def lista_fontes(self, classe=None):
         """Nomes por decidir, um por lugar, com o que cada fonte diz, a sugestão e os nomes parecidos por perto. classe: "L", "R" ou "O" para ver só esses."""
@@ -261,8 +278,8 @@ class Toponimos(Comum):
             longe = [(math.dist(x["p"], self._meio(y)), k, y["at"]["nome"]) for k, y in self.est["topo"].items() if y["classe"] == cl and N.igual(x["nome"], y["at"].get("nome"), self.par["genericos"])]
             par += [f"T{k} {n} a {m:.0f} m: longe, mas pode ser o mesmo lugar com o ponto da fonte impreciso" for m, k, n in sorted(longe) if self._v("mesmo_lugar_m") < m < self._v("mesmo_nome_longe_m")]
             tipos = {(y["classe"], y["tipo"]) for y in fs}
-            out.append({a: b for a, b in dict(id=f"F{g[0]}", nome=x["nome"], sugere=f'{CLASSE[cl]}: {self._nome_tipo(cl, ti) if cl != "O" else ti}', tipo=ti if cl != "O" else None, precisa_linha=(cl, ti) == ("R", SERRA) and not x["linha"] or None,
-                                              fontes=[f'{y["fonte"]}{" (" + y["texto"] + ")" if y["texto"] and y["texto"] != "lido na carta" else ""}' for y in fs], tambem=[f"F{k}" for k in g[1:]], distancia_entre_fontes_m=round(max(math.dist(x["p"], y["p"]) for y in fs)) if len(fs) > 1 else None,
+            out.append({a: b for a, b in dict(id=f"F{g[0]}", nome=self._nome_que_vale(g)["nome"], sugere=f'{CLASSE[cl]}: {self._nome_tipo(cl, ti) if cl != "O" else ti}', tipo=ti if cl != "O" else None, precisa_linha=(cl, ti) == ("R", SERRA) and not x["linha"] or None,
+                                              fontes=[f'{y["fonte"]}{" (" + y["texto"] + ")" if y["texto"] and y["texto"] != "lido na carta" else ""}' for y in fs], tambem=[f"F{k}" for k in g[1:]], grafias=sorted({y["nome"] for y in fs}) if len({y["nome"] for y in fs}) > 1 else None, distancia_entre_fontes_m=round(max(math.dist(x["p"], y["p"]) for y in fs)) if len(fs) > 1 else None,
                                               tipos_diferentes=[f"{CLASSE[c]} {t}" for c, t in tipos] if len(tipos) > 1 else None, bruto=x["bruto"] if N.chave(x["bruto"]) != N.chave(x["nome"]) else None, populacao=x["populacao"], parecidos=par, centro=r1(x["p"])).items() if b not in (None, [], "")})
         return dict(lugares=len(out), nomes=out)
 
@@ -350,16 +367,17 @@ class Toponimos(Comum):
                 pts = [self._coord(q, vista) for q in ([posicao] if isinstance(posicao[0], (int, float)) else posicao)]
             pts = pts or (x["linha"] if (c, t) == ("R", SERRA) and x["linha"] else [x["p"]])
             pop = populacao or next((self.est["fontes"][i]["populacao"] for i in g if self.est["fontes"][i]["populacao"]), None)
-            nm = nome or x["nome"]
+            vale = self._nome_que_vale(g)
+            nm = nome or vale["nome"]
             ja = None if repetido else self._ja_ha(c, nm, pts)
             if ja:
                 nao[f"F{k}"] = f"Já existe T{ja} {self.est['topo'][ja]['at']['nome']} a menos de {self._v('mesmo_lugar_m')} m. São dois lugares? repetido=True."
                 continue
-            r = self._novo(c, t, nm, pts, fonte=x["fonte"], populacao=pop)
+            r = self._novo(c, t, nm, pts, fonte=vale["fonte"], populacao=pop)
             if "erro" in r:
                 nao[f"F{k}"] = f"{nm}: {r['erro']}"
                 continue
-            for i in g:
+            for i in sorted(g, key=lambda i: self._ordem(self.est["fontes"][i])):
                 self.est["fontes"][i]["sit"] = f"T{r['id']}"
                 self._soma_fonte(self.est["topo"][r["id"]], self.est["fontes"][i])
             novos.append(f"T{r['id']} {self.est['topo'][r['id']]['at']['nome']}")
@@ -397,6 +415,8 @@ class Toponimos(Comum):
         """Topônimo que nenhuma fonte lida trouxe com posição: informação do operador, reambulação, placa, site oficial. fonte é obrigatória e diz de onde veio o nome."""
         if not str(fonte or "").strip() or str(fonte).strip().lower() == "imagem":
             return dict(erro="Diga a fonte do nome. A imagem mostra que há um lugar, mas não diz como ele se chama.")
+        if self._proibida(fonte):
+            return dict(erro=self._proibida(fonte))
         pts = [self._coord(q, vista) for q in ([posicao] if isinstance(posicao[0], (int, float)) else posicao)]
         ja = None if repetido else self._ja_ha(classe, nome, pts)
         if ja:
@@ -453,6 +473,8 @@ class Toponimos(Comum):
         ns, ruim = self._pega(ids)
         if ruim or not fonte:
             return ruim or dict(erro="Diga a fonte.")
+        if self._proibida(fonte):
+            return dict(erro=self._proibida(fonte))
         if len(ns) > 1 and (nome or populacao):
             return dict(erro="Nome e população são de um lugar só.")
         for k in ns:
@@ -576,6 +598,8 @@ class Toponimos(Comum):
             nome, fonte = nome or self.est["fontes"][ns[0]]["nome"], fonte or self.est["fontes"][ns[0]]["fonte"]
         if not N.nome_proprio(nome) or not fonte:
             return dict(erro="Diga nome e fonte.")
+        if self._proibida(fonte):
+            return dict(erro=self._proibida(fonte))
         self._antes()
         self.est["nomear"][id] = dict(nome=N.nome_proprio(nome), fonte=fonte, lid=x["lid"], fid=x["fid"], feito=False)
         for k in ns:
@@ -613,6 +637,16 @@ class Toponimos(Comum):
         for k, x in d.items():
             if x["origem"] != "banco" and not x["de"].get("nome"):
                 out.append(("F00", "erro", [k], self._meio(x), "Nome sem fonte"))
+            if self._proibida(f'{x["de"].get("nome") or ""} {x["at"].get("observacao") or ""}'):
+                out.append(("A04", "conferir", [k], self._meio(x), "A fonte anotada é só de consulta (OpenStreetMap ou Google): trocar por fonte oficial, carta antiga ou campo"))
+        for i, y in self.est["fontes"].items():  # quem manda no nome e no tipo é a fonte oficial
+            k = str(y["sit"])
+            if k in d and self._ordem(y) == 0:
+                x, t = d[k], d[k]["at"].get("tipo")
+                if self._diz_tipo(y) and x["classe"] == "L" and y["tipo"] != t:
+                    out.append(("F03", "conferir", [k], self._meio(x), f"tipo: {self._nome_tipo('L', t)}, e a fonte oficial ({y['fonte']}) diz {self._nome_tipo('L', y['tipo'])}"))
+                if N.outra_grafia(x["at"].get("nome"), y["nome"], self.par["genericos"]):
+                    out.append(("F02", "conferir", [k], self._meio(x), f"nome: {x['at'].get('nome')}, e a fonte oficial ({y['fonte']}) escreve {y['nome']}"))
         return out
 
     def justificar(self, id, codigo, motivo):
@@ -735,12 +769,16 @@ class Toponimos(Comum):
         for x in self.est["topo"].values():
             x["mudou"] = False
         self.est["apaga"] = []
+        try:
+            fim = self.dsgtools()
+        except Exception as x:  # um defeito do complemento não pode perder a gravação
+            fim = self.est["dsgtools"] = dict(rodou=False, aviso=f"O DSGTools parou: {(str(x).strip().splitlines() or [type(x).__name__])[-1][:300]}")
         if salvar:
             for c in list(tocadas.values()) + list(outras.values()):
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {c.name()}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes={n: len(l) for n, l in por.items()}, salvo=salvar, pendencias=pend)
-        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), **(dict(nao_nomeadas=ocupadas) if ocupadas else {}), salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), **(dict(nao_nomeadas=ocupadas) if ocupadas else {}), salvo=salvar, pendencias=pend, dsgtools=fim, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
 
     def conferir(self):
         """Relê o banco e compara com o trabalho: quantidade, nome vazio, atributos e regras."""
@@ -751,6 +789,147 @@ class Toponimos(Comum):
             d.update({f"{cam} {x['fid']}": x for x in l})
         e = [x for x in self._regras_do_conjunto(d) if x[1] == "erro"]
         return dict(no_banco=n, no_trabalho=len(self.est["topo"]), erros=len(e), exemplos=[f"{', '.join(x[2])}: {x[4]}" for x in e[:10]], ok=len(d) == len(self.est["topo"]) and not e)
+
+    # ============================================================= DSGTools
+    def dsgtools(self, corrigir=True):
+        """Passo final, que gravar() já chama: roda no que está no banco, só na área de trabalho, as rotinas do DSGTools de geometria inválida e de vértice não compartilhado, e corrige.
+
+        Corrige: tira vértice repetido, conserta polígono inválido e insere o vértice que falta onde as feições se encontram. Roda de novo para conferir. O que não dá para corrigir sozinho volta em 'sobrou'.
+        Só mexe nas camadas de localidade e topônimo. Serra é apoio de texto e não divide vértice com rio nem estrada.
+        """
+        from qgis.core import QgsApplication
+        faltam = [a for a in ROTINAS.values() if not QgsApplication.processingRegistry().algorithmById(a)]
+        if faltam:
+            r = dict(rodou=False, aviso="O DSGTools não está instalado ou ativo neste QGIS: peça ao operador para ativar o complemento e chame dsgtools() de novo.", faltam=faltam)
+            self.est["dsgtools"] = r
+            self._guardar("dsgtools", rodou=False)
+            return r
+        antes, onde = self._roda_dsgtools()
+        depois, feitos = dict(antes), collections.Counter()
+        for _ in range(4 if corrigir else 0):  # a geometria inválida trava as rotinas de vértice: conserta, roda de novo e só então vê o resto
+            f = self._corrige_dsgtools(onde) if onde else None
+            if not f:
+                break
+            feitos += f
+            depois, onde = self._roda_dsgtools()
+            antes = {k: depois[k] if n is None else n for k, n in antes.items()}
+        r = dict(rodou=True, achados=antes, corrigidos=dict(feitos), depois=depois, ok=all(n == 0 for n in depois.values()), sobrou=[f"{rot}: {txt} em {self._em_trabalho(p)}" for rot, p, txt in onde[:20]])
+        self.est["dsgtools"] = r
+        self._guardar("dsgtools", achados=sum(n or 0 for n in antes.values()), corrigidos=sum(feitos.values()), depois=sum(n or 0 for n in depois.values()))
+        return r
+
+    def _em_trabalho(self, p):
+        """Ponto do banco no sistema de trabalho, o que ver(centro=...) aceita."""
+        q = self._tr(self._camada(self.est["destino"]["llp_localidade_p"]).crs(), self.est["crs"]).transform(QgsPointXY(*p))
+        return r1((q.x(), q.y()))
+
+    def _linhas_dsgtools(self):
+        r = self.est.get("dsgtools")
+        if not r or not r["rodou"]:
+            return ["**As rotinas do DSGTools não rodaram.** " + (r["aviso"] if r else "O trabalho ainda não foi gravado.")]
+        return ["| Rotina | Antes | Depois |", "|---|---|---|"] + [f"| {k} | {'não rodou' if n is None else n} | {'não rodou' if r['depois'][k] is None else r['depois'][k]} |" for k, n in r["achados"].items()] + ["", "Corrigido: " + (", ".join(f"{k} {n}" for k, n in r["corrigidos"].items()) or "nada a corrigir") + "."] + [f"- Sobrou, {x}." for x in r["sobrou"]]
+
+    def _na_area(self):
+        """{camada: [feições que tocam a área de trabalho, da camada do banco]}."""
+        out = {}
+        for n, i in self.est["destino"].items():
+            c = self._camada(i)
+            a = QgsGeometry(self._area())
+            a.transform(self._tr(self.est["crs"], c.crs()))
+            out[n] = [f for f in c.getFeatures(QgsFeatureRequest().setFilterRect(a.boundingBox())) if f.hasGeometry() and f.geometry().intersects(a)] + [f for f in c.getFeatures() if not f.hasGeometry()]
+        return out
+
+    def _roda_dsgtools(self):
+        """Roda as rotinas em cópias na memória, para não olhar outras folhas nem mexer na seleção do operador: ({rotina: apontamentos}, [(rotina, ponto em coordenadas do banco, texto)])."""
+        import processing
+        cop = {}
+        for n, fs in self._na_area().items():
+            if fs:
+                c = self._camada(self.est["destino"][n])
+                m = QgsVectorLayer(f"{QgsWkbTypes.displayString(c.wkbType())}?crs={c.crs().authid()}&field=origem:integer", n, "memory")
+                l = []
+                for f in fs:
+                    g = QgsFeature(m.fields())
+                    g.setAttributes([int(f.id())])
+                    g.setGeometry(f.geometry())
+                    l.append(g)
+                m.dataProvider().addFeatures(l)
+                cop[n] = m
+        cont, onde = {k: 0 for k in ROTINAS}, []
+
+        def roda(rot, **d):
+            try:
+                fs = list(processing.run(ROTINAS[rot], dict(d, SELECTED=False, FLAGS="memory:"))["FLAGS"].getFeatures())
+            except Exception:
+                if not cont["geometria inválida"]:
+                    raise
+                cont[rot] = None  # parou por causa da geometria inválida
+                return
+            for f in fs:
+                if cont[rot] is None:
+                    return
+                cont[rot] += 1
+                p = f.geometry().centroid().asPoint() if f.hasGeometry() and not f.geometry().isEmpty() else QgsPointXY(0, 0)
+                onde.append((rot, (p.x(), p.y()), str(f["reason"]) if "reason" in f.fields().names() else ""))
+        for n, m in cop.items():
+            roda("geometria inválida", INPUT=m, IGNORE_CLOSED=False, TYPE=False)
+        for n, m in cop.items():
+            if DE_QUEM[n][1] != "p":
+                roda("vértice duplicado", INPUT=m)
+        ps, ls, as_ = ([m for n, m in cop.items() if DE_QUEM[n][1] == f] for f in "pla")
+        if ls or as_:  # só pontos não têm vértice a compartilhar
+            graus = next(iter(cop.values())).crs().isGeographic()
+            roda("vértice não compartilhado em interseção", INPUT_POINTS=ps, INPUT_LINES=ls, INPUT_POLYGONS=as_)
+            roda("vértice não compartilhado em lado comum", INPUT_LINES=ls, INPUT_POLYGONS=as_, SEARCH_RADIUS=1e-6 if graus else .1)
+        return cont, onde
+
+    def _corrige_dsgtools(self, onde):
+        """Corrige no banco, em edição, e traz a geometria corrigida para o trabalho."""
+        feitos, mexidos = collections.Counter(), collections.defaultdict(dict)
+        faltam = [p for rot, p, _ in onde if rot.startswith("vértice não")]
+        for n, fs in self._na_area().items():
+            forma, c = DE_QUEM[n][1], self._camada(self.est["destino"][n])
+            perto = 1e-6 if c.crs().isGeographic() else .1
+            for f in fs:
+                if forma == "p" or not f.hasGeometry():
+                    continue
+                g = QgsGeometry(f.geometry())
+                k = g.constGet().nCoordinates()
+                g.removeDuplicateNodes(perto / 100)
+                tirou = k - g.constGet().nCoordinates()
+                if forma == "a" and not g.isGeosValid():
+                    v = g.makeValid()
+                    ps = sorted((poligono(a) for a in partes_area(v)), key=lambda q: -q.area())
+                    if ps and ps[0].isGeosValid() and sum(q.area() for q in ps[1:]) < .05 * ps[0].area():  # laço pequeno na borda. Se o contorno se cruza ao meio, só refazendo
+                        g = ps[0]
+                        feitos["polígono inválido consertado"] += 1
+                        mexidos[n][f.id()] = g
+                if tirou > 0:
+                    feitos["vértice duplicado retirado"] += tirou
+                    mexidos[n][f.id()] = g
+                for p in faltam:
+                    q = QgsPointXY(*p)
+                    if g.closestVertex(q)[4] <= (perto / 100) ** 2:
+                        continue
+                    d, _, depois, _ = g.closestSegmentWithContext(q)
+                    if 0 <= d <= perto ** 2 and g.insertVertex(q.x(), q.y(), depois):
+                        feitos["vértice inserido"] += 1
+                        mexidos[n][f.id()] = g
+        for n, l in mexidos.items():
+            c = self._camada(self.est["destino"][n])
+            if not c.isEditable():
+                c.startEditing()
+            c.beginEditCommand("Agente de topônimos: DSGTools")
+            for fid, g in l.items():
+                if QgsWkbTypes.isMultiType(c.wkbType()):
+                    g.convertToMultiType()
+                c.changeGeometry(fid, g)
+            c.endEditCommand()
+            for y in self._le(n, c):  # o trabalho fica igual ao banco
+                x = next((x for x in self.est["topo"].values() if y["fid"] in l and x["db"] and x["db"]["cam"] == n and x["uid"] == y["uid"]), None)
+                if x:
+                    x.update(pts=y["pts"], wkt=y["g"].asWkt(4) if y["forma"] == "a" else None)
+        return feitos
 
     # ============================================================= corretor
     def carregar_do_destino(self):
@@ -843,7 +1022,7 @@ class Toponimos(Comum):
     def relatorio(self):
         """relatorio.md na pasta de trabalho."""
         v, r, s = self.validar(False), self.resumo(), self.situacao()
-        t = ["# Relatório da extração de topônimos", "", f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².', "",
+        t = ["# Relatório da extração de topônimos", ""] + (["**TESTE: imagem do Google ao fundo. Não serve de produto.**", ""] if self.est.get("teste") else []) + [f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}. Área: {dec(r["area_km2"], 2)} km².', "",
              f'- Topônimos: {r["total"]} ({s["localidades"]} localidades e {s["fisiograficos"]} fisiográficos). Com mais de uma fonte: {r["com_mais_de_uma_fonte"]}.',
              "- Nomes lidos: " + (", ".join(f"{k} {n}" for k, n in r["nomes_lidos"].items()) or "nenhum") + ".",
              f'- Carta antiga: {s["carta"] or "não usada"}' + (f'; {s["quadros_da_carta"] - s["quadros_por_ler"]} de {s["quadros_da_carta"]} quadros lidos' if s["carta"] else "") + ".",
@@ -855,6 +1034,8 @@ class Toponimos(Comum):
         t += ["", "## O que ficou de fora", ""]
         t += [f'- {x["nome"]} ({x["fonte"]}): {x["sit"].split(": ", 1)[1]}.' for x in self.est["fontes"].values() if x["sit"] and x["sit"].startswith("recusada")]
         t += [f'- Excluído, {x["nome"]} em {x["p"]}: {x["motivo"]}.' for x in self.est["fora"]] + [f'- Por decidir: F{g[0]} {self.est["fontes"][g[0]]["nome"]}.' for g in self._grupos()]
+        t += ["", "## DSGTools", ""] + self._linhas_dsgtools()
+        t += ["", "## Consultas ao OpenStreetMap", ""] + self._linhas_osm()
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A conferir: {v["a_conferir"]}.', ""] + [f'- {x["codigo"]} {", ".join(x["id"])}: {x["descricao"]}' for x in v["exemplos"]]
         t += [f'- Justificado, {x["id"]}, {x["codigo"]}: {x["motivo"]}' for x in self.est["justificados"]]
         t += ["", "## Observações dos quadros", ""] + ([f"- {k}: {x}" for q in self.est["quadros"].values() for k, x in q["vistas"].items() if x != "conferida"] or ["Nenhuma."])
