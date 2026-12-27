@@ -1,8 +1,27 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 26/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele parte das vias do OpenStreetMap e das rodovias do DNIT (ou de camadas já abertas), olha a imagem e põe cada linha em cima da via. Percorre também a área inteira na imagem e desenha as vias que faltam nessas fontes, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+
+## Imagem e fontes
+
+- **Imagem:** use a imagem que está no projeto do QGIS, arquivo local ou WMS. O Google Satellite serve só para teste e exemplo, nunca para produção.
+- **Geometria:** é sempre a da imagem em uso.
+- **Atributos**, em ordem de prioridade: 1) dados oficiais (IBGE, DNIT, ANA e outros órgãos); 2) cartas antigas do Exército, que o operador fornece; 3) dados não oficiais, como o OpenStreetMap.
+- **OpenStreetMap:** só para consulta, para tirar dúvida. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem.
+- **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam.
+
+Como o pacote garante isso:
+
+- Sem imagem no projeto, o agente para e pede uma. O Google Satellite só abre com `Via(pasta, teste=True)`, e o relatório sai marcado como teste.
+- Cada atributo guarda a origem. Se duas fontes discordam, fica a de maior peso e a outra aparece no relatório.
+- Escolha nossa: no que se vê (revestimento, faixas, pistas, canteiro, tipo de obra), a imagem vale mais que a fonte, porque a fonte pode ser antiga. Nome, sigla, jurisdição, administração e concessionária nunca vêm da imagem.
+- As funções que trazem geometria recusam o OpenStreetMap, e a validação acusa linha igual à dele.
+- Feição de outra subfase não é alterada: o problema aparece no relatório.
+- Sem o DSGTools instalado, o relatório avisa que a conferência não foi feita.
+
+As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo próprio agente. As faces dizem o nome das ruas, mas são lados de quadra: o eixo é calculado e levado à imagem.
 
 ## Conteúdo
 
@@ -12,7 +31,7 @@ Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
@@ -23,7 +42,7 @@ Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:
    - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
    - Outros: servidor stdio com o mesmo comando `uvx`.
 4. Copie esta pasta. No Claude Code, para `.claude/skills/via-deslocamento` do seu usuário. No Codex, abra o Codex dentro dela.
-5. O DSGTools é recomendado para rodar o workflow oficial no fim.
+5. Instale o DSGTools, também pelo gerenciador de complementos: a conferência final depende dele. Depois rode o workflow oficial.
 
 O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
 
@@ -35,7 +54,7 @@ Abra no QGIS o projeto com a imagem, o banco e a moldura e peça, por exemplo:
 
 > Use o agente via-deslocamento como corretor: resolva as flags abertas do revisor.
 
-As linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz de onde veio cada atributo, o que saiu e por quê.
+As linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz a imagem usada, de onde veio cada atributo, as fontes que discordam, o que saiu e por quê, e o antes e depois das rotinas do DSGTools.
 
 ## Regras usadas
 
@@ -49,37 +68,52 @@ As linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na 
 
 ## Resultado do teste
 
-QGIS 4.2.3 em Linux, por MCP, imagem Google Satellite, Campo Grande/MS:
+### Versão 0.3.0, sem geometria do OpenStreetMap
 
-| | Centro | Trevo da BR-163 com a BR-262 | Bairro (cronometrado) |
-|---|---|---|---|
-| Área | 0,88 km² | 0,79 km² | 0,88 km² |
-| Vias | 125 (12,7 km) | 93 (10,8 km) | 188 (15,4 km) |
-| Desvio mediano antes do ajuste | 2,5 m | 1,5 m | 1,5 m |
-| Desvio mediano depois | 1,5 m | 1,0 m | 1,0 m |
-| Erros nas regras de atributação | 0 | 0 | 0 |
-| Apontamentos do workflow do DSGTools | 0 | 2, no viaduto (falso positivo) | 5, em vias cortadas na moldura |
+QGIS 4.2.3 em Linux, por MCP, Topo 2.0. A imagem foi o Google Satellite, só porque é teste.
 
-No trevo, três caminhos carroçáveis (1,5 km) só apareciam na imagem e foram desenhados pelo agente.
-
-No bairro, do download dos insumos até gravar, o agente levou 6 min 9 s. A conexão e o modelo de IA mudam esse tempo.
-
-O desvio é medido pela própria ferramenta, no perfil transversal da imagem; sombra, árvore e carro estacionado atrapalham a medida, e 10% delas passam de 5 m. Não é avaliação de PEC. Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
-
-### Viadutos, túneis e dutos (0.2.0)
-
-QGIS 4.2.3 em Linux, por MCP, imagem Google Satellite, Topo 2.0:
-
-| | Cubatão/SP | Serra do Mar/SP (cronometrado) |
+| | Bairro em Campo Grande/MS | Cubatão/SP |
 |---|---|---|
-| Área | 1,47 km² | 2,08 km² |
-| Vias | 85 (9,9 km) | 37 (12,6 km) |
-| Obras | 5 pontes | 7 túneis, 5 viadutos, 2 pontes |
-| Demais transportes | 5 trechos de duto (2,3 km), 2 funiculares, 2 passarelas | nenhum nas fontes |
+| Área | 0,88 km² | 1,47 km² |
+| Tempo, do download ao banco gravado | 5 min 30 s | não medido (o código foi corrigido no meio) |
+| Vias | 177 (15,4 km) | 37 (6,5 km), todas desenhadas sobre a imagem |
+| Com nome oficial do IBGE | 176 | 28 |
+| Demais transportes | nenhum | 4 trechos de duto (1,9 km), 2 funiculares, 2 passarelas |
 | Erros nas regras de atributação | 0 | 0 |
-| Workflow do DSGTools | só pontas cortadas na moldura | só cruzamentos sobre túneis (falso positivo) |
+| Rotinas finais do DSGTools, antes e depois | 0 e 0 | 9 vértices não compartilhados, 0 depois |
+| Workflow do DSGTools | só pontas cortadas na moldura | nenhum apontamento |
+| Via do IBGE sem explicação de por que ficou fora | 0 | 0 |
 
-Na Serra do Mar, do download até gravar, foram 9 min 30 s, inclusive o tempo de criar e testar `centrar_na_mata` e `remendar`. Os eixos do OpenStreetMap nos viadutos estavam até 11 m fora da pista. Uma estrada de terra de 588 m não estava no OpenStreetMap e foi desenhada pela imagem.
+- Em Campo Grande, quase todo o traçado partiu das faces de quadra do IBGE. O agente refez cruzamentos e canteiros pela imagem.
+- Em Cubatão as faces deram traçado ruim (morro, ocupação irregular), e o agente desenhou tudo. O primeiro traçado, feito em quadro largo, tinha trechos até 6 m fora e ruas de uma faixa marcadas com duas. A revisão em quadros de 130 m corrigiu os que foram vistos. O roteiro agora manda fazer essa revisão.
+- As 9 vias sem nome em Cubatão são acessos da usina e caminhos que o IBGE não nomeia.
+- O gasoduto aparece à superfície na imagem até a rodovia. Dali em diante é subterrâneo e segue o traçado da BC250, de 1:250.000. O tipo do oleoduto e dos funiculares veio do OpenStreetMap, como dado não oficial: o desenho é da imagem.
+- As ruas sem saída com menos de 250 m saíram, pelo mínimo da ET-ADGV.
+
+### Versões anteriores
+
+Estes números são das versões 0.1.x e 0.2.0, que **aproveitavam a geometria do OpenStreetMap** como ponto de partida. A 0.3.0 não faz mais isso, e estas áreas não foram refeitas.
+
+| | Centro de Campo Grande | Trevo BR-163 com BR-262 | Serra do Mar/SP |
+|---|---|---|---|
+| Área | 0,88 km² | 0,79 km² | 2,08 km² |
+| Vias | 125 (12,7 km) | 93 (10,8 km) | 37 (12,6 km) |
+| Obras | nenhuma | 1 viaduto | 7 túneis, 5 viadutos, 2 pontes |
+| Erros nas regras de atributação | 0 | 0 | 0 |
+| Workflow do DSGTools | 0 | 2, no viaduto (falso positivo) | só cruzamentos sobre túneis (falso positivo) |
+
+Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
+
+## Novidades da 0.3.0
+
+- Imagem do projeto obrigatória; Google Satellite só em modo de teste.
+- Ordem das fontes aplicada em cada atributo, com quadro "Fontes que discordam" no relatório.
+- OpenStreetMap só para consulta: `consultar_osm()` e `consultar_transportes()` no lugar das funções que baixavam a rede dele.
+- `baixar_ibge()`, `ruas_das_faces()`, `atributos_da_fonte()` e `usar_referencia()`.
+- `desenhar()`: várias vias de uma vez sobre a imagem.
+- Conferência final com o DSGTools dentro de `gravar()`.
+- Completude por fonte, com `dispensar(ids, motivo)`; avisa se a camada de uma fonte foi fechada.
+- `podar()` tira uma ponta por vez em cada cruzamento, para não perder a rua que, emendada, passa do mínimo.
 
 ## Novidades da 0.2.0
 
@@ -104,20 +138,23 @@ Na Serra do Mar, do download até gravar, foram 9 min 30 s, inclusive o tempo de
 
 ## Limites
 
-- Duto enterrado depende de fonte. O OpenStreetMap é incompleto; os dados do IBGE, da ANP e da ANAC precisam ser baixados e abertos no QGIS, e `usar_fonte` só foi testada com camadas simuladas.
+- Duto enterrado depende de fonte oficial, carta ou operador. Os dados da ANP e da ANAC precisam ser baixados e abertos no QGIS; `usar_fonte` só foi testada com camadas simuladas.
+- Carta antiga e DNIT ainda não foram usados como fonte em área real: a ordem de prioridade foi conferida com dados simulados.
+- As Faces de Logradouros do IBGE cobrem bem cidade; em área rural e rodovia quase tudo é desenhado pela imagem. Rua nova pode não ter nome nelas.
 - Balsa, hidrovia, pista de pouso, calçadão e viaduto sobre outra via só foram testados com dados simulados.
-- O traçado dentro do túnel é o da fonte. A diferença entre viaduto sobre vale seco e ponte sobre córrego coberto pela mata pede conferência com a hidrografia.
+- O traçado dentro do túnel vem de fonte oficial ou é estimado entre os emboques. A diferença entre viaduto sobre vale seco e ponte sobre córrego coberto pela mata pede conferência com a hidrografia.
 - Ainda não testado no Windows, com Codex, com ortoimagem da DSG, nem em área rural. Testado só com Claude.
 - A posição final é tão boa quanto a imagem usada.
 - O ajuste automático ajuda em rua reta e pode piorar alça e curva; por isso o agente confere e redesenha.
 - O servidor do DNIT pode não responder; há caminho por arquivo.
 - Em cruzamento coberto por árvore, o número de faixas vem do trecho visível mais próximo.
-- Nomes vêm do OpenStreetMap e podem ter erro: o agente aponta grafias parecidas, mas não sabe qual é a certa.
+- As faces do IBGE vêm em maiúsculas e sem acento. O pacote repõe os acentos mais comuns; nome próprio raro pode ficar sem.
 
 ## Licenças e créditos
 
 - Este código: GPL 3 (`LICENSE`).
 - Modelagem EDGV Topo: `dsgoficial/modelagens`, Apache 2.0. Regras de atributação: `dsgoficial/configuracoes_producao`, MIT, 1º Centro de Geoinformação. Os trechos usados foram convertidos para `via_dsg/dados/modelo_via.json`.
-- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL. Quem distribuir vetores derivados precisa creditar e observar a licença.
+- IBGE: Faces de Logradouros 2022 e BC250 2025, dados públicos; cite a fonte. Não são distribuídos aqui.
+- OpenStreetMap: © contribuidores do OpenStreetMap, ODbL. Só para consulta: nenhuma geometria é copiada. Atributo tirado de lá sai marcado como não oficial; quem o mantiver precisa creditar.
 - DNIT: Sistema Nacional de Viação, dado público.
-- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Sirva-se dela para teste; na produção, use imagem com licença para isso.
+- Google Satellite: os termos do Google restringem digitalizar a partir das imagens. Serve só para teste e exemplo; na produção, use a imagem do projeto.

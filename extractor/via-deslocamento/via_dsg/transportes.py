@@ -17,6 +17,7 @@ from qgis.PyQt.QtCore import QMetaType, QRectF, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QPen, QPolygonF
 
 from . import atributos as A
+from .fontes import CARTA, OFICIAL, OPERADOR, e_osm, fonte_invalida, nivel
 from .rede import comprimento, ponto_em, projeta, recorta, simplifica
 
 ELEMENTO = "infra_elemento_viario_l"
@@ -24,6 +25,7 @@ OBRAS = (101, 102, 301, 302)  # as que cruzam água (ponte, vau, bueiro) são do
 NOME_OBRA = {101: "túnel", 102: "passagem subterrânea", 301: "passagem elevada", 302: "viaduto"}
 NA_VIA = "obras gravadas no trecho de via"
 DUTO, BALSA, HIDRO = "infra_trecho_duto_l", "infra_travessia_hidroviaria_l", "infra_trecho_hidroviario_l"
+OSM = "não oficial: OpenStreetMap"
 CALCADAO, PISTA, INFRA = "infra_mobilidade_urbana_l", "infra_pista_pouso_", "infra_elemento_infraestrutura_"
 CORES = {DUTO: "#ff7a00", BALSA: "#3d7bff", HIDRO: "#3d7bff", CALCADAO: "#b6ff3d", ELEMENTO: "#ff2020"}
 
@@ -59,7 +61,7 @@ def do_osm(t, geom, versao):
     """
     a, f = dict(situacao_fisica=3), {}
 
-    def poe(fonte="osm", **k):
+    def poe(fonte=OSM, **k):
         a.update(k)
         f.update({x: fonte for x in k})
     nome = nome_obra(t.get("name"))
@@ -149,9 +151,9 @@ def do_osm(t, geom, versao):
         return INFRA + "l", a, f
     if ae in ("runway", "taxiway", "helipad"):
         rev = next((c for l, c in ((A.PAVIMENTADO | A.CALCADO, 3), (A.PRIMARIO, 2), (A.LEITO, 1)) if t.get("surface") in l), None)
-        poe("osm" if rev else "padrao", revestimento=rev or 0)
+        poe(OSM if rev else "padrao", revestimento=rev or 0)
         uso = 12 if t.get("military") or t.get("landuse") == "military" else 6 if t.get("access") in ("private", "no") else None
-        poe("osm" if uso else "padrao", uso_pista=uso or 0)
+        poe(OSM if uso else "padrao", uso_pista=uso or 0)
         poe(tipo={"runway": 9, "taxiway": 10, "helipad": 11}[ae])
         if _num(t.get("ele")):
             poe(altitude=_num(t.get("ele")))
@@ -222,8 +224,12 @@ class Transportes:
         return i
 
     # ============================================================== insumos
-    def baixar_transportes(self, folga=300):
-        """Baixa do OpenStreetMap dutos, balsas, calçadões, passarelas, caminhos aéreos, pistas de pouso e afins, e monta os candidatos."""
+    def consultar_transportes(self, folga=300):
+        """Consulta o OpenStreetMap sobre dutos, balsas, calçadões, passarelas, caminhos aéreos, pistas de pouso e afins.
+
+        Nada entra no resultado: cada item vem com a classe provável e o lugar, para o agente olhar na imagem e desenhar com
+        novo_transporte(), ou dispensar(id, motivo).
+        """
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
@@ -232,7 +238,34 @@ class Transportes:
         d, origem = self._osm(b"data=" + bytes(QUrl.toPercentEncoding(q)), b, None)
         with open(self._arq("osm_transportes.json"), "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False)
-        return dict(servidor=origem, **self.montar_transportes())
+        r = dict(servidor=origem, referencias=self.referencias_transportes())
+        self._guardar("consultar_transportes", referencias=len(r["referencias"]))
+        return r
+
+    def referencias_transportes(self):
+        """O que as fontes têm de transporte na área, além das vias: id, classe e atributos prováveis, medida e onde ver()."""
+        out, area = [], self._area()
+        for _, fonte, _, l in self._referencias(vias=False):
+            for i, nome, g, _ in l:
+                p = (g.interpolate(g.length() / 2) if g.type() == QgsWkbTypes.GeometryType.LineGeometry and not g.isMultipart() else g.pointOnSurface()).asPoint()
+                out.append(dict(id=i, fonte=fonte, nome=nome, metros=round(g.length()), centro=(round(p.x(), 1), round(p.y(), 1))))
+        if os.path.exists(self._arq("osm_transportes.json")):
+            for w, tg, geom, p in self._itens_osm():
+                r = do_osm(tg, geom, self.est["modelo"])
+                g = QgsGeometry.fromPointXY(QgsPointXY(*p[0])) if geom == "p" else QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p])
+                if r is None or isinstance(r, str) or r[0] not in self.mt["classes"] or not g.intersects(area):
+                    continue
+                g = g.intersection(area)
+                q = (g.interpolate(g.length() / 2) if geom != "p" and not g.isMultipart() else g.pointOnSurface()).asPoint()
+                out.append(dict(id="osm:" + w, fonte=OSM, classe=r[0], sugestao={k: v for k, v in r[1].items() if r[2].get(k) == OSM},
+                                metros=round(g.length()), centro=(round(q.x(), 1), round(q.y(), 1))))
+        return out
+
+    def transportes_procurados(self, como):
+        """Declara que os demais transportes foram procurados na área e como (imagem, fontes). Sem isso, gravar() recusa."""
+        self.est["procurados"] = como
+        self._guardar("transportes_procurados", como=como)
+        return dict(feicoes=len(self.tr))
 
     def _itens_osm(self):
         """(id, etiquetas, geometria p/l/a, pontos em UTM) de tudo o que veio no arquivo do OSM."""
@@ -265,47 +298,16 @@ class Transportes:
                 if len(p) > 1:
                     yield str(e["id"]), tg, "a" if area else "l", p
 
-    def montar_transportes(self):
-        """Refaz os candidatos a partir do arquivo já baixado. Só o que cabe na área entra; nada é gravado ainda."""
-        for i in [i for i, r in self.tr.items() if r["origem"].startswith("osm:")]:
-            del self.tr[i]
-        self.est["excluidas_t"] = [x for x in self.est.get("excluidas_t", []) if not x["origem"].startswith("osm:")]
-        fora, area = collections.Counter(), self._area()
-        for w, tg, geom, p in self._itens_osm():
-            r = do_osm(tg, geom, self.est["modelo"])
-            g = QgsGeometry.fromPointXY(QgsPointXY(*p[0])) if geom == "p" else QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p])
-            if r is None or not g.intersects(area):
-                continue
-            if isinstance(r, str):
-                fora[r] += 1
-                self.est["excluidas_t"].append(dict(id=None, camada="", nome=tg.get("name"), origem="osm:" + w, motivo=r))
-                continue
-            camada, a, f = r
-            if camada[-1] == "p" and geom != "p":  # heliponto desenhado como área: vale o centro
-                c = (QgsGeometry.fromPolygonXY([[QgsPointXY(*q) for q in p]]) if len(p) > 3 else g).centroid().asPoint()
-                p = [(c.x(), c.y())]
-            if camada not in self.mt["classes"]:
-                fora[f"{camada} não existe na EDGV Topo {self.est['modelo']}"] += 1
-                continue
-            if camada == PISTA + "l" and geom == "l" and _num(tg.get("width")):
-                camada, p, f["geometria"] = self._pista_area(p, _num(tg["width"]))
-            if camada[-1] == "a" and p[0] != p[-1]:
-                p = p + [p[0]]
-            self._novo_t(camada, p, a, f, "osm:" + w)
-        self._emendar_t()
-        self._guardar("montar_transportes", feicoes=len(self.tr))
-        return dict(self.lista_transportes(), fora=dict(fora))
-
     def _pista_area(self, p, largura):
         """Eixo + largura -> polígono, quando a pista passa do mínimo de 1 mm² na carta."""
         g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p])
         if comprimento(p) * largura < self.par["pista_area_mm2"]["valor"] * (self.escala / 1000.0) ** 2:
-            return PISTA + "l", p, "osm"
+            return PISTA + "l", p
         b = g.buffer(largura / 2, 4, Qgis.EndCapStyle.Flat, Qgis.JoinStyle.Miter, 5).asPolygon()[0]
-        return PISTA + "a", [(q.x(), q.y()) for q in b], "largura do osm"
+        return PISTA + "a", [(q.x(), q.y()) for q in b]
 
     def _emendar_t(self):
-        """Une linhas da mesma classe que se tocam ponta com ponta e têm os mesmos atributos (o OSM reparte à toa)."""
+        """Une linhas da mesma classe que se tocam ponta com ponta e têm os mesmos atributos (as bases repartem à toa)."""
         n, mudou = 0, True
         while mudou:
             mudou, pontas = False, collections.defaultdict(list)
@@ -355,7 +357,7 @@ class Transportes:
             r["origens"] = sorted({o for i in feixe for o in self.tr[i].get("origens", [self.tr[i]["origem"]])})
             r["at"]["nome"] = " / ".join(nomes) or None
             r["at"]["observacao"] = f"{n} dutos paralelos representados por uma linha"
-            r["fonte"].update(nome=r["fonte"].get("nome", "osm"), observacao="agente")
+            r["fonte"].update(nome=r["fonte"].get("nome", "agente"), observacao="agente")
             for i in feixe:
                 if i != centro:
                     del self.tr[i]
@@ -367,12 +369,15 @@ class Transportes:
         """Traz linhas, pontos ou áreas de um dado oficial aberto no projeto (IBGE BC250, ANP, EPE, ANAC, ANTAQ, concessionária).
 
         classe: camada da EDGV. campos: {"nome": "nm_duto"} ou {"tipo": ("substancia", {"Gás": 308})}. fixos: valor igual para todas.
-        Ex.: usar_fonte("trecho_duto", "infra_trecho_duto_l", "IBGE BC250", {"nome": "nome"}, tipo=308, posicao_relativa=6)
+        Ex.: usar_fonte("trecho_duto", "infra_trecho_duto_l", "oficial: IBGE BC250 2025", {"nome": "nome"}, tipo=308, posicao_relativa=6)
+        A geometria da base é ponto de partida: leve à imagem com redesenhar_transporte(); só o duto enterrado fica com o traçado dela.
         """
-        erro = self._confere_t(classe, fixos)
+        erro = self._confere_t(classe, fixos) or fonte_invalida(fonte)
         if erro:
             return erro
         c, area = self._camada(camada), self._area()
+        if e_osm(c) or nivel(fonte) not in (OFICIAL, CARTA):
+            return dict(erro="Só base oficial ou carta entra aqui. Dado não oficial, como o OpenStreetMap, é consulta: desenhe com novo_transporte().")
         t, n = self._tr(c.crs(), self.est["crs"]), []
         ret = QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(area.boundingBox()))
         for ft in c.getFeatures(ret):
@@ -396,14 +401,19 @@ class Transportes:
         return dict(novas=n)
 
     # ============================================================== edição
-    def novo_transporte(self, camada, pontos, vista=None, fonte="imagem", **atributos):
-        """Desenha uma feição que nenhuma fonte tem. pontos em pixels da vista (ou UTM, sem vista)."""
-        erro = self._confere_t(camada, atributos)
+    def novo_transporte(self, camada, pontos, vista=None, fonte="imagem", largura=None, **atributos):
+        """Desenha uma feição sobre a imagem. pontos em pixels da vista (ou UTM, sem vista).
+
+        largura: para pista de pouso desenhada pelo eixo; vira área quando passa do mínimo na carta.
+        """
+        erro = self._confere_t(camada, atributos) or fonte_invalida(fonte)
         if erro:
             return erro
         p = [self._coord(q, vista) for q in pontos]
         if len(p) < dict(p=1, l=2, a=3)[camada[-1]]:
             return dict(erro="Poucos pontos para essa geometria.")
+        if camada == PISTA + "l" and largura:
+            camada, p = self._pista_area(p, largura)
         if camada[-1] == "a" and p[0] != p[-1]:
             p.append(p[0])
         if "nome" in atributos:
@@ -440,8 +450,10 @@ class Transportes:
         return dict(ids=[id, n])
 
     def atribuir_transporte(self, ids, fonte="imagem", **atributos):
-        """Preenche atributos das feições T. fonte entra no relatório: "imagem", "ibge", "anp", "anac", "carta antiga"..."""
+        """Preenche atributos das feições T. fonte: "imagem", "oficial: ANP 2025", "carta: ...", "não oficial: ..." ou "operador". Vale a de maior peso."""
         ids = [ids] if isinstance(ids, int) else list(ids)
+        if fonte_invalida(fonte):
+            return fonte_invalida(fonte)
         for i in ids:
             erro = dict(erro=f"T{i} não existe.") if i not in self.tr else self._confere_t(self.tr[i]["camada"], atributos)
             if erro:
@@ -449,8 +461,10 @@ class Transportes:
         if "nome" in atributos:
             atributos["nome"] = nome_obra(atributos["nome"])
         for i in ids:
-            self.tr[i]["at"].update(atributos)
-            self.tr[i]["fonte"].update({k: fonte for k in atributos})
+            r = self.tr[i]
+            for k, v in atributos.items():
+                if self._por_fonte(r, k, v, fonte, f"T{i}"):
+                    r["at"][k], r["fonte"][k] = v, fonte
         self._guardar("atribuir_transporte", ids=ids, atributos=atributos, fonte=fonte)
         return dict(feicoes=len(ids))
 
@@ -470,7 +484,7 @@ class Transportes:
             r = self.tr.pop(i, None)
             if r:
                 for o in r.get("origens", [r["origem"]]):
-                    self.est.setdefault("excluidas_t", []).append(dict(id=i, camada=r["camada"], nome=r["at"].get("nome"), origem=o, motivo=motivo))
+                    self.est.setdefault("excluidas_t", []).append(dict(id=i, camada=r["camada"], nome=r["at"].get("nome"), origem=o, motivo=motivo, centro=self._centro_t(r)))
         self._guardar("excluir_transporte", ids=ids, motivo=motivo)
         return dict(feicoes=len(self.tr))
 
@@ -478,7 +492,7 @@ class Transportes:
         """Marca viaduto, passagem elevada, túnel ou passagem subterrânea num pedaço da via.
 
         Divide a via em inicio e fim (as cabeceiras ou os emboques) e atribui ao meio. nome, material etc. são da obra:
-        nome=, material_construcao=, posicao_pista=.
+        nome=, material_construcao=, posicao_pista=. O nome não se lê na imagem: dê a fonte.
         """
         if tipo not in OBRAS:
             return dict(erro=f"Tipo {tipo} não é deste agente (o que cruza água é da interseção de hidrografia com transporte).", tipos=NOME_OBRA)
@@ -489,10 +503,9 @@ class Transportes:
         for k, v in atributos.items():
             novos[{"nome": "nome_elemento_viario", "material_construcao": "material_construcao_elemento_viario",
                    "posicao_pista": "posicao_pista_elemento_viario"}.get(k, k)] = v
-        cod = {x["nome"]: x for x in self.modelo["atributos"]}
-        for k, v in novos.items():
-            if k not in cod or (cod[k].get("valores") and str(v) not in cod[k]["valores"]):
-                return dict(erro=f"Atributo ou valor inválido: {k}={v}.")
+        erro = self._confere(novos, fonte)
+        if erro:
+            return erro
         p = self.rede.pts(id)
         sa, sb = sorted((projeta(a, p)[1], projeta(b, p)[1]))
         if sb - sa < 1:
@@ -502,13 +515,17 @@ class Transportes:
         e = min(es, key=lambda x: projeta(qb, self.rede.pts(x))[0])
         es = [e] if len(es) == 1 else es
         alvo = min(set(es) | set(self.rede.divide(e, qb)[1]), key=lambda x: projeta(meio, self.rede.pts(x))[0])
-        erro = self._atribui(alvo, novos, fonte)
-        if erro:
-            return erro
+        self._atribui(alvo, novos, fonte)
         self._guardar("obra", id=alvo, tipo=tipo)
         return dict(via=alvo, obra=NOME_OBRA[tipo], comprimento_m=round(comprimento(self.rede.pts(alvo)), 1))
 
     # ============================================================= situação
+    @staticmethod
+    def _centro_t(r):
+        p = r["pts"]
+        q = p[0] if len(p) == 1 else ponto_em(p, comprimento(p) / 2)[0]
+        return [round(q[0], 1), round(q[1], 1)]
+
     def _medida_t(self, i):
         g, s = self._g(i), self.tr[i]["camada"][-1]
         return None if s == "p" else f"{g.length():.0f} m" if s == "l" else f"{g.area():.0f} m²"
@@ -642,6 +659,10 @@ class Transportes:
                     erros.append(("atributo", f'{nome}: {a["nome"]} com valor {v}, a preencher ou fora do domínio', i, q))
             if camada == DUTO and at.get("tipo") in (298, 398) and not at.get("observacao"):
                 erros.append(("atributo", f"{nome}: tipo Outros pede a explicação em observacao", i, q))
+            r = self.tr.get(int(i[1:])) if isinstance(i, str) else None
+            if camada == DUTO and at.get("posicao_relativa") in (5, 6) and r and r["origem"] != "banco":
+                if max(nivel(r["origem"]) or 0, nivel(r["fonte"].get("posicao_relativa")) or 0) not in (OFICIAL, CARTA, OPERADOR):
+                    erros.append(("fonte", f"{nome}: duto enterrado ou submerso só entra com fonte oficial, carta ou operador", i, q))
             if not g.isGeosValid() or (camada[-1] == "l" and not g.isSimple()):
                 erros.append(("geometria", f"{nome}: geometria inválida ou que cruza a si mesma", i, q))
             m = self._minimo_t(camada, at.get("tipo"))
@@ -675,7 +696,7 @@ class Transportes:
                 continue
             partes = _partes(g.intersection(area), s) if g.intersects(area) else []
             if not partes:
-                self.est.setdefault("excluidas_t", []).append(dict(id=i, camada=r["camada"], nome=r["at"].get("nome"), origem=r["origem"], motivo="fora da área"))
+                self.est.setdefault("excluidas_t", []).append(dict(id=i, camada=r["camada"], nome=r["at"].get("nome"), origem=r["origem"], motivo="fora da área", centro=self._centro_t(r)))
                 del self.tr[i]
                 continue
             r["pts"] = partes[0]
@@ -693,7 +714,7 @@ class Transportes:
                 saem.append((i, r["camada"][6:], round(c), m))
                 for o in r.get("origens", [r["origem"]]):
                     self.est.setdefault("excluidas_t", []).append(dict(id=i, camada=r["camada"], nome=r["at"].get("nome"), origem=o,
-                                                                       motivo=f"menor que o mínimo de {m:.0f} m (ET-ADGV 3.0, Tabela 1)"))
+                                                                       motivo=f"menor que o mínimo de {m:.0f} m (ET-ADGV 3.0, Tabela 1)", centro=self._centro_t(r)))
                 del self.tr[i]
         self._guardar("finalizar_transportes", unidas=u, abaixo_do_minimo=len(saem))
         return dict(unidas=u, retiradas=saem, feicoes=len(self.tr))
@@ -721,7 +742,7 @@ class Transportes:
                 return c
         return None
 
-    def _gravar_t(self, salvar):
+    def _gravar_t(self):
         """Regrava só o que é deste agente em cada classe; o que os outros agentes puseram nelas fica como está."""
         por = collections.defaultdict(list)
         for i, r in self.tr.items():
@@ -776,8 +797,6 @@ class Transportes:
                 return dict(erro=f"O QGIS recusou feições em {nome}.")
             c.endEditCommand()
             antigas[nome] = novos
-            if salvar and not c.commitChanges():
-                return dict(erro=f"Falha ao salvar {nome}.", detalhe=c.commitErrors())
             res[nome] = len(novos)
         self.est["gravadas_t"] = {k: v for k, v in antigas.items() if v}
         return dict(classes=res, **(dict(sem_camada_no_banco=faltam) if faltam else {}))
@@ -834,30 +853,26 @@ class Transportes:
         return dict(out)
 
     def completude_transportes(self):
-        """Confere, feição por feição, o que o OpenStreetMap tem na área: extraída, retirada com motivo ou esquecida."""
-        if not os.path.exists(self._arq("osm_transportes.json")):
-            return None
-        area, res, faltam = self._area(), collections.Counter(), []
-        aqui = {o for r in self.tr.values() for o in r.get("origens", [r["origem"]])}
-        fora = {x["origem"]: x["motivo"] for x in self.est.get("excluidas_t", [])}
+        """Confere, item por item, o que as fontes têm na área: extraído, dispensado com motivo ou esquecido. O OpenStreetMap é só dúvida."""
+        refs = self.referencias_transportes()
+        folgas = {x["fonte"]: x["folga"] for x in self.est["referencias"]}
         geos = [(r["camada"], self._g(i)) for i, r in self.tr.items()]
-        for w, tg, geom, p in self._itens_osm():
-            r = do_osm(tg, geom, self.est["modelo"])
-            g = QgsGeometry.fromPointXY(QgsPointXY(*p[0])) if geom == "p" else QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in p])
-            if r is None or not g.intersects(area):
-                continue
-            o = "osm:" + w
-            meio = g.interpolate(g.length() / 2) if geom != "p" else g
-            meio = meio if area.contains(meio) else g.intersection(area).pointOnSurface()
-            folga = self.minimo("feixe_dutos_mm") if not isinstance(r, str) and r[0] == DUTO else 10  # no banco já não há a origem: vale a posição
-            if o in aqui or (o not in fora and not isinstance(r, str) and any(c[:-2] == r[0][:-2] and h.distance(meio) < folga for c, h in geos)):
-                res["extraída"] += 1
-            elif o in fora:
-                res["retirada: " + fora[o]] += 1
+        origens = {o for r in self.tr.values() for o in r.get("origens", [r["origem"]])}
+        res, faltam = collections.Counter(), []
+        for x in refs:
+            c, p = x.get("classe"), QgsGeometry.fromPointXY(QgsPointXY(*x["centro"]))
+            folga = max(self.minimo("feixe_dutos_mm") if c == DUTO else 15, folgas.get(x["fonte"], 0))
+            de = "OpenStreetMap" if x["id"].startswith("osm:") else x["fonte"]
+            m = self.est["dispensadas"].get(x["id"]) or next((y["motivo"] for y in self.est.get("excluidas_t", []) if (c is None or y["camada"][:-2] == c[:-2])
+                                                              and QgsGeometry.fromPointXY(QgsPointXY(*y["centro"])).distance(p) < folga), None)
+            if x["id"] in origens or any((c is None or k[:-2] == c[:-2]) and h.distance(p) < folga for k, h in geos):
+                res[f"{de}: extraída"] += 1
+            elif m:
+                res[f"{de}: fora, {m}"] += 1
             else:
-                res["SEM MOTIVO REGISTRADO"] += 1
-                faltam.append(dict(osm=w, etiquetas={k: v for k, v in tg.items() if k in ("man_made", "highway", "route", "aeroway", "aerialway", "name")}))
-        return dict(resumo=dict(res), faltam=faltam, so_na_imagem=[i for i, r in self.tr.items() if r["origem"] == "agente"])
+                res[f"{de}: SEM MOTIVO REGISTRADO"] += 1
+                faltam.append(x)
+        return dict(resumo=dict(res), faltam=faltam, desenhadas=[i for i, r in self.tr.items() if r["origem"] == "agente"])
 
     def _relatorio_t(self):
         t = ["", "## Viadutos, túneis, dutos e demais transportes", ""]
@@ -882,11 +897,11 @@ class Transportes:
         if fic:
             t += ["Mantidas abaixo do mínimo: " + "; ".join(f"T{i}, {m}" for i, m in fic.items()), ""]
         c = self.completude_transportes()
-        if c:
-            t += ["Completude em relação ao OpenStreetMap (feições na área):", ""] + [f"- {k}: {n}" for k, n in c["resumo"].items()]
-            t += [f'- desenhadas pela imagem, sem fonte: {len(c["so_na_imagem"])}']
-        else:
-            t.append("ATENÇÃO: baixar_transportes() não foi chamado; as classes acima podem estar incompletas.")
+        if c["resumo"]:
+            t += ["Completude em relação às fontes (feições na área; o OpenStreetMap é só dúvida):", ""] + [f"- {k}: {n}" for k, n in c["resumo"].items()]
+        t.append(f'- desenhadas pelo agente sobre a imagem: {len(c["desenhadas"])}')
+        t.append(f'Como foram procuradas: {self.est["procurados"]}' if self.est.get("procurados") else
+                 "ATENÇÃO: ninguém declarou ter procurado estas classes; podem estar incompletas.")
         return t
 
     # ================================================================ telas

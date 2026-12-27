@@ -25,3 +25,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 Atributos e domínios nos mesmos arquivos, de dsgoficial/modelagens, sob a Apache License 2.0 (texto em `LICENSE-APACHE-2.0.txt`). Convertidos e reduzidos às classes usadas.
+
+Dados consultados em tempo de uso, não distribuídos neste pacote:
+
+- IBGE: Base de Faces de Logradouros do Brasil 2022 e Base Cartográfica Contínua 1:250.000 (BC250) 2025. Dados públicos, com citação da fonte.
+- DNIT: Sistema Nacional de Viação. Dado público.
+- OpenStreetMap: © contribuidores do OpenStreetMap, Open Database License (ODbL), https://www.openstreetmap.org/copyright. Só para consulta; nenhuma geometria é copiada.

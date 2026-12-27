@@ -10,7 +10,7 @@ Cada agente cuida de uma subfase da extração.
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| Via de deslocamento | [0.2.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.3.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -54,31 +54,33 @@ Os revisores não rodam essas rotinas, porque não modificam as feições.
 
 ### Via de deslocamento
 
-Testes em Campo Grande/MS, na Serra do Mar e em Cubatão/SP. Salvo indicação, a área é o trevo da BR-163 com a BR-262, em Campo Grande.
+Testes em Campo Grande/MS, na Serra do Mar e em Cubatão/SP.
 
 #### Executor
 
-O agente ajustou as vias do OpenStreetMap à imagem e desenhou os caminhos que não estavam na fonte.
+**Campo Grande/MS.** Um bairro de 0,88 km², feito em 5 min 30 s: 177 vias, 176 delas com o nome oficial do IBGE. A fonte do IBGE traz os lados das quadras, não a rua. O agente calcula o eixo e o põe sobre a rua que vê na imagem. As vias que nenhuma fonte tem, ele desenha pela imagem, desde que atendam à EDGV.
 
-![Vias do OpenStreetMap antes, em vermelho, e depois do ajuste do agente, em amarelo](docs/figuras/executor_antes_depois.jpg)
+![Lados de quadra do IBGE, à esquerda, e eixo das ruas traçado pelo agente, à direita](docs/figuras/via_executor_fonte_e_agente.jpg)
 
 Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
-![Mapas das vias extraídas, por tipo e por número de faixas](docs/figuras/executor_mapa_atributos.jpg)
+![Mapas das vias extraídas, por tipo e por número de faixas](docs/figuras/via_executor_mapa_bairro.jpg)
 
-![Tabela de atributos das vias aberta no QGIS](docs/figuras/executor_tabela_atributos.png)
+![Tabela de atributos das vias aberta no QGIS](docs/figuras/via_executor_tabela_bairro.png)
 
-**Serra do Mar/SP.** O agente divide a rodovia em cada túnel, viaduto e ponte e preenche tipo, nome e material. São 7 túneis, 5 viadutos e 2 pontes em 2,08 km². O traçado dentro do túnel é o da fonte.
+**Cubatão/SP.** Além das vias, o agente extrai os outros transportes da EDGV. Em 1,47 km², são 37 vias, 4 trechos de duto, 2 funiculares e 2 passarelas. O trecho enterrado do gasoduto, tracejado no mapa, segue a base do IBGE de 1:250.000, porque não aparece na imagem. O resto foi desenhado sobre a imagem. O tipo do oleoduto e dos funiculares veio de consulta ao OpenStreetMap.
+
+![Vias, dutos, funiculares e passarelas extraídos em Cubatão](docs/figuras/via_executor_mapa_cubatao.jpg)
+
+![Tabelas de atributos das vias, dos dutos e dos funiculares e passarelas de Cubatão](docs/figuras/via_executor_tabela_cubatao.png)
+
+**Serra do Mar/SP, na versão 0.2.0.** O agente divide a rodovia em cada túnel, viaduto e ponte e preenche tipo, nome e material. São 7 túneis, 5 viadutos e 2 pontes em 2,08 km². Esta área não foi refeita: naquela versão, o agente ainda partia da geometria do OpenStreetMap e a ajustava à imagem. A 0.3.0 não faz mais isso.
 
 ![Vias extraídas na Serra do Mar, com túneis em vermelho, viadutos em rosa e pontes em azul](docs/figuras/via_executor_mapa_serra.jpg)
 
 ![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
 
-**Cubatão/SP.** Além das vias, o agente extrai os outros transportes da EDGV. Aqui há oleoduto, gasoduto, conduto de água, funiculares e passarelas. Duto enterrado, tracejado no mapa, só entra se alguma fonte o trouxer.
-
-![Vias, dutos, funiculares e passarelas extraídos em Cubatão](docs/figuras/via_executor_mapa_cubatao.jpg)
-
-![Tabela de atributos dos cinco trechos de duto de Cubatão](docs/figuras/via_executor_tabela_dutos.png)
+**Conferência final com o DSGTools.** Nenhuma geometria inválida. Vértices não compartilhados: nenhum em Campo Grande; em Cubatão, 9 antes e nenhum depois da correção.
 
 #### Revisor
 
@@ -529,7 +531,8 @@ O revisor achou 49 dos 55 erros inseridos de propósito, sem ver a lista: 18 de 
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
-- Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
+- Vias, dutos e demais transportes: interpretação da imagem, com IBGE (Faces de Logradouros 2022 e BC250 2025). Nos exemplos feitos com versões anteriores, como a Serra do Mar e o fundo das figuras do revisor de via, contribuidores do OpenStreetMap.
+- Ferrovias: interpretação da imagem, com atributos do DNIT. Nomes dos viadutos do Rio Grande do Sul: contribuidores do OpenStreetMap.
 - Tipos e nomes das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
 - Limites: municípios e população do IBGE, unidades de conservação do ICMBio, drenagem e publicação da ANA.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.
