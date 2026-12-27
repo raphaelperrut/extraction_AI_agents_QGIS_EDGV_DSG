@@ -25,9 +25,21 @@ As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Como os agentes se dividem
 
-1. **Executor** (`extractor`): ajusta à imagem as feições das fontes disponíveis, desenha as que faltam nelas e preenche os atributos.
+1. **Executor** (`extractor`): desenha as feições sobre a imagem, com apoio das fontes disponíveis, e preenche os atributos.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
+
+## Imagem e fontes
+
+Todos os agentes, executores e revisores, seguem estas regras:
+
+- **Imagem de produção.** O agente usa a imagem que está aberta no projeto do QGIS: arquivo local ou WMS. **O Google Satellite nunca é usado em produção.** Ele aparece aqui só nos testes e nos exemplos.
+- **Geometria.** A feição precisa casar com a imagem em uso, seja qual for a fonte.
+- **Atributos.** Quando as fontes discordam, vale esta ordem:
+  1. dados oficiais, como IBGE, DNIT e ANA;
+  2. cartas antigas do Exército, que o operador fornece como insumo;
+  3. dados não oficiais, como OpenStreetMap e Google Buildings.
+- **OpenStreetMap só para consulta.** Por causa da licença (ODbL), o agente o consulta apenas para tirar dúvidas. **Nenhuma geometria do OpenStreetMap é copiada.** Ela serve de referência visual, e o agente desenha a feição sobre a imagem.
 
 ## Exemplos
 
@@ -481,7 +493,8 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 - QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude; os de edificação e de planimetria, no 4.4.1. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
-- Uma imagem de fundo com licença para esse uso: arquivo local ou serviço, como WMS.
+- Uma imagem com licença para esse uso, já carregada no projeto do QGIS: arquivo local ou WMS. Não use o Google Satellite em produção.
+- As cartas antigas do Exército da área, se houver, também carregadas no projeto.
 
 A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.md` da pasta dele.
 
