@@ -1,4 +1,4 @@
-"""Teste sem internet, sem QGIS e sem SAP: atualização dos agentes e escolha pela tarefa.
+"""Teste sem internet, sem QGIS e sem SAP: atualização dos agentes, escolha pela tarefa e modos de trabalho.
 
 Uso: python testes/teste_sem_qgis.py
 """
@@ -16,6 +16,7 @@ sys.path.insert(0, str(AQUI))
 PK = next(p.parent.name for p in AQUI.glob("orq_*/repositorio.py"))
 rep = importlib.import_module(PK + ".repositorio")
 esc = importlib.import_module(PK + ".escolha")
+orq = importlib.import_module(PK + ".orquestrador")
 
 
 def pacote(nome, versao, extra=None):
@@ -159,6 +160,72 @@ def teste_nao_improvisa():
     # agente publicado depois deste orquestrador: achado pelo nome da pasta
     loc["ponto-cotado"] = dict(versao="1.0.0", pasta="/x/ponto-cotado", descricao="")
     assert esc.escolher(_t("Extração de Ponto Cotado", 1), "extracao", loc)["subfase"] == "ponto-cotado"
+
+
+class Sistema:
+    """SAP de mentira: uma fila de tarefas."""
+
+    def __init__(self, n):
+        self.fila, self.em = list(range(1, n + 1)), None
+
+    def atual(self):
+        return self.em and dict(dados=dict(atividade=dict(id=self.em)))
+
+    def iniciar_proxima(self):
+        self.em = self.fila.pop(0) if self.fila else None
+        return self.atual()
+
+    def resumo(self, p):
+        i = p["dados"]["atividade"]["id"]
+        return dict(id=i, nome=f"Tarefa {i}", projeto="P", lote="L", **_t("Extração de Ferrovia", 1 if orq.PAPEL["papel"] == "extracao" else 2))
+
+    def finalizar(self, obs):
+        self.em = None
+        return dict(sem_correcao=False)
+
+    def carregada(self, i):
+        return True
+
+    def avisos(self):
+        return []
+
+    def devolver_janelas(self):
+        pass
+
+
+def teste_modos():
+    base, _, r = monta()
+    r.locais = _locais
+    s = Sistema(5)
+
+    def abre():
+        o = orq.Orquestrador(base / "trabalho", r)
+        o._sap, o._conferir = s, lambda t: dict(pendencias=[], flags={})
+        return o
+    o = abre()
+    # padrão: a primeira vem sem pergunta; a segunda, só com o sim, mesmo em sessão nova
+    assert o.pedir_tarefa()["tarefa"]["id"] == 1
+    assert "pergunte" in o.finalizar()["proximo"]
+    assert "Pergunte" in o.pedir_tarefa()["erro"] and "Pergunte" in abre().pedir_tarefa()["erro"] and s.em is None
+    assert o.pedir_tarefa(autorizado=True)["tarefa"]["id"] == 2
+    assert o.pedir_tarefa()["tarefa"]["id"] == 2      # retomar a que está em execução não pede sim
+    # acompanhado: pergunta também antes de finalizar
+    o.configurar("acompanhado")
+    assert "erro" in o.finalizar() and s.em == 2
+    assert "finalizada" in o.finalizar(autorizado=True) and "erro" in o.pedir_tarefa()
+    # autônomo: só liga a pedido; vai até o fim da fila, mesmo que a sessão caia
+    assert "erro" in o.configurar("autonomo") and o.est["modo"] == "acompanhado"
+    o.configurar("autonomo", autorizado=True)
+    for i in (3, 4, 5):
+        o = abre()
+        assert o.pedir_tarefa()["tarefa"]["id"] == i
+        o.finalizar()
+    assert o.pedir_tarefa()["tarefa"] is None
+    assert [t["modo"] for t in o.historico()["tarefas"]] == ["padrao", "acompanhado"] + ["autonomo"] * 3
+    assert o.encerrar()["modo"].startswith("padrao")
+    # estado gravado pela 0.1.0
+    o._arq.write_text('{"modo": "automatico"}', "utf-8")
+    assert abre().est["modo"] == "padrao"
 
 
 if __name__ == "__main__":
