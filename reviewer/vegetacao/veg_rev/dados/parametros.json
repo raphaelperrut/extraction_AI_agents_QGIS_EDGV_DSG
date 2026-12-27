@@ -9,6 +9,16 @@
   "valor": 1,
   "fonte": "escolha: faixa com menos de 25 m de largura junto a uma linha não vira polígono; entra no vizinho"
  },
+ "tsi": {
+  "valor": {
+   "tipos": [
+    301
+   ],
+   "cobre": 0.5,
+   "agua_mm": 4
+  },
+  "fonte": "tipos: vegetação que já é terreno sujeito a inundação (brejo/pântano); mangue (201) e arroz (150) ficam fora, podem ser postos aqui. cobre: escolha, parte da face coberta para sujeito_inundacao virar Sim. agua_mm: escolha, terreno fora de brejo a mais que isto da água (100 m) vira pergunta (a ET-ADGV da Força Terrestre pede contato com drenagem ou massa d'água; a EDGV Topo aceita acúmulo de chuva). Mínimo de 25 mm²: ET-ADGV 3.0, o mesmo da vegetação"
+ },
  "raio_topologia_mm": {
   "valor": 0.04,
   "fonte": "ET-ADGV 3.0, 2.2, e ET-CQDG"

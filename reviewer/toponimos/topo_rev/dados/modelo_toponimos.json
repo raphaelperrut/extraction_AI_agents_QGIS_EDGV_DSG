@@ -1,0 +1,863 @@
+{
+ "1.4": {
+  "modelo": "EDGV Topo",
+  "versao": "1.4.7",
+  "camadas": {
+   "elemnat_toponimo_fisiografico_natural_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "2": "Morro",
+       "3": "Montanha",
+       "4": "Chapada",
+       "5": "Maciço",
+       "6": "Planalto",
+       "7": "Planície",
+       "9": "Península",
+       "10": "Ponta",
+       "11": "Cabo",
+       "12": "Praia",
+       "17": "Pico"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "espacamento",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R69_A)",
+      "regra": "tipo in (4, 5, 6, 7, 9, 10, 11)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "elemnat_toponimo_fisiografico_natural_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Serra",
+       "2": "Morro",
+       "12": "Praia"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "espacamento",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R69_A)",
+      "regra": "tipo in (4, 5, 6, 7, 9, 10, 11)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "llp_localidade_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Cidade",
+       "2": "Capital estadual",
+       "3": "Capital federal",
+       "4": "Vila",
+       "5": "Aglomerado rural isolado – Núcleo",
+       "6": "Aglomerado rural isolado – Povoado",
+       "7": "Outros aglomerados rurais – Lugarejo",
+       "8": "Nome local"
+      }
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "populacao",
+      "descricao": "população - Atributo incorreto (R142_V)",
+      "regra": "(tipo in (1,2,3) and (populacao is NULL)) or (not(tipo in (1,2,3)) and (not(populacao is NULL)))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "llp_localidade_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Cidade",
+       "2": "Capital estadual",
+       "3": "Capital federal",
+       "4": "Vila"
+      }
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "populacao",
+      "descricao": "população - Atributo incorreto (R142_V)",
+      "regra": "(tipo in (1,2,3) and (populacao is NULL)) or (not(tipo in (1,2,3)) and (not(populacao is NULL)))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "2.0": {
+  "modelo": "EDGV Topo",
+  "versao": "2.0 (1.1.0)",
+  "camadas": {
+   "elemnat_toponimo_fisiografico_natural_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Tipo de acidente geográfico nomeado (serra, morro, montanha, chapada, maciço, planalto, planície, península, ponta, cabo, praia, pico), conforme o domínio tipo_toponimo_fisiografico.",
+      "valores": {
+       "2": "Morro",
+       "3": "Montanha",
+       "4": "Chapada",
+       "5": "Maciço",
+       "6": "Planalto",
+       "7": "Planície",
+       "9": "Península",
+       "10": "Ponta",
+       "11": "Cabo",
+       "12": "Praia",
+       "17": "Pico"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa.",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "espacamento",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la.",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R69_A)",
+      "regra": "tipo in (4, 5, 6, 7, 9, 10, 11)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "elemnat_toponimo_fisiografico_natural_l": {
+    "geom": "l",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da feição."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Tipo de acidente geográfico nomeado (serra, morro, montanha, chapada, maciço, planalto, planície, península, ponta, cabo, praia, pico), conforme o domínio tipo_toponimo_fisiografico.",
+      "valores": {
+       "1": "Serra",
+       "2": "Morro",
+       "12": "Praia"
+      }
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "tamanho_txt",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Tamanho da fonte do rótulo, em pontos, definido na edição cartográfica."
+     },
+     {
+      "nome": "espacamento",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": ""
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la.",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Incomum, confirmar atributação (R69_A)",
+      "regra": "tipo in (4, 5, 6, 7, 9, 10, 11)",
+      "tipo_estilo": "Atributo incomum"
+     }
+    ]
+   },
+   "llp_localidade_p": {
+    "geom": "p",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da localidade, base do rótulo na carta."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Categoria hierárquica da localidade (capital, cidade, vila, aglomerado rural, aldeia, comunidade quilombola), conforme o domínio tipo_localidade.",
+      "valores": {
+       "1": "Cidade",
+       "2": "Capital estadual",
+       "3": "Capital federal",
+       "4": "Vila",
+       "5": "Aglomerado rural isolado – Núcleo",
+       "6": "Aglomerado rural isolado – Povoado",
+       "7": "Outros aglomerados rurais – Lugarejo",
+       "8": "Nome local",
+       "9": "Aldeia indígena",
+       "10": "Comunidade quilombola",
+       "11": "Bairro"
+      }
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false,
+      "descricao": "População residente estimada, em habitantes; combinada ao tipo, determina em que escala a localidade aparece e a proeminência do seu rótulo."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa.",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la.",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "populacao",
+      "descricao": "população - Atributo incorreto (R142_V)",
+      "regra": "(tipo in (1,2,3) and (populacao is NULL)) or (not(tipo in (1,2,3)) and (not(populacao is NULL)))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   },
+   "llp_localidade_a": {
+    "geom": "a",
+    "atributos": [
+     {
+      "nome": "nome",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Nome oficial ou consagrado da localidade, base do rótulo na carta."
+     },
+     {
+      "nome": "tipo",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Categoria hierárquica da localidade (capital, cidade, vila, aglomerado rural, aldeia, comunidade quilombola), conforme o domínio tipo_localidade.",
+      "valores": {
+       "1": "Cidade",
+       "2": "Capital estadual",
+       "3": "Capital federal",
+       "4": "Vila",
+       "5": "Aglomerado rural isolado – Núcleo",
+       "6": "Aglomerado rural isolado – Povoado",
+       "7": "Outros aglomerados rurais – Lugarejo",
+       "8": "Nome local",
+       "9": "Aldeia indígena",
+       "10": "Comunidade quilombola",
+       "11": "Bairro"
+      }
+     },
+     {
+      "nome": "populacao",
+      "tipo": "integer",
+      "obrigatorio": false,
+      "descricao": "População residente estimada, em habitantes; combinada ao tipo, determina em que escala a localidade aparece e a proeminência do seu rótulo."
+     },
+     {
+      "nome": "texto_edicao",
+      "tipo": "varchar(255)",
+      "obrigatorio": false,
+      "descricao": "Texto do rótulo definido manualmente na edição cartográfica, quando difere do nome ou precisa de quebra específica."
+     },
+     {
+      "nome": "label_x",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento horizontal do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "label_y",
+      "tipo": "real",
+      "obrigatorio": false,
+      "descricao": "Deslocamento vertical do rótulo em relação à feição, para reposicionar o texto na edição."
+     },
+     {
+      "nome": "justificativa_txt",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Alinhamento do texto do rótulo (esquerda, centro, direita), conforme o domínio justificativa.",
+      "valores": {
+       "1": "Esquerda",
+       "2": "Centro",
+       "3": "Direita"
+      }
+     },
+     {
+      "nome": "visivel",
+      "tipo": "smallint",
+      "obrigatorio": true,
+      "descricao": "Indica se a feição deve ser desenhada no produto; permite suprimir uma feição existente na base sem excluí-la.",
+      "valores": {
+       "1": "Sim",
+       "2": "Não"
+      }
+     }
+    ],
+    "regras": [
+     {
+      "atributo": "nome",
+      "descricao": "nome - Nome deve iniciar com letra maiuscula e não deve ter espaços desnecessários (R1_V)",
+      "regra": "(regexp_match ( nome , '^ ' ) or regexp_match ( nome , '  ' ) or regexp_match ( nome , ' $' ) or regexp_match ( nome , '^[a-z]' ))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - string vazia, setar atributo para null (R2_V)",
+      "regra": "nome is not null and length( nome)<2",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "nome",
+      "descricao": "nome - todas feições dessa classe necessitam de nome (R4_V)",
+      "regra": "nome is null",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "populacao",
+      "descricao": "população - Atributo incorreto (R142_V)",
+      "regra": "(tipo in (1,2,3) and (populacao is NULL)) or (not(tipo in (1,2,3)) and (not(populacao is NULL)))",
+      "tipo_estilo": "Atributo incorreto"
+     },
+     {
+      "atributo": "tipo",
+      "descricao": "tipo - Preencher atributo",
+      "regra": "tipo in (9999)",
+      "tipo_estilo": "Preencher atributo"
+     }
+    ]
+   }
+  }
+ },
+ "descricao_tipos": {
+  "L": {
+   "1": "Sede do município, o núcleo urbano onde funciona a prefeitura; hierarquicamente acima da vila e abaixo das capitais.",
+   "2": "Cidade que é sede do governo de um estado ou do Distrito Federal, acima das demais cidades daquela unidade.",
+   "3": "Cidade sede do governo da União (Brasília), o topo da hierarquia de localidades.",
+   "4": "Sede de distrito, aglomerado urbano subordinado ao município e situado abaixo da cidade na hierarquia.",
+   "5": "Aglomerado rural isolado do tipo núcleo: povoamento vinculado a um único proprietário ou empreendimento (fazenda, agrovila), sem autonomia de povoado.",
+   "6": "Aglomerado rural isolado do tipo povoado: povoamento sem vínculo a um único proprietário, com moradores e alguns serviços, mais estruturado que o lugarejo.",
+   "7": "Lugarejo e demais aglomerados rurais menores, com poucas edificações e sem os serviços que caracterizam o povoado.",
+   "8": "Lugar identificado apenas por um nome consagrado (um sítio, um ponto de referência), sem constituir aglomerado de edificações.",
+   "9": "Povoado habitado por comunidade indígena, em geral dentro de terra indígena.",
+   "10": "Povoado habitado por comunidade remanescente de quilombo.",
+   "11": "Subdivisão intraurbana de uma cidade, com nome consagrado; unidade de referência abaixo da cidade na hierarquia de localidades. Alvo do subtype neighborhood do Overture divisions."
+  },
+  "R": {
+   "1": "Serra: cadeia alongada de elevações contíguas, sucessão de morros ou montanhas.",
+   "2": "Morro: elevação isolada de altura moderada e vertentes suaves, menor que a montanha.",
+   "3": "Montanha: elevação de grande altura e vertentes íngremes, maior que o morro.",
+   "4": "Chapada: planalto de topo plano e extenso, limitado nas bordas por escarpas abruptas.",
+   "5": "Maciço: bloco montanhoso compacto e macio, agrupamento de elevações sem alinhamento definido.",
+   "6": "Planalto: superfície elevada e relativamente plana, situada acima das terras que a cercam.",
+   "7": "Planície: superfície plana de baixa altitude, próxima ao nível do mar.",
+   "9": "Península: porção de terra cercada de água em quase toda a volta, ligada ao continente por um istmo estreito.",
+   "10": "Ponta: saliência estreita e baixa da costa que avança sobre a água.",
+   "11": "Cabo: ponta ampla e proeminente do litoral, acidente costeiro destacado e de referência.",
+   "12": "Praia: faixa de areia ou cascalho na orla, entre a terra e a linha d'água.",
+   "17": "Pico: cume agudo e pontiagudo, ponto mais alto e proeminente de uma elevação."
+  }
+ }
+}

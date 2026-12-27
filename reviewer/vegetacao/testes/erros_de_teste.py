@@ -21,12 +21,13 @@ import tempfile
 import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsVectorLayer, NULL  # noqa: E402
+from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsRectangle, QgsVectorLayer, NULL  # noqa: E402
 from veg_rev import Revisor  # noqa: E402
 from veg_rev import faces as G  # noqa: E402
+from veg_rev.comum import dec  # noqa: E402
 from veg_rev.faces import comprimento, contorno, dentro, linha, poligono, ponto, ponto_em, recorta, vertices  # noqa: E402
 
-D, C, A = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
+D, C, A, W = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a", "elemnat_terreno_sujeito_inundacao_a"
 # código: (o que é, só a imagem mostra?, códigos de flag que contam como acerto, quantos)
 TIPOS = {
     "E01": ("Delimitador não chega à linha vizinha, vão de 3 a 15 m", False, {"D01"}, 2),
@@ -56,12 +57,23 @@ TIPOS = {
     "A04": ("sujeito_inundacao a preencher ou vazio", False, {"A01"}, 2),
     "A05": ("sujeito_inundacao Sim em brejo", False, {"A02"}, 1),
     "A06": ("Campo id repetido", False, {"G05"}, 1),
-    "A07": ("sujeito_inundacao Sim sem fonte", True, {"A03", "V01"}, 1),
+    "A07": ("sujeito_inundacao Sim sem fonte e sem terreno sujeito a inundação", False, {"A03", "T08"}, 1),
     "A08": ("Tipo que não existe no bioma", True, {"A04", "V01"}, 1),
     "U01": ("Tipo do polígono diferente do tipo do centroide", False, {"P02"}, 2),
     "U02": ("Polígono faltando", False, {"P04"}, 1),
     "U03": ("Contorno do polígono fora das linhas, 25 m", False, {"P03"}, 1),
     "U04": ("Polígono repetido", False, {"P01"}, 1),
+    "W01": ("Brejo ou pântano sem terreno sujeito a inundação", False, {"T01"}, 1),
+    "W02": ("Terreno sujeito a inundação não cobre um pedaço do brejo, 25 a 40 m", False, {"T01"}, 1),
+    "W03": ("Terreno sujeito a inundação passa do brejo, 25 a 40 m", False, {"T09"}, 1),
+    "W04": ("Terreno sujeito a inundação por cima de massa d'água", False, {"T02"}, 1),
+    "W05": ("Terreno sujeito a inundação repetido", False, {"T03"}, 1),
+    "W06": ("Terreno sujeito a inundação menor que o mínimo", False, {"T04"}, 1),
+    "W07": ("Terreno sujeito a inundação partido em dois polígonos encostados", False, {"T05"}, 1),
+    "W08": ("visivel a preencher, vazio ou fora do domínio", False, {"T07"}, 1),
+    "W09": ("Terreno sujeito a inundação com fonte cobre o polígono, e o centroide diz Não", False, {"T08"}, 1),
+    "W10": ("Terreno sujeito a inundação fora de brejo, sem fonte", False, {"T09"}, 1),
+    "W11": ("Terreno sujeito a inundação com contorno que cruza a si mesmo", False, {"T06"}, 1),
 }
 CLASSE = {601: "mata", 602: "mata", 1296: "mata", 701: "aberta", 801: "aberta", 1200: "aberta"}   # o resto é liso
 
@@ -92,7 +104,7 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
     if "erro" in x:
         raise ValueError(x["erro"])
     fs, crs, m0 = r._faces(), r.est["crs"], r.minimo("area_min_mm2")
-    V = {k: dict(cam=x["cam"], g=x["pts"] if x["letra"] == "L" else x["p"]) for k, x in r.f.items()}
+    V = {k: dict(cam=x["cam"], g=x["pts"] if x["letra"] == "L" else x["p"]) for k, x in r.f.items() if x["letra"] != "T"}
     for n in (D, C):
         for f in _abre(origem, n).getFeatures():
             k = f"{'L' if n == D else 'C'}{f.id()}"
@@ -345,7 +357,8 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             nota(cod, [V[k]["g"]], [k], V[k]["at"][n], v, campo=n)
             V[k]["at"][n] = v
         else:
-            planos.append(cod)
+            if cod[0] == "U":
+                planos.append(cod)
             gab.append(dict(cod=cod))
     ordem = [c_ for c_, t in TIPOS.items() for _ in range(t[3]) if not so or c_ in so]
     R.shuffle(ordem)
@@ -408,6 +421,96 @@ def plantar(origem, copia, gabarito, area, semente=None, so=None):
             novas.append(f)
         if not pr.addFeatures(novas)[0]:
             raise RuntimeError("Falha ao gravar os polígonos na cópia.")
+    # terreno sujeito a inundação: um erro em cada polígono; os novos entram longe dos outros erros
+    c = _abre(copia, W)
+    if c:
+        ts = [dict(g=QgsGeometry(x["g"]), vis=x["at"].get("visivel"), obs=x["obs"], fid=x["fid"]) for x in r.f.values() if x["letra"] == "T"]
+        R.shuffle(ts)
+        com = [x for x in ts if all(m.distance(x["g"]) > 40 for m in marcas) and x["g"].area() > 2 * m0]
+        umido = G.une([x["g"] for x in ts] + [x["g"] for x in fs if x["v"] == 301])
+        for cod in [c_ for c_ in ordem if c_[0] == "W"]:
+            x, q, antes, depois = None, None, "um polígono", ""
+            if cod in ("W01", "W02", "W03", "W05", "W07", "W08", "W11"):
+                if not com:
+                    continue
+                x = com.pop()
+                q = dentro(x["g"])
+            if cod == "W01":
+                ts.remove(x)
+                depois = "nenhum"
+            elif cod in ("W02", "W03"):
+                n = R.uniform(25, 40)
+                l = [z for z in G.partes_area(x["g"])[0][0] if r._borda(z) > 80 and not any(m.buffer(n + 1, 4).contains(ponto(z)) for m in r._masc)]
+                if not l:
+                    continue
+                q = R.choice(l)
+                b = ponto(q).buffer(n, 8)
+                x["g"] = max((poligono(p) for p in G.partes_area(x["g"].difference(b) if cod == "W02" else x["g"].combine(b))), key=lambda g: g.area())
+                antes, depois = "contorno do brejo", f"{n:.0f} m a {'menos' if cod == 'W02' else 'mais'}"
+            elif cod == "W05":
+                ts.append(dict(x))
+                depois = "o mesmo polígono duas vezes"
+            elif cod == "W07":
+                e = x["g"].boundingBox()
+                m = dentro(x["g"])
+                p = [poligono(z) for z in G.partes_area(x["g"].intersection(QgsGeometry.fromRect(QgsRectangle(e.xMinimum() - 1, e.yMinimum() - 1, m[0], e.yMaximum() + 1))))]
+                s = [poligono(z) for z in G.partes_area(x["g"].intersection(QgsGeometry.fromRect(QgsRectangle(m[0], e.yMinimum() - 1, e.xMaximum() + 1, e.yMaximum() + 1))))]
+                ts.remove(x)
+                ts += [dict(x, g=g) for g in p + s]
+                corte = max(G.partes_linha(linha([(m[0], e.yMinimum() - 1), (m[0], e.yMaximum() + 1)]).intersection(x["g"])), key=comprimento)
+                depois = f"{len(p + s)} polígonos encostados"
+            elif cod == "W08":
+                antes, x["vis"] = x["vis"], R.choice([9999, None, 7])
+                depois = x["vis"]
+            elif cod == "W11":
+                a = G.partes_area(x["g"])[0]
+                i = R.randrange(1, len(a[0]) - 2)
+                (x1, y1), (x2, y2) = a[0][i], a[0][i + 1]
+                L = math.dist(a[0][i], a[0][i + 1]) or 1
+                u, w = (x2 - x1) / L, (y2 - y1) / L
+                m = ((x1 + x2) / 2, (y1 + y2) / 2)
+                x["g"] = poligono([a[0][:i + 1] + [m, (m[0] + 15 * u - 15 * w, m[1] + 15 * w + 15 * u), (m[0] - 15 * w, m[1] + 15 * u), (m[0] + 15 * u, m[1] + 15 * w)] + a[0][i + 1:]] + a[1:])
+                q, antes, depois = m, "contorno simples", "laço de uns 15 m"
+            elif cod == "W04":
+                l = [m for m in r._agua if m.area() > 2000]
+                if not l:
+                    continue
+                g = R.choice(l)
+                q = dentro(g)
+                perto = [x for x in ts if x["g"].distance(g) < .05]
+                if perto:  # o brejo encosta na água: o terreno dele passa por cima dela
+                    perto[0]["g"] = G.une_faces([perto[0]["g"], g])
+                elif g.distance(umido) < 90:
+                    continue
+                else:
+                    ts.append(dict(g=ponto(q).buffer(max(75, math.sqrt(m0 / 3) + 10), 12), vis=1, obs="fonte de teste"))
+                antes, depois = "água", "terreno por cima"
+            else:
+                l = [x for x in fs if livre(x) and x["v"] not in (301, 150, 201) and x["g"].distance(umido) > 5 and x["g"].area() > 1.3 * m0 and (cod == "W09" or not x["g"].buffer(-85, 3).isEmpty()) and all(m.distance(x["g"]) > 5 for m in marcas)]
+                if not l:
+                    continue
+                x = R.choice(l)
+                ocupado.append(x["g"])
+                q = dentro(x["g"])
+                antes = f"{nome(x['v'])}, sem terreno"
+                ts.append(dict(g=QgsGeometry(x["g"]) if cod == "W09" else ponto(q).buffer(80 if cod == "W10" else 45, 12), vis=1, obs="fonte de teste" if cod == "W09" else "fonte de teste" if cod == "W06" else None))
+                if cod == "W10" and ts[-1]["g"].area() > .5 * x["g"].area():
+                    V[x["c"][0]]["at"]["sujeito_inundacao"] = 1  # um erro só
+                depois = "terreno sujeito a inundação de " + dec(ts[-1]["g"].area() / 1e4, 2) + " ha"
+                umido = G.une([umido, ts[-1]["g"]])
+            nota(cod, corte if cod == "W07" else [q], [x["c"][0]] if cod == "W09" else [], antes, depois, campo="visivel" if cod == "W08" else None)
+        t, pr, novas = QgsCoordinateTransform(QgsCoordinateReferenceSystem(crs), c.crs(), QgsProject.instance()), c.dataProvider(), []
+        pr.deleteFeatures([f.id() for f in c.getFeatures()])
+        R.shuffle(ts)
+        for x in ts:
+            f, h = QgsFeature(c.fields()), QgsGeometry(x["g"])
+            h.transform(t)
+            h.convertToMultiType()
+            f.setGeometry(h)
+            f["visivel"], f["id"], f["observacao"] = NULL if x["vis"] is None else x["vis"], str(uuid.uuid4()), x["obs"] or NULL
+            novas.append(f)
+        if novas and not pr.addFeatures(novas)[0]:
+            raise RuntimeError("Falha ao gravar o terreno sujeito a inundação na cópia.")
     fid = {}
     for cam in (D, C):
         c = _abre(copia, cam)

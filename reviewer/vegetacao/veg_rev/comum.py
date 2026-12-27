@@ -6,7 +6,7 @@ import os
 import numpy as np
 from osgeo import gdal, ogr
 from qgis.core import QgsFeatureRequest, QgsGeometry, QgsProject, QgsRectangle
-from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF
+from qgis.PyQt.QtCore import QMetaType, QPointF, QRectF, Qt
 from qgis.PyQt.QtGui import QBrush, QColor, QFont, QPainterPath
 
 from . import faces as G
@@ -19,6 +19,7 @@ NOMES = dict(R="vias", F="ferrovias", H="hidrografia", A="área edificada", O="o
 CORES_TIPO = {601: (0, 150, 60), 602: (120, 190, 60), 1296: (0, 110, 120), 201: (0, 120, 160), 501: (90, 140, 90), 701: (230, 140, 30), 801: (190, 120, 60), 1200: (170, 150, 40),
               401: (240, 200, 120), 301: (0, 200, 230), 901: (245, 235, 60), 198: (190, 230, 90),
               196: (140, 60, 230), 194: (255, 130, 150)}
+TSI = "elemnat_terreno_sujeito_inundacao_a"
 ESTRUTURA = {1: "mata fechada", 2: "vegetação aberta", 3: "terreno liso", 4: "solo exposto"}
 
 
@@ -60,7 +61,7 @@ class Comum(Tarefa):
         """[(letra, pontos)] das linhas que já existem, cortadas na área."""
         if self._lim is None:
             a = self._area()
-            corte, self._lim, self._masc = a.buffer(.3, 4), [], []
+            corte, self._lim, self._masc, self._agua = a.buffer(.3, 4), [], [], []
 
             def le(c):
                 t = self._tr(c.crs(), self.est["crs"])
@@ -77,6 +78,8 @@ class Comum(Tarefa):
                 for g in le(c):
                     if g.intersects(a):
                         self._masc.append(g)
+                        if c.name() == "cobter_massa_dagua_a":
+                            self._agua.append(g)
                         if letra:
                             self._lim += [(letra, p) for p in partes_linha(contorno(g).intersection(corte)) if comprimento(p) > .01]
             self._ilim = G.indice([linha(p) for _, p in self._lim])
@@ -95,6 +98,36 @@ class Comum(Tarefa):
             if .001 < d < 5:
                 out.append(dict(centro=r1(q), falta_m=round(d, 3), **(dict(p=tuple(q)) if exato else {})))
         return out
+
+    # ============================================ terreno sujeito a inundação
+    def _junta_tsi(self, gs):
+        """Um polígono por área contínua: a via ou o rio em linha não divide; só a massa d'água sai."""
+        self._limites()
+        u = G.une_faces(gs)
+        if self._agua and not u.isEmpty():
+            u = u.difference(G.une(self._agua))
+        out = [g for p in partes_area(u) if (g := poligono(p)).area() > 1]
+        for g in out:
+            g.removeDuplicateNodes(.002)  # a união deixa vértices a micrômetros um do outro, que viram laço ao passar para graus
+        return out
+
+    def _longe_da_agua(self, g):
+        """Metros até a hidrografia mais próxima, se passar do limite; senão None."""
+        self._limites()
+        lim = self.par["tsi"]["valor"]["agua_mm"] * self.escala / 1000
+        perto = [linha(p) for i in self._ilim.intersects(g.boundingBox().buffered(lim)) for letra, p in [self._lim[i]] if letra == "H"] + self._agua
+        if any(h.distance(g) <= lim for h in perto):
+            return None
+        return min([linha(p).distance(g) for letra, p in self._lim if letra == "H"], default=9999.0)
+
+    def _pinta_tsi(self, P, gs, centro, lado, px, ox=0, oy=0):
+        """Hachura azul por cima da vegetação."""
+        P.save()
+        P.setClipRect(QRectF(ox, oy, px, px))
+        for g in gs:
+            c = self._caminho(g, lambda q: QPointF(ox + (q[0] - centro[0] + lado / 2) * px / lado, oy + (centro[1] + lado / 2 - q[1]) * px / lado))
+            P.fillPath(c, QBrush(QColor(40, 90, 255, 220), Qt.BrushStyle.HorPattern))
+        P.restore()
 
     # ================================================== medidas da imagem
     def _origem(self):

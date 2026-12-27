@@ -17,12 +17,13 @@ from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter
 from . import faces as G
 from . import imagem as V
 from .base import GEO, caixa_texto, imagem_de, leia, limpo, matriz
-from .comum import ESTRUTURA, NOMES, TIPO, Comum, cor_tipo, dec, r1
-from .faces import comprimento, contorno, dentro, linha, partes_linha, poligono, ponto, ponto_em, recorta, vertices
+from .comum import ESTRUTURA, NOMES, TIPO, TSI, Comum, cor_tipo, dec, r1
+from .faces import comprimento, contorno, dentro, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
 
 SIM, NAO = 1, 2
 DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
 SEM_INUNDACAO = (301, 150, 201)  # a regra oficial não aceita sujeito_inundacao Sim nesses tipos
+BREJO = "Brejo/pântano"           # origem escrita em observacao no terreno sujeito a inundação
 GR = 10.0                        # metros por célula da grade de regiões
 
 
@@ -39,20 +40,20 @@ class Vegetacao(Comum):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_vegetacao.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, destino={}, modelo="2.0", bioma=None, limiares={}, vistas={}, registro=[], regioes={}, prox_regiao=1, delim={}, prox=1, decisoes=[], faces={},
-                        prox_face=1, excluidos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None)
+                        prox_face=1, excluidos=[], justificados=[], gravadas={}, exclui_ids={}, camadas_limite=None, tsi={}, prox_tsi=1)
         if os.path.exists(self._arq("estado.json")):
             with open(self._arq("estado.json"), encoding="utf-8") as f:
                 self.est.update(json.load(f))
             self.escala = escala or self.est.get("escala", self.escala)
-        self._lim = self._fa = None
+        self._lim = self._fa = self._ts = None
 
     # ============================================================== estado
-    TRABALHO = ("delim", "prox", "decisoes", "faces", "prox_face", "excluidos", "justificados", "regioes", "prox_regiao")
+    TRABALHO = ("delim", "prox", "decisoes", "faces", "prox_face", "excluidos", "justificados", "regioes", "prox_regiao", "tsi", "prox_tsi")
 
     def _guardar(self, acao=None, **dados):
         if acao:
             self._registra(acao, dados)
-        self._fa = None
+        self._fa = self._ts = None
         self._grava_estado()
         self._mostra()
     def _antes(self):
@@ -192,7 +193,9 @@ class Vegetacao(Comum):
         if self.est["area"]:
             j, f = self.janelas(), self._faces()
             d.update(faces=sum(x["v"] != "mascara" for x in f.values()), por_decidir=sum(x["v"] is None for x in f.values()), agua_edificada_ou_sem_dados=sum(x["v"] == "mascara" for x in f.values()),
-                     janelas=j["total"], janelas_por_ver=j["por_ver"])
+                     janelas=j["total"], janelas_por_ver=j["por_ver"], terrenos_sujeitos_a_inundacao=len(self._tsi()))
+            if self.est["destino"] and TSI not in self.est["destino"] and self._tsi():
+                d["aviso_tsi"] = f"O banco não tem a camada {TSI}: o terreno sujeito a inundação não será gravado."
             if not (self.est["bioma"] or r):
                 d["aviso"] = "Informe o bioma em definir(bioma=...): a imagem não diz se a vegetação aberta é cerrado, caatinga ou capoeira."
         return d
@@ -242,7 +245,7 @@ class Vegetacao(Comum):
             z = self._tr(c2.crs(), c.crs()).transform(q) if c2.crs() != c.crs() else q
             c.moveVertex(z.x(), z.y(), fid, i)
             feitas.append(dict(camada=c.name(), fid=fid, andou_m=falta, centro=r1(p)))
-        self._lim = self._fa = None
+        self._lim = self._fa = self._ts = None
         self._limites()
         for k, _, _ in self._pontas_soltas():  # a linha andou: a ponta do delimitador que estava nela vai junto
             for i in (0, -1):
@@ -250,7 +253,7 @@ class Vegetacao(Comum):
                 q, nome, d = self._prende(pts[i], k, ate)
                 if nome and d > 1e-6:
                     pts[i] = list(q)
-        self._fa = None
+        self._fa = self._ts = None
         self._guardar("fechar_linhas", pontas=len(feitas))
         return dict(pontas=len(feitas), feitas=feitas[:30], restam=len(self._quase()))
 
@@ -341,23 +344,149 @@ class Vegetacao(Comum):
         return r
 
     def inundacao_da_fonte(self, camada, fonte):
-        """Marca sujeito_inundacao Sim nas faces cobertas em mais da metade pelos polígonos de uma camada (terreno sujeito a inundação, mancha de cheia da ANA)."""
-        c, gs = self._camada(camada), []
+        """Traz para o terreno sujeito a inundação os polígonos de uma camada (várzea, mancha de cheia da ANA) e marca sujeito_inundacao Sim nas faces cobertas em mais da metade."""
+        c, gs, area = self._camada(camada), [], self._area()
+        if not fonte:
+            return dict(erro="Diga a fonte: nome e data.")
         t = self._tr(c.crs(), self.est["crs"])
         for f in c.getFeatures():
             g = QgsGeometry(f.geometry())
             g.transform(t)
-            gs.append(g)
-        u, ids, fora = G.une(gs), [], []
+            if g.intersects(area):
+                gs.append((g if g.isGeosValid() else g.makeValid()).intersection(area))
         self._antes()
-        for k, x in self._faces().items():
-            if x["v"] not in (None, "mascara") and x["g"].intersection(u).area() > .5 * x["m2"]:
-                (fora if x["v"] in SEM_INUNDACAO else ids).append(k)
-        for d in self.est["decisoes"]:
-            if any(self._faces()[k]["g"].contains(ponto(d["p"])) for k in ids):
-                d.update(inund=SIM, fonte_inund=fonte)
-        self._guardar("inundacao_da_fonte", faces=ids, fonte=fonte)
-        return dict(faces=ids, ficam_nao_pela_regra_oficial=fora)
+        novos, resto = [], self._descobre(gs)
+        for g in resto:
+            novos.append(self._novo_tsi(partes_area(g)[0], "da fonte", fonte, "fonte"))
+        ids, _ = self._alinha_inundacao()
+        self._guardar("inundacao_da_fonte", novos=novos, faces=ids, fonte=fonte)
+        fora = [k for k, x in self._faces().items() if x["v"] in SEM_INUNDACAO and self._coberta(x["g"])]
+        return dict(novos=[f"T{n}" for n in novos], faces_que_passaram_a_sim=ids, ficam_nao_pela_regra_oficial=fora, terrenos=len(self._tsi()))
+
+    # ============================================ terreno sujeito a inundação
+    def _novo_tsi(self, aneis, motivo, fonte, origem):
+        n = self.est["prox_tsi"]
+        self.est["prox_tsi"] += 1
+        self.est["tsi"][str(n)] = dict(aneis=[[list(q) for q in a] for a in aneis], motivo=motivo, fonte=fonte, origem=origem)
+        self._ts = None
+        return n
+
+    def _descobre(self, gs, largura=5.0):
+        """Partes de gs que o terreno sujeito a inundação de agora ainda não cobre, sem as sobras finas de arredondamento."""
+        u = G.une(gs)
+        ja = G.une([x["g"] for x in self._tsi(True)])
+        if not ja.isEmpty() and not u.isEmpty():
+            u = u.difference(ja)
+        return [g for p in partes_area(u) if not (g := poligono(p)).buffer(-largura / 2, 4).isEmpty()]
+
+    def _tsi(self, todos=False):
+        """[dict(g, m2, fontes, borda, faces, t)], um por área contínua: brejo e pântano, polígonos T e faces com sujeito_inundacao Sim que eles não cobrem.
+
+        Os menores que o mínimo, longe da moldura, só saem com todos=True.
+        """
+        if self._ts is None:
+            fs, pares = self._faces(), []
+            for k, x in fs.items():
+                if x["v"] in self.par["tsi"]["valor"]["tipos"]:
+                    pares.append((x["g"], BREJO if x["v"] == 301 else self._dominio[str(x["v"])], k, None))
+            for n, x in self.est["tsi"].items():
+                g = poligono(x["aneis"])
+                g = (g if g.isGeosValid() else g.makeValid()).intersection(self._area())
+                pares += [(poligono(p), f"imagem: {x['motivo']}" if x["fonte"] == "imagem" else x["fonte"], None, n) for p in partes_area(g)]
+            u = G.une([p[0] for p in pares])
+            for k, x in fs.items():  # Sim dito pelo operador, sem polígono: a face inteira
+                if x.get("inund") == SIM and x["v"] not in SEM_INUNDACAO + (None, "mascara") and (u.isEmpty() or x["g"].intersection(u).area() <= self.par["tsi"]["valor"]["cobre"] * x["m2"]):
+                    pares.append((x["g"], x.get("fonte_inund") or x.get("fonte") or "operador", k, None))
+            self._ts, minimo = [], self.minimo("area_min_mm2")
+            for g in self._junta_tsi([p[0] for p in pares]):
+                meus = [p for p in pares if p[0].boundingBoxIntersects(g) and p[0].intersection(g).area() > 1]
+                b = contorno(g).distance(self._borda_g) < .5
+                self._ts.append(dict(g=g, m2=g.area(), borda=b, pequeno=g.area() < minimo and not b, fontes=list(dict.fromkeys(p[1] for p in meus)), faces=[p[2] for p in meus if p[2] is not None], t=[p[3] for p in meus if p[3] is not None]))
+        return [x for x in self._ts if todos or not x["pequeno"]]
+
+    def _coberta(self, g):
+        return sum(x["g"].intersection(g).area() for x in self._tsi() if x["g"].boundingBoxIntersects(g)) > self.par["tsi"]["valor"]["cobre"] * g.area()
+
+    def _alinha_inundacao(self):
+        """sujeito_inundacao acompanha o terreno sujeito a inundação: Sim na face coberta em mais da metade; volta a Não a que tinha virado Sim por isso. Brejo, arroz e mangue ficam Não, pela regra oficial."""
+        fs, sim, nao = self._faces(), [], []
+        us = [(n, g) for n, x in self.est["tsi"].items() for g in [poligono(x["aneis"])]]
+        u = G.une([g if g.isGeosValid() else g.makeValid() for _, g in us])
+        for k, x in fs.items():
+            if x["v"] in SEM_INUNDACAO + (None, "mascara"):
+                continue
+            cobre = not u.isEmpty() and x["g"].intersection(u).area() > self.par["tsi"]["valor"]["cobre"] * x["m2"]
+            if cobre == (x.get("inund") == SIM) or not cobre and not x.get("pelo_tsi"):
+                continue
+            fonte = next((self.est["tsi"][n]["fonte"] for n, g in us if g.intersects(x["g"])), None) if cobre else None
+            for d in self.est["decisoes"]:
+                if x["g"].contains(ponto(d["p"])):
+                    d.update(inund=SIM if cobre else NAO, fonte_inund=fonte, pelo_tsi=cobre)
+            (sim if cobre else nao).append(k)
+        self._fa = self._ts = None
+        return sim, nao
+
+    def tsi(self):
+        """Terreno sujeito a inundação como vai para o banco. Brejo e pântano entram sozinhos; os T são os da fonte, do banco ou desenhados."""
+        l = self._tsi(True)
+        return dict(terrenos=[dict(ha=round(x["m2"] / 1e4, 2), origem=x["fontes"], faces=x["faces"], desenhados=[f"T{n}" for n in x["t"]], centro=r1(dentro(x["g"])), toca_a_moldura=x["borda"],
+                                   metros_da_agua=round(d) if (d := self._longe_da_agua(x["g"])) else "junto") for x in l if not x["pequeno"]],
+                    menores_que_o_minimo=[dict(m2=round(x["m2"]), centro=r1(dentro(x["g"]))) for x in l if x["pequeno"]],
+                    desenhados={f"T{n}": dict(fonte=x["fonte"], motivo=x["motivo"], ha=round(poligono(x["aneis"]).area() / 1e4, 2)) for n, x in self.est["tsi"].items()})
+
+    def desenhar_tsi(self, pontos, motivo, fonte="imagem", vista=None):
+        """Terreno sujeito a inundação fora de brejo e pântano: várzea, baixada que alaga. pontos: contorno, em pixels da vista ou em metros. Não precisa seguir o limite da vegetação."""
+        if not motivo:
+            return dict(erro="Diga o motivo: o que mostra que o terreno alaga.")
+        p = [self._coord(q, vista) for q in pontos]
+        p += [p[0]] if p[0] != p[-1] else []
+        g = poligono([p])
+        if len(p) < 4 or not g.isGeosValid():
+            return dict(erro="O contorno cruza a si mesmo ou tem menos de 3 pontos.")
+        if g.intersection(self._area()).area() < 1:
+            return dict(erro="Fora da área.")
+        self._antes()
+        n = self._novo_tsi([p], motivo, fonte, "desenho")
+        sim, nao = self._alinha_inundacao()
+        self._guardar("desenhar_tsi", id=n, motivo=motivo, fonte=fonte)
+        meu = next((x for x in self._tsi(True) if str(n) in x["t"]), None)
+        return dict(id=f"T{n}", ha=round(meu["m2"] / 1e4, 2) if meu else 0, unido_a=[f"T{i}" for i in meu["t"] if i != str(n)] + meu["faces"] if meu else [], menor_que_o_minimo=bool(meu and meu["pequeno"]), faces_que_passaram_a_sim=sim, faces_que_voltaram_a_nao=nao)
+
+    def excluir_tsi(self, ids, motivo):
+        """Apaga polígonos T. O terreno que vem de brejo ou pântano só sai mudando o tipo da face."""
+        ids = [str(i) for i in self._numeros(ids, "Tt")]
+        ruim = [i for i in ids if i not in self.est["tsi"]]
+        if ruim or not motivo:
+            return dict(erro=f"Não existe: {', '.join('T' + i for i in ruim)}." if ruim else "Diga o motivo.", desenhados=[f"T{n}" for n in self.est["tsi"]])
+        self._antes()
+        for i in ids:
+            del self.est["tsi"][i]
+        _, nao = self._alinha_inundacao()
+        self._guardar("excluir_tsi", ids=ids, motivo=motivo)
+        return dict(apagados=len(ids), faces_que_voltaram_a_nao=nao, terrenos=len(self._tsi()))
+
+    def _tsi_do_banco(self):
+        """Terreno sujeito a inundação que já está no banco e não é nosso (hidrografia, operador): a parte que brejo e T não cobrem vira T, e o conjunto é regravado unido."""
+        if TSI not in self.est["destino"]:
+            return [], []
+        meus = set(self.est["gravadas"].get(TSI, []))
+        exc = self.est["exclui_ids"].setdefault(TSI, [])
+        dentro_, fora_ = self._poligonos_do_banco(TSI)
+        novos = [(f, i) for f, i in dentro_ if i not in meus and [f, i] not in exc]
+        c, ts = self._camada(self.est["destino"][TSI]), []
+        t = self._tr(c.crs(), self.est["crs"])
+        for f, i in novos:
+            q = c.getFeature(f)
+            g = QgsGeometry(q.geometry())
+            g.transform(t)
+            obs = str(limpo(q["observacao"]) or "") if "observacao" in c.fields().names() else ""
+            obs = "; ".join(x for x in obs.split("; ") if x and x != BREJO)
+            for p in self._descobre([(g if g.isGeosValid() else g.makeValid()).intersection(self._area())]):
+                ts.append(self._novo_tsi(partes_area(p)[0], "já estava no banco", obs or "banco", "banco"))
+            exc.append([f, i])
+        if ts:
+            self._alinha_inundacao()
+        return ts, fora_
 
     # ============================================================= regiões
     def _grade(self):
@@ -531,7 +660,7 @@ class Vegetacao(Comum):
             return dict(erro="Há regiões sem tipo: use classificar().", regioes=falta)
         self._antes()
         self.est.update(delim={}, prox=1, decisoes=[], justificados=[], faces={}, prox_face=1)
-        self._fa = None
+        self._fa = self._ts = None
         chaves = sorted({(x["tipo"], x["inund"]) for x in r.values()})
         tab = np.zeros(int(g.max()) + 1, np.int32)
         for k, x in r.items():
@@ -600,7 +729,7 @@ class Vegetacao(Comum):
                     if h and (inteiro or comprimento(h[0]) > 8):
                         self._poe(h[0], "regioes", "limite entre tipos, ajustado à imagem")
                         feitas += 1
-        self._fa = None
+        self._fa = self._ts = None
         mistura = self._decide_pela_grade(np.where(T > 0, T, 0), chaves, x0, y1, minimo)
         n = self._absorve()
         self._limpa_sem_uso()
@@ -670,7 +799,7 @@ class Vegetacao(Comum):
                 if tr != v:
                     mot, fonte = "igual ao terreno em volta", "vizinhança"
                 self.est["decisoes"].append(dict(p=list(p), v=v, inund=inund, motivo=mot, fonte=fonte))
-        self._fa = None
+        self._fa = self._ts = None
         return mistura
 
     def _manchas(self):
@@ -712,7 +841,7 @@ class Vegetacao(Comum):
                     if viz:
                         x = self._faces()[viz[0]]
                         self._decide([k], x["v"], x.get("inund") or NAO, motivo=f"menor que o mínimo de {minimo:.0f} m²: segue o vizinho", fonte="vizinhança")
-                        self._fa = None
+                        self._fa = self._ts = None
                         n, mudou = n + 1, True
                 if mudou:
                     break
@@ -816,10 +945,10 @@ class Vegetacao(Comum):
 
     def _reabre(self, k):
         """As faces cortadas por um delimitador novo voltam a ficar por decidir."""
-        self._fa = None
+        self._fa = self._ts = None
         alvo = [self._faces()[i]["g"] for i in self._toca(k)]
         self.est["decisoes"] = [d for d in self.est["decisoes"] if not any(a.contains(ponto(d["p"])) for a in alvo)]
-        self._fa = None
+        self._fa = self._ts = None
 
     def corrigir(self, id, pontos, vista=None):
         """Troca o trecho do delimitador entre o primeiro e o último ponto dados; o resto fica. Ponto perto da ponta troca a ponta também."""
@@ -862,7 +991,7 @@ class Vegetacao(Comum):
             if len({x["v"] for x in fs}) > 1:
                 self.est["decisoes"] = [d for d in self.est["decisoes"] if not any(y["g"].contains(ponto(d["p"])) for y in fs)]
             x = self.est["delim"].pop(k)
-            self._fa = None
+            self._fa = self._ts = None
             self.est["excluidos"].append(dict(id=int(k), motivo=motivo, m=round(comprimento(x["pts"])), centro=r1(ponto_em(x["pts"], comprimento(x["pts"]) / 2)[0])))
         self._guardar("excluir", ids=ids, motivo=motivo)
         return dict(restam=len(self.est["delim"]), por_decidir=[k for k, x in self._faces().items() if x["v"] is None])
@@ -879,7 +1008,7 @@ class Vegetacao(Comum):
                     n = str(self.est["prox"])
                     self.est["prox"] += 1
                     self.est["delim"][n] = dict(old, pts=[list(z) for z in q])
-        self._fa = None
+        self._fa = self._ts = None
         return tirados
 
     def limpar(self):
@@ -926,6 +1055,7 @@ class Vegetacao(Comum):
     # ================================================================ telas
     def _feicoes(self):
         l = [("", letra, "l", [p]) for letra, p in self._limites()]
+        l += [("TSI", "T", "a", a) for x in self._tsi() for a in partes_area(x["g"])] + [(f"T{n}", "T", "a", x["aneis"]) for n, x in self.est["tsi"].items()]
         return l + [(f"L{k}", "L", "l", [x["pts"]]) for k, x in self.est["delim"].items()]
 
     def _tela_grade(self, im, centro, lado, px, regioes):
@@ -953,7 +1083,7 @@ class Vegetacao(Comum):
     def ver(self, janela=None, centro=None, lado=None, vetor=True, ids=True, regioes=False, estrutura=False, px=1200):
         """Imagem com faces e linhas. janela: código de janelas(); sem nada, a área inteira.
 
-        Linhas: amarelo via, branco ferrovia, azul água, laranja área edificada, rosa delimitador (L e número). Cada tipo tem uma cor; branco é face por decidir.
+        Linhas: amarelo via, branco ferrovia, azul água, laranja área edificada, rosa delimitador (L e número). Cada tipo tem uma cor; branco é face por decidir. Hachura azul: terreno sujeito a inundação (TSI; T e número, o que foi desenhado ou veio de fonte).
         regioes=True mostra as regiões de segmentar() (R e tipo); estrutura=True, o que a imagem parece ser; vetor=False, a imagem limpa.
         """
         if janela:
@@ -984,6 +1114,7 @@ class Vegetacao(Comum):
             P = QPainter(im)
             P.setRenderHint(QPainter.RenderHint.Antialiasing)
             vis = self._pinta_faces(P, [(k, x["g"], x["v"]) for k, x in self._faces().items()], centro, lado, px, ids=ids)
+            self._pinta_tsi(P, [x["g"] for x in self._tsi()], centro, lado, px)
             P.end()
         nome = (f"vista_{janela}" if janela else f"vista_{int(centro[0])}_{int(centro[1])}_{int(lado)}") + ("_regioes" if regioes else "_estrutura" if estrutura else "" if vetor else "_limpa")
         png, _ = self._tela(im, self._feicoes() if vetor and not (regioes or estrutura) else [], centro, lado, px, nome, ids and vetor)
@@ -1104,6 +1235,17 @@ class Vegetacao(Comum):
         for q in self._quase():
             e.append(("linha", f"Via, ferrovia ou rio para a {q['falta_m']} m de outra linha, sem tocar: o polígono não fecha ali. Corrija na subfase dela, ou use fechar_linhas()", "", q["centro"]))
         campos = QgsFields()
+        for x in self._tsi(True):
+            q = dentro(x["g"])
+            larg_agua = self._longe_da_agua(x["g"]) if BREJO not in x["fontes"] else None  # brejo e pântano alagam por definição
+            if x["pequeno"] and x["t"]:
+                e.append(("tsi", f"Terreno sujeito a inundação com {x['m2']:.0f} m², menor que {minimo:.0f} m²: apague com excluir_tsi() ou desenhe o terreno todo", f"T{x['t'][0]}", q))
+            elif larg_agua and not x["pequeno"]:
+                e.append(("incomum", "Terreno sujeito a inundação " + (f"a {larg_agua:.0f} m da" if larg_agua < 9999 else "sem") + " hidrografia: falta um rio, ou o terreno só alaga com a chuva?", f"T{x['t'][0]}" if x["t"] else x["faces"][0], q))
+        usados = {n for x in self._tsi(True) for n in x["t"]}
+        for n, x in self.est["tsi"].items():
+            if n not in usados:
+                e.append(("tsi", "Terreno sujeito a inundação todo dentro de massa d'água ou fora da área: apague com excluir_tsi()", f"T{n}", tuple(x["aneis"][0][0])))
         d = self.modelo["camadas"][CENTRO]
         for a in d["atributos"]:
             campos.append(QgsField(a["nome"], TIPO[a["tipo"].split("(")[0]]))
@@ -1168,7 +1310,7 @@ class Vegetacao(Comum):
         """
         t, volta, borda = self._tr(self.est["crs"], c.crs()), None, self._moldura_exata(c.crs())
         exato, postos, sem = {}, collections.Counter(), []
-        camadas = [x for l in "RFHAO" for x in self._camadas_de(l)]
+        camadas = [x for l in "RFHAO" for x in self._camadas_de(l)] + [c for c, l in self._mascaras_abertas() if l]  # sem o delimitador de água, o contorno do polígono faz o papel dele
         for k, x in self.est["delim"].items():
             for q in {tuple(x["pts"][0]), tuple(x["pts"][-1])}:
                 g = t.transform(QgsPointXY(*q))
@@ -1241,6 +1383,7 @@ class Vegetacao(Comum):
             if x["v"] != "mascara" and x["v"] is not None:
                 at = dict(tipo=x["v"], sujeito_inundacao=x.get("inund"))
                 out += [(CENTRO, ponto(dentro(x["g"])), at), (POLIG, x["g"], at)]
+        out += [(TSI, x["g"], dict(visivel=SIM, observacao="; ".join(x["fontes"])[:255])) for x in self._tsi()]
         return out
 
     def gravar(self, mesmo_com_pendencias=False, salvar=False, vertices=True, poligonos=True):
@@ -1251,6 +1394,7 @@ class Vegetacao(Comum):
         """
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
+        _, tsi_fora = self._tsi_do_banco()
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"]).items() if x}
         if pend and not mesmo_com_pendencias:
@@ -1266,6 +1410,10 @@ class Vegetacao(Comum):
             self.est["exclui_ids"][POLIG] = [[f, i] for f, i in dentro_ if i not in meus]
             if fora_:
                 aviso = f"{len(fora_)} polígono(s) de {POLIG} passam da moldura e não foram tocados (fid {', '.join(map(str, fora_[:20]))}): confira a sobreposição ou refaça no DSGTools."
+        if tsi_fora:
+            aviso = " ".join(x for x in (aviso, f"{len(tsi_fora)} terreno(s) sujeito(s) a inundação ({TSI}) passam da moldura e não foram tocados (fid {', '.join(map(str, tsi_fora[:20]))}): confira a sobreposição.") if x)
+        if TSI not in self.est["destino"] and self._tsi():
+            aviso = " ".join(x for x in (aviso, s["aviso_tsi"]) if x)
         postos, sem = collections.Counter(), []
         for n in set(por) | set(self.est["gravadas"]) | set(self.est["exclui_ids"]):
             if n not in self.est["destino"]:
@@ -1294,6 +1442,8 @@ class Vegetacao(Comum):
                 else:
                     g = QgsGeometry(g)
                     g.transform(t)
+                    if n == TSI and not g.isGeosValid():
+                        g = max((poligono(p) for p in partes_area(g.makeValid())), key=lambda z: z.area())
                 if QgsWkbTypes.isMultiType(c.wkbType()):
                     g.convertToMultiType()
                 q, u = QgsFeature(c.fields()), str(uuid.uuid4())
@@ -1320,9 +1470,9 @@ class Vegetacao(Comum):
         conf = self.conferir()
         return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
 
-    def _poligonos_do_banco(self):
-        """cobter_vegetacao_a no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
-        c, area, a, b = self._camada(self.est["destino"]["cobter_vegetacao_a"]), self._area(), [], []
+    def _poligonos_do_banco(self, camada=POLIG):
+        """Polígonos da camada no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
+        c, area, a, b = self._camada(self.est["destino"][camada]), self._area(), [], []
         t = self._tr(c.crs(), self.est["crs"])
         for f in c.getFeatures():
             g = QgsGeometry(f.geometry())
@@ -1388,6 +1538,21 @@ class Vegetacao(Comum):
             difere = sum(1 for _, g, a in pol for i in ind.intersects(g.boundingBox()) if n[i] and g.contains(fs[i].pointOnSurface()) and tipo[i] != {a["tipo"]})
             r["poligonos"] = dict(feicoes=len(pol), sobrepostos_m2=round(sum(g.area() for _, g, _ in pol) - tudo.area()), diferenca_m2=round(tudo.symDifference(por).area()), tipo_diferente_do_centroide=difere)
             r["ok"] = r["ok"] and not difere and max(r["poligonos"]["sobrepostos_m2"], r["poligonos"]["diferenca_m2"]) <= folga
+        if TSI in self.est["destino"]:
+            c = self._camada(self.est["destino"][TSI])
+            t, gs, vis, inv = self._tr(c.crs(), self.est["crs"]), [], 0, 0
+            for f in c.getFeatures():
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                if g.intersection(area).area() > 1:
+                    gs.append(g.intersection(area))
+                    inv += not f.geometry().isGeosValid() or len(partes_area(g)) != 1
+                    vis += str(limpo(f["visivel"])) not in ("1", "2")
+            tudo, quero = G.une(gs), G.une([x["g"] for x in self._tsi()])
+            ha = 0 if tudo.isEmpty() else tudo.area()
+            r["terreno_sujeito_a_inundacao"] = dict(feicoes=len(gs), ha=round(ha / 1e4, 1), sobrepostos_m2=round(sum(g.area() for g in gs) - ha), invalidos=inv, visivel_a_preencher=vis,
+                                                    diferenca_m2=round(tudo.symDifference(quero).area() if not (tudo.isEmpty() or quero.isEmpty()) else ha + (0 if quero.isEmpty() else quero.area())))
+            r["ok"] = r["ok"] and not inv and not vis and max(r["terreno_sujeito_a_inundacao"]["sobrepostos_m2"], r["terreno_sujeito_a_inundacao"]["diferenca_m2"]) <= folga
         if dsgtools:
             try:
                 r["dsgtools"] = self._dsgtools(cd, cc)
@@ -1437,7 +1602,7 @@ class Vegetacao(Comum):
         self._antes()
         area, exc, cent = self._area(), {}, []
         perto = area.buffer(.5, 4)
-        self.est.update(delim={}, prox=1, decisoes=[], faces={}, prox_face=1, gravadas={}, justificados=[], regioes={}, prox_regiao=1)
+        self.est.update(delim={}, prox=1, decisoes=[], faces={}, prox_face=1, gravadas={}, justificados=[], regioes={}, prox_regiao=1, tsi={}, prox_tsi=1)
         if os.path.exists(self._arq("regioes.npy")):
             os.remove(self._arq("regioes.npy"))
         for n in (DELIM, CENTRO):
@@ -1457,8 +1622,15 @@ class Vegetacao(Comum):
                     for q in g.asMultiPoint() if g.isMultipart() else [g.asPoint()]:
                         cent.append(dict(p=[q.x(), q.y()], v=limpo(f["tipo"]), inund=limpo(f["sujeito_inundacao"]), motivo="centroide do banco", fonte="banco"))
         self.est.update(exclui_ids=exc, decisoes=cent)
-        self._fa = None
-        self._guardar("carregar_do_destino", delimitadores=len(self.est["delim"]), centroides=len(cent))
+        self._fa = self._ts = None
+        sim = [d for d in cent if d["inund"] == SIM]
+        for d in sim:  # o Sim do banco não pode criar terreno antes de ler o que já existe
+            d["inund"] = NAO
+        ts, _ = self._tsi_do_banco()
+        for d in sim:
+            d["inund"] = SIM
+        self._fa = self._ts = None
+        self._guardar("carregar_do_destino", delimitadores=len(self.est["delim"]), centroides=len(cent), terrenos_fora_de_brejo=len(ts))
         return self.situacao()
 
     def flags(self):
@@ -1497,6 +1669,10 @@ class Vegetacao(Comum):
             fon = collections.Counter(x.get("fonte") if k == "v" else x.get("fonte_inund") or ("valor inicial" if x[k] == NAO else x.get("fonte")) for x in v)
             out.append(dict(camada=CENTRO, atributo=a["nome"], preenchidas=len(v), vazias=len(l) - len(v), valores=", ".join(f"{x} ({n})" for x, n in val.most_common()) or "-",
                             fontes=", ".join(f"{x}: {n}" for x, n in fon.most_common()) or "-"))
+        l = self._tsi()
+        for n, v, f in (("visivel", "Sim", "valor padrão"), ("observacao", None, "origem do terreno")):
+            c = collections.Counter(v or "; ".join(x["fontes"]) for x in l)
+            out.append(dict(camada=TSI, atributo=n, preenchidas=len(l), vazias=0, valores=", ".join(f"{x} ({k})" for x, k in c.most_common()) or "-", fontes=f"{f}: {len(l)}" if l else "-"))
         return out
 
     def resumo(self):
@@ -1519,7 +1695,10 @@ class Vegetacao(Comum):
                     r = resto.difference(G.une([q.buffer(.1, 2) for q in gs]))
                     lim[nome] += resto.length() - r.length()
                     resto = r
-        return dict(area_km2=round(a / 1e6, 2), vegetacao_km2=round(sum(d["ha"] for d in por.values()) / 100, 2), mascara_km2=round(sum(x["m2"] for x in f.values() if x["v"] == "mascara") / 1e6, 2),
+        ts = self._tsi(True)
+        brejo = sum(x["m2"] for x in f.values() if x["v"] in self.par["tsi"]["valor"]["tipos"]) / 1e4
+        tsi = dict(terrenos=sum(not x["pequeno"] for x in ts), ha=round(sum(x["m2"] for x in ts if not x["pequeno"]) / 1e4, 1), ha_de_brejo_ou_pantano=round(brejo, 1), menores_que_o_minimo=sum(x["pequeno"] for x in ts))
+        return dict(terreno_sujeito_a_inundacao=tsi, area_km2=round(a / 1e6, 2), vegetacao_km2=round(sum(d["ha"] for d in por.values()) / 100, 2), mascara_km2=round(sum(x["m2"] for x in f.values() if x["v"] == "mascara") / 1e6, 2),
                     por_tipo={self._dominio.get(str(t), str(t)): dict(d, ha=round(d["ha"], 1)) for t, d in sorted(por.items(), key=lambda x: -x[1]["ha"])}, centroides=sum(d["poligonos"] for d in por.values()),
                     delimitadores=len(self.est["delim"]), km_delimitador=round(sum(comprimento(x["pts"]) for x in self.est["delim"].values()) / 1000, 2), contorno_km=round(total / 1000, 2),
                     contorno_pct={k: round(100 * v / total) for k, v in lim.items() if v > 1} if total else {}, decididas_por=dict(collections.Counter(x.get("fonte") for x in f.values() if x["v"] not in (None, "mascara"))))
@@ -1543,6 +1722,12 @@ class Vegetacao(Comum):
                 m[1] += x["m2"] / 1e4
         t += ["", "## Por que cada tipo", "", "| Tipo | Motivo | Fonte | Polígonos | Hectares |", "|---|---|---|---|---|"]
         t += [f"| {a} | {b} | {c} | {n} | {dec(h)} |" for (a, b, c), (n, h) in sorted(mot.items(), key=lambda x: (str(x[0][0]), -x[1][1]))]
+        t += ["", "## Terreno sujeito a inundação", "", "| Origem | Hectares | Hidrografia |", "|---|---|---|"]
+        for x in sorted(self._tsi(), key=lambda x: -x["m2"]):
+            d = self._longe_da_agua(x["g"])
+            t.append(f'| {"; ".join(x["fontes"])} | {dec(x["m2"] / 1e4)} | {"junto" if not d else f"a {d:.0f} m" if d < 9999 else "não há na área"} |')
+        t += ["", "Onde há brejo ou pântano há terreno sujeito a inundação; as partes encostadas formam um polígono só."] + [f'- T{n}: {x["motivo"]}. Fonte: {x["fonte"]}.' for n, x in self.est["tsi"].items()]
+        t += [f'- Ficou de fora, menor que o mínimo: {x["m2"]:.0f} m² em {r1(dentro(x["g"]))}.' for x in self._tsi(True) if x["pequeno"]]
         t += ["", "## Validação", "", f'Erros: {v["erros"]}. A confirmar: {v["incomuns"]}.', ""] + [f'- {x["tipo"]}: {x["descricao"]} em {x["centro"]}' for x in v["exemplos"]]
         t += [f'- Justificado em {r1(x["p"])}: {x["motivo"]}' for x in self.est["justificados"]]
         t += ["", "## Observações das janelas", ""] + ([f"- {k}: {x}" for k, x in self.est["vistas"].items() if x != "conferida"] or ["Nenhuma."])
@@ -1559,3 +1744,4 @@ class Vegetacao(Comum):
         if self.est["decisoes"]:
             self._memoria("Vegetação: faces em trabalho", "Polygon", self.est["crs"], ["id", "tipo", "motivo"],
                           [(x["g"], [k, self._dominio.get(str(x["v"])), x.get("motivo")]) for k, x in self._faces().items() if x["v"] not in (None, "mascara")], "#2fa050", 0.4)
+            self._memoria("Vegetação: terreno sujeito a inundação em trabalho", "Polygon", self.est["crs"], ["ha", "origem"], [(x["g"], [dec(x["m2"] / 1e4), "; ".join(x["fontes"])]) for x in self._tsi()], "#4d7dff", 0.4)

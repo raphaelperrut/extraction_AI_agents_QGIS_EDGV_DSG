@@ -1,8 +1,10 @@
 # Agente revisor de Vegetação
 
-Versão 0.1.0, 26/12/2026. Em teste.
+Versão 0.2.0, 26/12/2026. Em teste.
 
-Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia, a hidrografia e a área edificada e confere se cada um tem um centroide só, de um tipo só, além de pontas, mínimos, atributos e o que a imagem mostra. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+**O que mudou da 0.1.0:** revisa também o **terreno sujeito a inundação** (TSI). Onde a vegetação é brejo ou pântano tem de haver um polígono de TSI por cima; os códigos novos são T01 a T10.
+
+Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia, a hidrografia e a área edificada e confere se cada um tem um centroide só, de um tipo só, além de pontas, mínimos, atributos, terreno sujeito a inundação e o que a imagem mostra. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
 ## Conteúdo
 
@@ -13,7 +15,7 @@ Agente de IA que revisa a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.00
 | `veg_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `veg_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
 | `testes/teste_sintetico.py` | teste sem internet; usa a pasta criada pelo teste do executor |
-| `testes/erros_de_teste.py` | insere 33 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
+| `testes/erros_de_teste.py` | insere 44 tipos de erro numa cópia de um banco e confere as flags com o gabarito |
 
 ## Instalar
 
@@ -44,9 +46,24 @@ As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.m
 | `subfase_id` | o que o operador informar; senão, vazio |
 | `observacao` | `veg_rev [pasta] código e feição` |
 
-Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corrigida ou com justificativa não é tocada. Uma impressão digital das camadas de vegetação, antes e depois, prova que nada mudou nelas.
+Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corrigida ou com justificativa não é tocada. Uma impressão digital das camadas de vegetação e de TSI, antes e depois, prova que nada mudou nelas.
 
 ## Resultado do teste
+
+### Terreno sujeito a inundação (0.2.0)
+
+Sete cópias dos bancos de Palmas/TO, com erros de TSI e de atributo ligados a ele em lugares sorteados: brejo sem TSI, TSI que não acompanha o brejo, repetido, partido, pequeno, por cima da água, com laço, `visivel` errado, sem fonte, `sujeito_inundacao` que não combina.
+
+| | Área sul, 5 cópias | Área norte, 2 cópias | Total |
+|---|---|---|---|
+| Erros inseridos | 33 | 9 | 42 |
+| Achados | 33 | 9 | 42 |
+| Flags criadas | 40 | 9 | 49 |
+| Camadas alteradas | não | não | |
+
+São erros que uma regra pega; não medem a várzea que só um olho treinado vê. Nos bancos sem erro, nenhuma flag de TSI. O executor, como corretor, leu as 12 flags de uma cópia, e o banco voltou aos mesmos polígonos e hectares do original. As demais checagens deram o mesmo resultado da 0.1.0 nas cópias antigas.
+
+### Vegetação (0.1.0)
 
 Cópias dos bancos de duas áreas de Palmas/TO, extraídas pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito.
 
