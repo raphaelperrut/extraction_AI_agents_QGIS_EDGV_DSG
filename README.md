@@ -389,7 +389,7 @@ Ponte pequena e vau são o ponto fraco, porque a mata os esconde na imagem. Uma 
 
 Em outros 41 cruzamentos, a carta não tem obra, e o agente lançou uma, como pede a regra.
 
-Na conferência final, as rotinas do DSGTools não deixaram nenhum apontamento, nem em Campo Grande nem em Palmas.
+Na conferência final, as rotinas do DSGTools não deixaram nenhum apontamento, nem em Campo Grande nem em Palmas. Uma ressalva: em cerca de 145 execuções do teste automático, uma parou sem mensagem durante essas rotinas, e a causa não foi achada. No primeiro uso, trabalhe numa cópia do banco.
 
 Atributos da maior área de Palmas, com a sugestão do programa, sem conferência na imagem:
 
