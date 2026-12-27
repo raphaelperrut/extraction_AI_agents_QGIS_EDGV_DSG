@@ -30,7 +30,7 @@ Viaduto e túnel sem água são dos agentes de via de deslocamento e de ferrovia
 Ao gravar, o agente roda duas rotinas do DSGTools sobre o que toca a área de trabalho, em vias, ferrovia, drenagem, massas d'água e elemento viário, e corrige:
 
 - **Geometrias inválidas:** tira vértice repetido e laço ou bico com menos de 5 m², e apaga linha sem comprimento.
-- **Vértices não compartilhados:** põe o mesmo vértice em todas as linhas e contornos que se cruzam ali.
+- **Vértices não compartilhados:** põe o mesmo vértice em todas as linhas e contornos que se cruzam ali ou correm juntos (as duas rotinas do DSGTools para isso, a dos cruzamentos e a das bordas em comum).
 
 Repete até não sobrar apontamento. O que não se corrige sozinho fica no relatório.
 
@@ -80,7 +80,7 @@ Uma camada de pontes do DNIT ou a carta antiga melhora o resultado: abra-a no pr
 
 QGIS 4.2.3 em Linux, com imagem Google Satellite, por ser teste. Nenhuma fonte: nem OpenStreetMap, nem camada de pontes.
 
-**Campo Grande/MS, 4,16 km²**, sobre vias, ferrovia e hidrografia extraídas pelas versões anteriores dos nossos agentes, em que vias e ferrovia partiam do OpenStreetMap: 6 cruzamentos, que deram 1 galeria de 67 m sob quatro pistas, 1 ponte ferroviária e 1 passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está uns 100 m fora do lugar. O resultado é o mesmo da versão 0.1.0, que lia o OpenStreetMap. As rotinas do DSGTools apontaram 7 vértices não compartilhados, todos corrigidos.
+**Campo Grande/MS, 4,16 km²**, sobre vias, ferrovia e hidrografia extraídas pelas versões anteriores dos nossos agentes, em que vias e ferrovia partiam do OpenStreetMap: 6 cruzamentos, que deram 1 galeria de 67 m sob quatro pistas, 1 ponte ferroviária e 1 passagem em nível. Um cruzamento ficou sem obra, porque a drenagem do banco está uns 100 m fora do lugar. O resultado é o mesmo da versão 0.1.0, que lia o OpenStreetMap. As rotinas do DSGTools apontaram 9 vértices não compartilhados, todos corrigidos.
 
 **Palmas/TO, quatro áreas, 281 km²**, contra a carta 1:25.000 oficial. São 108 cruzamentos; em 67 deles a carta tem obra. A coluna da versão 0.2.0 é a **sugestão do programa aceita sem olhar**, sem fonte nenhuma; a da 0.1.0 é a decisão da IA, que via a imagem e lia o OpenStreetMap:
 
@@ -94,8 +94,8 @@ QGIS 4.2.3 em Linux, com imagem Google Satellite, por ser teste. Nenhuma fonte: 
 - **As duas colunas não medem a mesma coisa.** Nas três primeiras áreas a 0.1.0 ainda não sugeria ponte quando o rio tem nome; daí vêm 3 das 5 pontes a mais, ao custo de alguns bueiros. A decisão da IA sem o OpenStreetMap não foi repetida, porque o gabarito já era conhecido.
 - **Ponte pequena e vau continuam o ponto fraco**: sob mata a imagem não mostra. Uma camada de pontes do DNIT ou a carta antiga resolve o que a imagem não mostra; nenhuma das duas foi testada em área real.
 - Nos outros 41 cruzamentos a carta não tem obra nenhuma. O agente sempre lança uma, porque a regra pede.
-- **DSGTools:** nas quatro áreas as rotinas apontaram 13 geometrias inválidas, todas de vértices repetidos que já estavam nas vias, e 16 vértices não compartilhados. Depois da correção, nenhum. Quatro linhas de via sem comprimento foram apagadas.
-- **Tempo:** na maior área, de 189,67 km² e 33 cruzamentos, a 0.1.0 levou cerca de 3 minutos do primeiro ao último passo, com a IA olhando; 100 segundos foram do programa baixando e medindo a imagem. As rotinas do DSGTools somam uns 4 segundos. O tempo depende do número de cruzamentos, não da área.
+- **DSGTools:** nas quatro áreas as rotinas apontaram 13 geometrias inválidas, todas de vértices repetidos que já estavam nas vias, e 72 vértices não compartilhados. Depois da correção, nenhum. Quatro linhas de via sem comprimento foram apagadas.
+- **Tempo:** na maior área, de 189,67 km² e 33 cruzamentos, a 0.1.0 levou cerca de 3 minutos do primeiro ao último passo, com a IA olhando; 100 segundos foram do programa baixando e medindo a imagem. Na 0.2.0, gravar essa área, com as rotinas do DSGTools, leva 8 segundos. O tempo depende do número de cruzamentos, não da área.
 - Como corretor, a 0.1.0 leu e fechou as 30 flags do teste do revisor, sem erro de regra depois. Não foi refeito em área real; o teste sintético passa.
 
 ## Limites

@@ -317,6 +317,12 @@ def rotinas_dsgtools(pasta):
     r = t.finalizar()
     assert r["geometrias_invalidas"] == 1 and not r["invalidas_que_restam"] and r["vertices_nao_compartilhados"] > 10 and not r["nao_compartilhados_que_restam"], r
     assert via.selectedFeatureIds() == [f.id()] and all(abs(a - x.geometry().length()) < 1e-9 for c in (via, agua) for a, x in zip(medida[c.name()], c.getFeatures())), "a correção mudou a forma"
+    nova = QgsFeature(via.fields())                                          # feição ainda não salva, com vértice repetido
+    nova.setGeometry(QgsGeometry.fromMultiPolylineXY([[l[0], l[0], QgsPointXY(l[0].x() + 1e-3, l[0].y() + 1e-3)]]))
+    via.startEditing()
+    via.addFeature(nova)
+    r = t.finalizar()
+    assert r["geometrias_invalidas"] == 1 and not r["invalidas_que_restam"] and not r["nao_compartilhados_que_restam"], r
     r = t.finalizar()
     assert not r["geometrias_invalidas"] and not r["vertices_nao_compartilhados"] and not r["vertices_postos"], r
     for c in (via, agua):

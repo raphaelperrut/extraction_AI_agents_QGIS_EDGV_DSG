@@ -17,7 +17,8 @@ from .geometria import comprimento, corta, emenda, indice, linha, onde, ponto, p
 from .malha import Malha, numero
 
 FARELO = 5.0  # m²: laço, bico ou sobra de polígono menor que isso não aparece em 1:25.000
-INVALIDAS, VERTICES, REPETIDAS = "dsgtools:identifyandfixinvalidgeometries", "dsgtools:identifyunsharedvertexonintersectionsalgorithm", "dsgtools:identifyduplicatedgeometries"
+INVALIDAS, REPETIDAS = "dsgtools:identifyandfixinvalidgeometries", "dsgtools:identifyduplicatedgeometries"
+VERTICES, BORDAS = "dsgtools:identifyunsharedvertexonintersectionsalgorithm", "dsgtools:identifyunsharedvertexonsharededgesalgorithm"  # vértice não compartilhado: onde as linhas se cruzam e onde correm juntas
 
 # valor inicial do que só serve à edição da carta
 INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, config_comprimento_simb=2, exibir_lado_simbologia=1, exibir_ponta_simbologia=1)
@@ -1076,7 +1077,7 @@ class Intersecao(Comum):
         """
         from qgis.core import QgsApplication
         reg = QgsApplication.processingRegistry()
-        if any(reg.algorithmById(a) is None for a in (INVALIDAS, VERTICES)):
+        if any(reg.algorithmById(a) is None for a in (INVALIDAS, VERTICES, BORDAS)):
             r = dict(erro="O DSGTools não está instalado ou ativo neste QGIS. As duas rotinas finais são obrigatórias: instale o complemento e chame finalizar().")
         else:
             try:
@@ -1111,8 +1112,15 @@ class Intersecao(Comum):
             for c, _ in cs:
                 if c.selectedFeatureCount():
                     fl = processing.run(INVALIDAS, dict(INPUT=c, SELECTED=True, IGNORE_CLOSED=False, TYPE=False, FLAGS="memory:"))["FLAGS"]
+                    fids = set()
+                    for f in fl.getFeatures():
+                        if str(f["featid"]).lstrip("-").isdigit():
+                            fids.add(int(f["featid"]))
+                        else:  # feição nova, ainda não salva: a rotina não sabe o código dela, então procura pelo lugar
+                            r = f.geometry().boundingBox().buffered(1e-7 if c.crs().isGeographic() else .01)
+                            fids |= {x.id() for x in c.getFeatures(QgsFeatureRequest().setFilterRect(r)) if x.id() < 0}
                     if fl.featureCount():
-                        tem[c.id()] = fl.featureCount(), {int(f["featid"]) for f in fl.getFeatures() if str(f["featid"]).lstrip("-").isdigit()}
+                        tem[c.id()] = fl.featureCount(), fids
             return tem
 
         def soltos():
@@ -1121,12 +1129,22 @@ class Intersecao(Comum):
             if not ls + ps:
                 return []
             fl = processing.run(VERTICES, dict(INPUT_POINTS=[], INPUT_LINES=ls, INPUT_POLYGONS=ps, SELECTED=True, FLAGS="memory:"))["FLAGS"]
-            t, out = self._tr(fl.crs(), self.est["crs"]), []
-            for f in fl.getFeatures():
-                q = f.geometry().centroid().asPoint()
-                z = t.transform(q)
-                if self._dentro((z.x(), z.y())) or self._borda((z.x(), z.y())) < .1:
-                    out.append((q, fl.crs()))
+            copias = [c.materialize(QgsFeatureRequest().setFilterFids(c.selectedFeatureIds())) for c in ls + ps]  # a rotina das bordas não aceita só as selecionadas
+            for x in copias:
+                QgsProject.instance().addMapLayer(x, False)
+            try:
+                fb = processing.run(BORDAS, dict(INPUT_LINES=copias[:len(ls)], INPUT_POLYGONS=copias[len(ls):], SELECTED=False, SEARCH_RADIUS=.01 / 111000 if copias[0].crs().isGeographic() else .01, FLAGS="memory:"))["FLAGS"]
+            finally:
+                QgsProject.instance().removeMapLayers([x.id() for x in copias])
+            out, ja = [], set()
+            for l in (fl, fb):
+                t = self._tr(l.crs(), self.est["crs"])
+                for f in l.getFeatures():
+                    q = f.geometry().centroid().asPoint()
+                    z = t.transform(q)
+                    if (q.x(), q.y()) not in ja and (self._dentro((z.x(), z.y())) or self._borda((z.x(), z.y())) < .1):
+                        ja.add((q.x(), q.y()))
+                        out.append((q, l.crs()))
             return out
         def corrige(tem):
             """Primeiro o conserto miúdo, que não cria feição; se não bastou, o do próprio DSGTools."""
@@ -1157,7 +1175,7 @@ class Intersecao(Comum):
                                     c.changeAttributeValue(f.id(), nomes.index(a), u)
         apagadas, ruins, achados, postos, pts = [], None, None, 0, []
         try:
-            for _ in range(8):  # cada volta relê tudo: a rotina aponta uma feição por lugar, e um conserto pode mostrar outro
+            for _ in range(12):  # cada volta relê tudo: a rotina aponta uma feição por lugar, e um conserto pode mostrar outro
                 seleciona()
                 tem = invalidas()
                 ruins = sum(n for n, _ in tem.values()) if ruins is None else ruins
@@ -1170,7 +1188,7 @@ class Intersecao(Comum):
                 postos += feitos
                 if not feitos:
                     break
-            restam = [f"{antes[i][0].name()} {k}" for i, (_, fids) in tem.items() for k in fids]
+            restam = [f"{antes[i][0].name()} {k}" for i, (n, fids) in tem.items() for k in fids or [f"({n} sem código)"]]
         finally:
             for c, ids in antes.values():
                 c.selectByIds(ids)
