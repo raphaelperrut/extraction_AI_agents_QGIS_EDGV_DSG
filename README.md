@@ -2,7 +2,7 @@
 
 Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
 
-> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria e de limites e os dois orquestradores estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
+> **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria, de limites e de verificação final e os dois orquestradores estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
 ## Agentes
 
@@ -21,6 +21,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.2.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.2.0, em teste](reviewer/planimetria/LEIA-ME.md) |
 | Limite especial e legal, com área sem dados | [0.2.0, em teste](extractor/limites/LEIA-ME.md) | [0.2.0, em teste](reviewer/limites/LEIA-ME.md) |
+| Verificação final, com todas as camadas | [0.1.0, em teste](extractor/verificacao-final/LEIA-ME.md) | [0.1.0, em teste](reviewer/verificacao-final/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -558,6 +559,40 @@ O revisor achou 49 dos 55 erros inseridos de propósito, sem ver a lista: 18 de 
 
 ![Tabela com as 8 flags, com a mesma numeração](docs/figuras/limites_revisor_tabela_flags.png)
 
+### Verificação final
+
+É a última subfase: confere todas as camadas ao mesmo tempo. Testes no oeste de Campo Grande/MS, 4,16 km², e no norte de Palmas/TO, 10,92 km². O teste de Palmas usa linhas da carta oficial, por isso só os números estão aqui. O mapa de Campo Grande também ficou de fora: os limites seguem vias de versões antigas dos agentes, que partiam do OpenStreetMap. Ele entra quando o teste for refeito com vias novas.
+
+#### Executor
+
+- **Fecha a cobertura terrestre.** Área edificada, massa d'água e vegetação cobrem toda a área de trabalho, sem buraco nem sobreposição.
+- **Confere 56 regras** da EDGV e da ADGV: mínimos, conectividade, relação entre as classes e atributos.
+- **Insere os pontos cotados** pela rotina *Extract Spot Elevation* do DSGTools, a partir do modelo de terreno e das curvas. Tira os que contradizem as curvas ou caem na água.
+- **Corrige**, e diz no relatório o que fez, o que manteve e o que é de outro agente.
+
+| | Campo Grande | Palmas, norte |
+|---|---|---|
+| Feições | 657 | 705 |
+| Buracos na cobertura, antes e depois | 1 e 0 | 15 e 0 |
+| Vias divididas no nó que faltava | 0 | 215 |
+| Pontos cotados inseridos | 4 | 10 |
+| DSGTools, geometria inválida, antes e depois | 0 e 0 | 1 e 0 |
+| DSGTools, vértice não compartilhado, antes e depois | 579 e 0 | 3.841 e 34 |
+| Dúvidas que ficaram para a IA ou o operador | 13 | 114 |
+
+- **Ele altera camadas de todas as subfases.** Sozinho, leva ponta de linha a até 1 m, divide via no nó, junta trecho partido, fecha fresta de até 1 m e insere vértice. Mais que isso, só depois de olhar a imagem, com motivo.
+- Os bancos já vinham quase fechados. Por isso, 5 polígonos foram apagados de propósito em cada área, e nenhum buraco ficou no fim. Os três maiores sem centroide foram preenchidos por quem fazia o teste.
+- Os 34 vértices de Palmas ficam onde a via e o delimitador da carta oficial correm a menos de 20 cm um do outro.
+- Os pontos cotados valem o que vale o modelo de terreno. O teste usou o Copernicus de 30 m, que copa de árvore e telhado enganam.
+
+#### Revisor
+
+O revisor achou os 42 erros inseridos de propósito em Campo Grande. Dois deles, tipos de vegetação trocados, só a imagem mostra. Criou 73 flags e não alterou nenhuma camada. Das flags a mais, 13 já existiam no banco sem erros, e as outras são efeito dos erros inseridos.
+
+O número é otimista: o mesmo autor escreveu o detector e a lista de erros, já conhecia a área, e as regras foram ajustadas depois da primeira rodada. Só com as regras, sem olhar a imagem, ele não achou nenhum dos 12 tipos de vegetação trocados em outras 6 cópias.
+
+![Tabela com exemplos das flags do revisor de verificação final, pelo menos uma de cada código](docs/figuras/verificacao_final_revisor_tabela_flags.png)
+
 ### Créditos das figuras
 
 - Imagem de fundo: Google Satellite.
@@ -581,6 +616,7 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 - Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem com licença para esse uso, já carregada no projeto do QGIS: arquivo local ou WMS. Não use o Google Satellite em produção.
+- Para a verificação final: o DSGTools e o modelo digital de terreno de onde saíram as curvas.
 - Para os orquestradores: os complementos SAP_Operador e DSGTools e um usuário no SAP com perfil próprio para cada um.
 - As cartas antigas do Exército da área, se houver, também carregadas no projeto.
 
