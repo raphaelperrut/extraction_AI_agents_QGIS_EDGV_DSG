@@ -19,7 +19,7 @@ Cada agente cuida de uma subfase da extração.
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
 | Planimetria | [0.1.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.1.0, em teste](reviewer/planimetria/LEIA-ME.md) |
-| Limite especial e legal, com área sem dados | [0.1.1, em teste](extractor/limites/LEIA-ME.md) | [0.1.1, em teste](reviewer/limites/LEIA-ME.md) |
+| Limite especial e legal, com área sem dados | [0.2.0, em teste](extractor/limites/LEIA-ME.md) | [0.2.0, em teste](reviewer/limites/LEIA-ME.md) |
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
@@ -493,11 +493,22 @@ O agente extrai limites internacionais, estaduais e municipais, unidades de cons
 
 A área sem dados fora do Brasil é delimitada a partir do limite internacional. Nos demais casos, como nuvem ou falta de imagem, quem delimita é o operador.
 
+Em Foz do Iguaçu são 20,6 km de limite internacional: 18,9 km sobre o Rio Iguaçu, com o eixo da ANA, e 1,8 km desenhados sobre a imagem nas cataratas, onde esse eixo se afasta do canal da divisa. O eixo da ANA é generalizado; na produção, use a hidrografia já extraída da imagem.
+
 ![Limite internacional sobre o Rio Iguaçu, Parque Nacional do Iguaçu e área sem dados na Argentina](docs/figuras/limites_executor_mapa.jpg)
 
 ![Tabelas de atributos de Foz do Iguaçu](docs/figuras/limites_executor_tabela.png)
 
 ![Tabelas de atributos de Palmas](docs/figuras/limites_executor_tabela_palmas.png)
+
+**Conferência final com o DSGTools.** Pontos que as rotinas acusaram e que sobraram depois da correção:
+
+| | Foz do Iguaçu | Palmas |
+|---|---|---|
+| Geometria inválida | 0 e 0 | 10 e 0 |
+| Vértice não compartilhado | 57 e 0 | 1.651 e 0 |
+
+As rotinas olham o traçado dos limites e o que encosta nele. O que é só entre feições de outras subfases vai para o relatório, sem correção.
 
 - **Quilombola, assentamento, unidade de conservação estadual e área militar precisam de camada do operador** para sair completos. A fonte da ANA também não traz APA.
 - Em Palmas, as unidades de conservação vieram da camada oficial. Ali o teste mede o traçado, não a fonte.
@@ -506,11 +517,11 @@ A área sem dados fora do Brasil é delimitada a partir do limite internacional.
 
 #### Revisor
 
-Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos de propósito. Na primeira, 44 de 56. As duas rodadas usaram a 0.1.0; a 0.1.1 acrescentou a conferência da população com o Censo 2022. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
+O revisor achou 49 dos 55 erros inseridos de propósito, sem ver a lista: 18 de 20 em Foz do Iguaçu e 31 de 35 em Palmas. Os 6 que faltaram estão encobertos por outro erro no mesmo território; por isso, revise de novo depois de corrigir. O número é otimista, porque o mesmo autor escreveu o detector e a lista de erros.
 
 ![Flags do revisor de limites em Foz do Iguaçu, numeradas](docs/figuras/limites_revisor_flags.jpg)
 
-![Tabela com as 7 flags, com a mesma numeração](docs/figuras/limites_revisor_tabela_flags.png)
+![Tabela com as 8 flags, com a mesma numeração](docs/figuras/limites_revisor_tabela_flags.png)
 
 ### Créditos das figuras
 
@@ -518,7 +529,7 @@ Na segunda rodada, com sorteio novo, o revisor achou 49 dos 55 erros inseridos d
 - Vias, ferrovias, dutos e demais transportes: contribuidores do OpenStreetMap, DNIT e interpretação da imagem.
 - Tipos e nomes das edificações, e fontes do teste do revisor de interseção: contribuidores do OpenStreetMap.
 - Parte das feições, tipos e nomes da planimetria: contribuidores do OpenStreetMap.
-- Limites: municípios e população do IBGE, unidades de conservação do ICMBio, publicação da ANA, e contribuidores do OpenStreetMap.
+- Limites: municípios e população do IBGE, unidades de conservação do ICMBio, drenagem e publicação da ANA.
 - Nomes das tabelas de topônimos: carta 1:25.000 da DSG e IBGE, Localidades do Brasil 2022.
 - Relevo e curvas de nível: FathomDEM v1-0, da Fathom, licença [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), doi [10.5281/zenodo.14523356](https://doi.org/10.5281/zenodo.14523356). As curvas foram derivadas desse modelo.
 - Nomes de rios: Agência Nacional de Águas e Saneamento Básico (ANA).

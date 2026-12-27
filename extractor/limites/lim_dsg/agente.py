@@ -12,14 +12,18 @@ import numpy as np
 from qgis.core import QgsCoordinateReferenceSystem, QgsEditorWidgetSetup, QgsField, QgsFields, QgsGeometry, QgsPointXY, QgsProject, QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes
 from qgis.PyQt.QtCore import QMetaType
 
-from .base import GEO, leia, matriz
+from .base import GEO, TESTE, leia, matriz
 from .casar import Casador, casa, medida
-from .comum import HOSP, NIVEL, NOME_HOSP, NOME_T, PAISES, TIPO, UF, Comum, dec, grande, inteiro, nucleo, r1, simples
+from .comum import DISPUTADOS, HOSP, NIVEL, NOME_HOSP, NOME_ORIGEM, NOME_T, OFICIAL, OUTRA, PAISES, TIPO, UF, Comum, dec, e_osm, grande, inteiro, nucleo, r1, simples
 from .geometria import comprimento, indice, linha, partes_area, partes_linha, poligono, ponto, ponto_em, une
 from .gravacao import Gravacao
+from .rotinas import Rotinas
+
+SEM_OSM = "O OpenStreetMap não é fonte do banco, por causa da licença: a geometria dele não é copiada. Use consultar_osm() para tirar dúvida, peça a fonte oficial ou desenhe pela imagem."
+COPIA = "Os pontos repetem os vértices do OpenStreetMap. Desenhe pelo que a imagem mostra: o OSM é só referência."
 
 
-class Limites(Gravacao, Comum):
+class Limites(Gravacao, Rotinas, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: T é território (país, UF, município, terra indígena, unidade de conservação, área militar, área sem dados); P é trecho de limite; X é região fora de todos os territórios legais (outro país ou mar); C é ponto de controle.
@@ -100,7 +104,9 @@ class Limites(Gravacao, Comum):
         modelo: "2.0" ou "1.4", só se nenhuma camada da EDGV estiver aberta.
         """
         if imagem:
-            self.est["imagem"] = self._camada(imagem).id()
+            r = self._usa_imagem(imagem)
+            if r:
+                return r
         if area is not None:
             velha = self.est["area"]
             if not self._le_area(area):
@@ -172,7 +178,7 @@ class Limites(Gravacao, Comum):
 
     def situacao(self):
         """Onde a tarefa está e o que falta."""
-        d = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self.est["imagem"], camadas={k: bool(v) for k, v in self.prerequisitos().items() if k != "faltam"})
+        d = dict(modelo=f'{self.modelo["modelo"]} {self.modelo["versao"]}', escala=self.escala, sistema=self.est["crs"], imagem=self.est["imagem"] or "falta: abra no projeto a imagem local ou o WMS e chame definir(imagem=...)", **({"aviso_imagem": TESTE} if self.est.get("teste") else {}), camadas={k: bool(v) for k, v in self.prerequisitos().items() if k != "faltam"})
         if not self.est["area"]:
             return d
         T = self.est["T"]
@@ -194,30 +200,35 @@ class Limites(Gravacao, Comum):
         return next(a for a in self._atributos("centroide_limite_especial_p") if a["nome"] == "tipo")["valores"].get(str(n), f"tipo {n}")
 
     # ============================================================= fontes
-    def fontes(self, fonte="ana", classe=None, camada=None, rotulo=None, campos=None, tipo=None, url=None):
+    def fontes(self, fonte="ana", classe=None, camada=None, origem=None, rotulo=None, campos=None, tipo=None, url=None):
         """Lê territórios de uma fonte. Pode chamar várias vezes: o que se repete vira conferência entre fontes.
 
-        fonte="ana": municípios do IBGE, UCs do ICMBio (sem APA) e terras indígenas da FUNAI, publicados pela ANA. fonte="osm": OpenStreetMap, mais áreas militares, país vizinho, costa e marcos.
-        camada="nome": camada de polígonos do projeto, com classe= "municipio", "uf", "pais", "ti", "uc" ou "especial"; campos={"nome": "campo", "geocodigo": ..., "uf": ..., "categoria": ...} só se o programa não achar; tipo= código da EDGV se todas são do mesmo tipo.
+        fonte="ana": municípios do IBGE, UCs do ICMBio (sem APA) e terras indígenas da FUNAI, publicados pela ANA.
+        Nos atributos manda a fonte oficial, depois a carta antiga do Exército, depois as não oficiais, seja qual for a ordem de leitura. O OpenStreetMap não entra aqui: veja consultar_osm().
+        camada="nome": camada de polígonos do projeto, com origem= "oficial" (IBGE, ICMBio, FUNAI, INCRA, órgão estadual), "carta" (carta antiga do Exército) ou "outra", e classe= "municipio", "uf", "pais", "ti", "uc" ou "especial"; campos={"nome": "campo", "geocodigo": ..., "uf": ..., "categoria": ...} só se o programa não achar; tipo= código da EDGV se todas são do mesmo tipo.
         url="https://.../ows", camada="Espaco:camada": abre do serviço WFS, só na área.
         """
         if not self.est["area"]:
             return dict(erro="Chame definir() com a área antes.")
         self._area()
-        av = {}
         try:
             if camada:
                 if classe not in ("municipio", "uf", "pais", "ti", "uc", "especial"):
                     return dict(erro='Diga a classe: "municipio", "uf", "pais", "ti", "uc" ou "especial".')
+                ordem = self._origem(origem)
+                if ordem is None:
+                    return dict(erro='Diga a origem da camada: "oficial", "carta" (carta antiga do Exército) ou "outra".')
                 c = self._wfs(url, camada) if url else self._camada(camada)
                 fonte = rotulo or c.name()
+                if e_osm(fonte, c.name(), c.source()):
+                    return dict(erro=SEM_OSM)
                 novos = self._da_camada(c, classe, fonte, campos, tipo)
             elif fonte == "ana":
-                novos, fonte = self._ana(), "ANA/SNIRH"
+                novos, fonte, ordem = self._ana(), "ANA/SNIRH", OFICIAL
             elif fonte == "osm":
-                (novos, av), fonte = self._osm(), "OSM"
+                return dict(erro=SEM_OSM)
             else:
-                return dict(erro='Fonte desconhecida. Use "ana", "osm" ou camada=.')
+                return dict(erro='Fonte desconhecida. Use "ana" ou camada=.')
         except RuntimeError as x:
             return dict(erro=str(x), dica="Sem internet, abra a camada no projeto e use camada=.")
         sem_pop = self._poe_censo(novos)
@@ -225,7 +236,8 @@ class Limites(Gravacao, Comum):
         entram, conferem, fora = [], [], []
         for t in novos:
             g = t.pop("g")
-            t.update(wkt=g.asWkt(3), sit="proposta", motivo=None, aprox=1)
+            t.update(wkt=g.asWkt(3), sit="proposta", motivo=None, aprox=1, ordem=ordem)
+            t["donos"] = {a: [OFICIAL, t["populacao_fonte"]] if a == "populacao" and str(t.get("populacao_fonte")).startswith("Censo") else [ordem, fonte] for a in DISPUTADOS if t.get(a)}
             if t["reg"] == "legal" and t["nivel"] == 3 and not self.novo:
                 t = dict(t, classe="uf", nivel=2, nome=UF[t["uf"]][1] if t["uf"] else t["nome"], geocodigo=str(t["uf"] or ""), populacao=None, da_malha=True)
                 igual = next((k for k, o in self.est["T"].items() if o["reg"] == "legal" and o["nivel"] == 2 and o["uf"] == t["uf"]), None)
@@ -249,16 +261,43 @@ class Limites(Gravacao, Comum):
             entram.append(self._novo("T", t))
         if fonte not in self.est["fontes_lidas"]:
             self.est["fontes_lidas"].append(fonte)
-        if av:
-            self.est["avisos_fonte"][fonte] = av
         self._acha_exteriores()
-        self._guardar("fontes", fonte=fonte, lidos=len(novos), novos=len(entram))
+        self._guardar("fontes", fonte=fonte, origem=NOME_ORIGEM[ordem], lidos=len(novos), novos=len(entram))
         r = dict(lidos=len(novos), novos=[self._linha_t(k) for k in entram], conferem=conferem, fora_do_brasil=fora, fora_de_tudo={k: dict(ha=x["ha"], sugestao=x["sugere"], o_que=x["o_que"]) for k, x in self.est["X"].items()})
-        if av:
-            r["avisos"] = dict(paises=av["paises"], costa=av["costa"], marcos_vistos=av["marcos"], falhas=av.get("falhas", []))
         if sem_pop:
             r["populacao"] = sem_pop + ". Tente depois com censo()."
         return r
+
+    def consultar_osm(self):
+        """OpenStreetMap, SÓ PARA TIRAR DÚVIDA: que territórios, países vizinhos, costa e marcos ele registra na área. Nada entra no banco e a geometria dele não é copiada (licença ODbL).
+
+        ver(osm=True) mostra os contornos em cinza, como referência. Se o território existe, peça a fonte oficial; sem ela, desenhe você, pelo que a imagem mostra, em novo_territorio().
+        """
+        if not self.est["area"]:
+            return dict(erro="Chame definir() com a área antes.")
+        self._area()
+        try:
+            l, av = self._osm()
+        except RuntimeError as x:
+            return dict(erro=str(x))
+        self.est["avisos_fonte"]["OSM"] = av
+        self.est["osm"] = [dict(nome=t["nome"], classe=t["classe"], tipo=t.get("tipo"), ref=t["ref"], wkt=t["g"].asWkt(1)) for t in l]
+        self._acha_exteriores()
+        self._guardar("consultar_osm", territorios=len(l))
+        out = []
+        for t in l:
+            g = t["g"].intersection(self._area())
+            ja = next((k for k, o in self.est["T"].items() if o["reg"] == t["reg"] and nucleo(o["nome"]) == nucleo(t["nome"])), None)
+            out.append(dict(nome=t["nome"], classe=t["classe"], tipo_sugerido=self._dominio(t["tipo"]) if t.get("tipo") else None, ha_na_area=round(g.area() / 1e4, 1), onde=r1(self._miolo(g)), no_trabalho=ja))
+        return dict(so_consulta=out, falta_no_trabalho=[x["nome"] for x in out if not x["no_trabalho"]], paises=av["paises"], costa=av["costa"], marcos_vistos=av["marcos"], falhas=av.get("falhas", []), fora_de_tudo={k: x["sugere"] for k, x in self.est["X"].items()}, aviso="Consulta. Nada foi copiado. Peça a fonte oficial do que falta.")
+
+    def _copiou_osm(self, pontos):
+        """O desenho repete os vértices do OpenStreetMap?"""
+        if len(pontos) < 3 or not self.est.get("osm"):
+            return False
+        v = [(q.x(), q.y()) for t in self.est["osm"] for q in QgsGeometry.fromWkt(t["wkt"]).vertices()]
+        perto = sum(any(abs(q[0] - p[0]) < .5 and abs(q[1] - p[1]) < .5 for q in v) for p in pontos)
+        return perto > .3 * len(pontos)
 
     def censo(self):
         """População dos municípios aceitos pelo Censo 2022 do IBGE. fontes() já a busca; use se a rede falhou ou, no modo corretor, para acertar a do banco. Não troca a que o operador informou."""
@@ -291,9 +330,11 @@ class Limites(Gravacao, Comum):
             if o["reg"] != t["reg"] or o["fonte"] == t["fonte"] and o["ref"] != t["ref"] or o["reg"] == "semdados" or o.get("nivel") != t.get("nivel"):
                 continue
             mesmo = o["geocodigo"] == t["geocodigo"] if t.get("geocodigo") and o.get("geocodigo") else nucleo(o["nome"]) == nucleo(t["nome"])
+            x, y = self._g(o).intersection(a), g.intersection(a)
+            if not mesmo and t["reg"] == "especial" and o.get("tipo") == t.get("tipo"):  # outro nome, mas o mesmo lugar: a carta antiga pode trazer o nome velho
+                mesmo = not self._contorno_dentro(x).isEmpty() and not self._contorno_dentro(y).isEmpty() and x.intersection(y).area() > self._v("mesmo_territorio_iou") * une([x, y]).area()
             if not mesmo:
                 continue
-            x, y = self._g(o).intersection(a), g.intersection(a)
             dif = x.symDifference(y)
             if o["fonte"] == t["fonte"]:  # relida
                 return dict(territorio=k, ja_lido=True)
@@ -307,8 +348,33 @@ class Limites(Gravacao, Comum):
                 r["tipo_na_outra"] = t.get("tipo")
             o.setdefault("confere", [])
             o["confere"] = [c for c in o["confere"] if c["com"] != t["fonte"]] + [r]
+            self._disputa(k, o, t, r)
             return r
         return None
+
+    def _disputa(self, k, o, t, r):
+        """Dois territórios iguais de fontes diferentes: em cada atributo fica o da fonte que manda mais. O que o operador ou o banco já diz não é trocado, só apontado."""
+        donos = o.setdefault("donos", {})
+        for a in DISPUTADOS:
+            novo, dono = t.get(a), t["donos"].get(a)
+            if not novo or a == "nome" and simples(novo) == simples(o.get(a)) or novo == o.get(a):
+                if novo and dono and dono[0] < donos.get(a, [9])[0] and donos.get(a, [9])[0]:
+                    donos[a] = dono
+                continue
+            velho = donos.get(a, [0 if o.get("de") == "banco" else 9, "banco"])
+            if not o.get(a) or dono[0] < velho[0]:
+                r.setdefault("trocados", {})[a] = dict(de=o.get(a), para=novo, vale=dono[1])
+                o[a], donos[a] = novo, dono
+                if a == "populacao":
+                    o["populacao_fonte"] = t.get("populacao_fonte")
+            else:
+                r.setdefault("mantidos", {})[a] = dict(fica=o.get(a), de=velho[1], a_outra_diz=novo)
+        if t["ordem"] < o.get("ordem", 0) and not any(k in p["ts"] for p in self.est["P"].values()):
+            o.update(wkt=t["wkt"], ordem=t["ordem"], fonte=t["fonte"], ref=t["ref"], data=t["data"])
+            o["confere"] = []
+            r["traçado"] = f"passou a ser o de {t['fonte']}"
+        elif t["ordem"] < o.get("ordem", 0):
+            r["traçado"] = f"continua o de {o['fonte']}, já ajustado; o de {t['fonte']} manda mais: recuse {k}, leia a fonte de novo e refaça limites()"
 
     def _contorno_dentro(self, g):
         b = une([linha(a) for p in partes_area(g) for a in p])
@@ -339,7 +405,7 @@ class Limites(Gravacao, Comum):
             c = g.pointOnSurface().asPoint()
             kv, velho = next(((k, x) for k, x in velhos.items() if k not in self.est["X"] and QgsGeometry.fromWkt(x["wkt"]).contains(ponto((c.x(), c.y())))), (None, None))
             viz = [i for i in av.get("paises", []) if i != "BRA"]
-            sug = f"país vizinho: {PAISES.get(viz[0], viz[0])} ({viz[0]})" if len(viz) == 1 else f"país vizinho, um destes: {', '.join(viz)}" if viz else "mar" if av.get("costa") else "leia o OpenStreetMap (fontes('osm')) ou olhe a imagem"
+            sug = f"país vizinho: {PAISES.get(viz[0], viz[0])} ({viz[0]})" if len(viz) == 1 else f"país vizinho, um destes: {', '.join(viz)}" if viz else "mar" if av.get("costa") else "olhe a imagem ou chame consultar_osm()"
             x = dict(wkt=g.asWkt(3), ha=round(g.area() / 1e4, 1), sugere=sug, o_que=velho["o_que"] if velho else None, sem_dados=velho["sem_dados"] if velho else None)
             if kv:
                 self.est["X"][kv] = x
@@ -413,8 +479,8 @@ class Limites(Gravacao, Comum):
         self._guardar("recusar", territorios=ks, motivo=motivo)
         return dict(recusados=ks)
 
-    def identificar(self, k, nome=None, tipo=None, aprox=None, fonte=None, geocodigo=None, uf=None, populacao=None, em_litigio=None, nivel=None):
-        """Corrige atributos de um território (T) ou de um trecho (P: em_litigio, aprox e, no limite legal, nivel 1 internacional, 2 estadual, 3 municipal). nome, tipo e população pedem fonte. aprox=2 só quando o traçado veio do memorial descritivo. geocodigo é o do IBGE."""
+    def identificar(self, k, nome=None, tipo=None, aprox=None, fonte=None, geocodigo=None, uf=None, populacao=None, em_litigio=None, nivel=None, origem=None):
+        """Corrige atributos de um território (T) ou de um trecho (P: em_litigio, aprox e, no limite legal, nivel 1 internacional, 2 estadual, 3 municipal). nome, tipo, geocódigo e população pedem fonte e origem: "oficial", "carta" (carta antiga do Exército), "outra" ou "operador" (decisão expressa dele). Origem que manda menos não troca atributo de origem que manda mais. aprox=2 só quando o traçado veio do memorial descritivo. geocodigo é o do IBGE."""
         if k in self.est["P"]:
             if nivel is not None and (self.est["P"][k]["reg"] != "legal" or nivel not in ((1, 2, 3, 4) if self.novo else (1, 2))):
                 return dict(erro="nivel só vale para limite legal: 1 internacional, 2 estadual, 3 municipal, 4 distrital.")
@@ -436,7 +502,18 @@ class Limites(Gravacao, Comum):
             return dict(erro="Diga a fonte do nome, do tipo, da população (com o ano) ou do memorial descritivo.")
         if tipo is not None and (t["reg"] != "especial" or str(tipo) not in next(a for a in self._atributos("centroide_limite_especial_p") if a["nome"] == "tipo")["valores"]):
             return dict(erro=f"Tipo {tipo} não serve aqui.", tipos=self.tipos()["centroide_limite_especial_p.tipo"])
+        quer = [a for a, v in (("nome", nome), ("tipo", tipo), ("geocodigo", geocodigo), ("populacao", populacao)) if v is not None]
+        ordem = 0 if origem == "operador" else self._origem(origem)
+        if quer and (not fonte or ordem is None):
+            return dict(erro='Diga fonte= e origem=: "oficial", "carta" (carta antiga do Exército), "outra" ou "operador" (decisão expressa dele).')
+        if quer and ordem and e_osm(fonte):
+            ordem = OUTRA
+        manda = {a: d for a in quer if t.get(a) and ordem > (d := (t.get("donos") or {}).get(a, [9, ""]))[0]}
+        if manda:
+            return dict(erro="A fonte que já está manda mais: " + "; ".join(f"{a} é de {d[1]}" for a, d in manda.items()) + '. Só troque com a decisão do operador: origem="operador".')
         self._antes()
+        for a in quer:
+            t.setdefault("donos", {})[a] = [ordem, fonte]
         for a, v in (("nome", grande(nome) if nome else None), ("tipo", tipo), ("aprox", aprox), ("geocodigo", str(geocodigo) if geocodigo else None), ("uf", uf), ("populacao", populacao)):
             if v is not None:
                 t[a] = v
@@ -457,17 +534,22 @@ class Limites(Gravacao, Comum):
         p = [self._coord(q, vista) for q in pontos]
         return p + [p[0]] if math.dist(p[0], p[-1]) > .01 else p
 
-    def novo_territorio(self, tipo, nome, fonte, pontos, vista=None):
-        """Território especial que nenhuma fonte digital tem (portaria, memorial, carta antiga), desenhado por você: tipo da EDGV, nome e polígono em pixels da vista ou em UTM."""
+    def novo_territorio(self, tipo, nome, fonte, pontos, vista=None, origem=None):
+        """Território especial que nenhuma fonte digital tem, desenhado por você sobre a imagem: tipo da EDGV, nome e polígono em pixels da vista ou em UTM. fonte e origem dizem de onde se sabe que ele existe: "oficial" (portaria, memorial), "carta" (carta antiga do Exército), "outra" ou "operador"."""
         if not nome or not fonte or len(pontos) < 3:
             return dict(erro="Informe nome, fonte e pelo menos três pontos.")
+        ordem = 0 if origem == "operador" else self._origem(origem)
+        if ordem is None:
+            return dict(erro='Diga a origem: "oficial", "carta", "outra" ou "operador".')
+        if self._copiou_osm([self._coord(q, vista) for q in pontos]):
+            return dict(erro=COPIA)
         if str(tipo) not in self.tipos()["centroide_limite_especial_p.tipo"]:
             return dict(erro=f"Tipo {tipo} não existe.", tipos=self.tipos()["centroide_limite_especial_p.tipo"])
         g = poligono([self._pontos(pontos, vista)]).makeValid()
         if g.intersection(self._area()).area() < 1:
             return dict(erro="Fora da área.")
         self._antes()
-        k = self._novo("T", dict(classe="especial", reg="especial", tipo=int(tipo), nome=grande(nome), fonte=fonte, ref="", data="", wkt=g.asWkt(3), sit="aceita", motivo=None, aprox=1, situacao=None, categoria=None))
+        k = self._novo("T", dict(classe="especial", reg="especial", tipo=int(tipo), nome=grande(nome), fonte=fonte, ref="", data="", wkt=g.asWkt(3), sit="aceita", motivo=None, aprox=1, situacao=None, categoria=None, ordem=ordem, desenhado=True, donos=dict(nome=[ordem, fonte], tipo=[ordem, fonte])))
         self._guardar("novo_territorio", territorio=k, nome=nome, tipo=tipo, fonte=fonte)
         return self._linha_t(k)
 
@@ -479,8 +561,12 @@ class Limites(Gravacao, Comum):
         """
         if not str(motivo or "").strip() or (pontos is None) == (camada is None):
             return dict(erro="Informe o motivo e um de: pontos ou camada.")
+        if pontos and self._copiou_osm([self._coord(q, vista) for q in pontos]):
+            return dict(erro=COPIA)
         if camada:
             c = self._camada(camada)
+            if e_osm(c.name(), c.source()):
+                return dict(erro=SEM_OSM)
             t, gs = self._tr(c.crs(), self.est["crs"]), []
             for f in list(c.selectedFeatures()) or list(c.getFeatures()):
                 g = QgsGeometry(f.geometry())
@@ -533,7 +619,7 @@ class Limites(Gravacao, Comum):
 
     def _desvio(self, ts):
         d = self._v("desvio_fonte_m")
-        return max((d["osm"] if t["fonte"] == "OSM" else d.get(t["classe"], d["outra"]) for t in ts), default=d["outra"])
+        return max((d.get(t["classe"], d["outra"]) for t in ts), default=d["outra"])
 
     def _poe_arcos(self, arcos, reg, alcance, mais=()):
         """arcos: [dict(pts, nivel, ts, xs)]. Casa com as feições e cria os trechos P."""
@@ -828,8 +914,8 @@ class Limites(Gravacao, Comum):
         self._guardar("marcar_vistos", trechos=ks, observacao=observacao)
         return dict(por_ver=self._por_ver()[:30])
 
-    def ver(self, k=None, janela=None, centro=None, lado=None, vetor=True, px=1000):
-        """Imagem da área inteira, de um território ou trecho (k="T3" ou "P5"), de uma janela ou de um centro em UTM. Os pixels do arquivo servem de pontos, com vista=, em redesenhar(), tracar(), area_sem_dados() e novo_territorio(). vetor=False dá a imagem limpa."""
+    def ver(self, k=None, janela=None, centro=None, lado=None, vetor=True, px=1000, osm=False):
+        """Imagem da área inteira, de um território ou trecho (k="T3" ou "P5"), de uma janela ou de um centro em UTM. Os pixels do arquivo servem de pontos, com vista=, em redesenhar(), tracar(), area_sem_dados() e novo_territorio(). vetor=False dá a imagem limpa. osm=True mostra em cinza tracejado o que consultar_osm() achou, só como referência."""
         if k:
             if k in self.est["P"]:
                 pts = self.est["P"][k]["pts"]
@@ -840,7 +926,8 @@ class Limites(Gravacao, Comum):
             c, l = self._quadro(pts, 300, 30000)
             centro, lado = centro or c, lado or l * 1.1
         self._prepara()
-        return self._vista(janela, centro, lado, vetor, px, self._tracos(), self._placas())
+        ref = [(p, "#b0b0b0", 1.5, True) for t in self.est.get("osm") or [] for p in partes_linha(self._contorno_dentro(QgsGeometry.fromWkt(t["wkt"]).intersection(self._area())))] if osm else []
+        return self._vista(janela, centro, lado, vetor, px, ref + self._tracos(), self._placas())
 
     def _placas(self):
         out = []
@@ -878,6 +965,8 @@ class Limites(Gravacao, Comum):
         q = [tuple(p["pts"][0])] + [self._coord(z, vista) for z in pontos] + [tuple(p["pts"][-1])]
         if comprimento(q) < 1:
             return dict(erro="Pontos de menos.")
+        if not sobre and self._copiou_osm(q[1:-1]):
+            return dict(erro=COPIA)
         self._antes()
         novo = [(None, q)]
         if sobre:
@@ -920,6 +1009,8 @@ class Limites(Gravacao, Comum):
         q = [self._coord(z, vista) for z in pontos]
         if len(q) < 2:
             return dict(erro="Pontos de menos.")
+        if not sobre and self._copiou_osm(q):
+            return dict(erro=COPIA)
         alvo = une([self._moldura()] + [linha(p["pts"]) for p in self.est["P"].values()] + [linha(v["pts"]) for x in HOSP for v in self.H[x].values()])
         for i in (0, -1):
             z = alvo.nearestPoint(ponto(q[i])).asPoint()
@@ -979,6 +1070,8 @@ class Limites(Gravacao, Comum):
         O que a tabela não diz fica 9999 e aparece em validar().
         """
         c = self._camada(camada)
+        if e_osm(rotulo, c.name(), c.source()):
+            return dict(erro=SEM_OSM)
         ats = {a["nome"]: a for a in self._atributos("llp_ponto_controle_p")}
         ruim = [n for n in {**(campos or {}), **(fixos or {})} if n not in ats] + [v for v in (campos or {}).values() if v not in c.fields().names()]
         if ruim:

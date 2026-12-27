@@ -6,6 +6,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import tempfile
 import threading
 import time
@@ -99,6 +100,16 @@ def caixa_texto(P, x, y, w, h, t, cor="white", fundo=170):
     P.drawText(QRectF(x + 3, y, w - 3, h), int(Qt.AlignmentFlag.AlignVCenter), str(t))
 
 
+TESTE = "TESTE: imagem do Google Satellite. Este resultado não serve à produção"
+INTERNET = (("Google", r"google(apis)?\.|gstatic"), ("Bing", r"virtualearth|bing\."), ("Esri", r"arcgisonline"), ("Mapbox", r"mapbox"), ("OpenStreetMap", r"openstreetmap"))
+
+
+def _da_internet(c):
+    """Nome do mosaico público, se a camada vem de um deles."""
+    s = urllib.parse.unquote(c.source()).lower()
+    return next((n for n, r in INTERNET if re.search(r, s)), None)
+
+
 class Tarefa:
     """Área, imagem e telas. O estado fica gravado na pasta, porque as variáveis não persistem entre chamadas."""
     ESTADO = "estado.json"
@@ -173,15 +184,32 @@ class Tarefa:
         self._area()
         return self._borda_g.distance(QgsGeometry.fromPointXY(QgsPointXY(*p)))
 
-    def imagem_google(self):
-        """Carrega o Google Satellite como XYZ, para teste (conferir os termos de uso para produção)."""
-        c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
-        if not c.isValid():
-            return dict(erro="Não foi possível abrir o Google Satellite.")
-        QgsProject.instance().addMapLayer(c)
-        self.est["imagem"] = c.id()
+    def _usa_imagem(self, ref):
+        """Fixa a imagem de trabalho. Mosaico de internet sem licença para mapear é recusado."""
+        c = self._camada(ref)
+        d = _da_internet(c)
+        if d:
+            return dict(erro=f"'{c.name()}' vem de {d} e não pode ser usada na produção. Abra no projeto a imagem local ou o WMS da missão.")
+        self.est.update(imagem=c.id(), teste=False)
+
+    def imagem_google(self, teste=False):
+        """SÓ PARA TESTE E DEMONSTRAÇÃO, nunca na produção: carrega o Google Satellite. O relatório sai marcado como teste."""
+        if teste is not True:
+            return dict(erro="O Google Satellite não pode ser usado na produção. Abra no projeto a imagem local ou o WMS da missão e chame definir(imagem=...).")
+        c = next((x for x in QgsProject.instance().mapLayersByName("Google Satellite") if _da_internet(x)), None)
+        if c is None:
+            c = QgsRasterLayer(GOOGLE, "Google Satellite", "wms")
+            if not c.isValid():
+                return dict(erro="Não foi possível abrir o Google Satellite.")
+            QgsProject.instance().addMapLayer(c)
+        self.est.update(imagem=c.id(), teste=True)
         self._grava_estado()
-        return dict(camada=c.id())
+        return dict(camada=c.id(), aviso=TESTE)
+
+    def _nota_imagem(self):
+        """Linha do relatório que diz com que imagem se trabalhou."""
+        c = QgsProject.instance().mapLayer(self.est["imagem"] or "")
+        return f"**{TESTE}**" if self.est.get("teste") else f"Imagem: {c.name()}." if c else "Imagem: nenhuma."
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""
