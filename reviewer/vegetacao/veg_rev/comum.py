@@ -2,6 +2,7 @@
 """O que o executor e o revisor de vegetação têm em comum: linhas que fecham os polígonos, medidas da imagem e cores dos tipos."""
 import math
 import os
+import re
 
 import numpy as np
 from osgeo import gdal, ogr
@@ -39,12 +40,26 @@ def r1(p):
     return (round(float(p[0]), 1), round(float(p[1]), 1))
 
 
+CURVA = re.compile(r"curvas?[ _-]*(de[ _-]*)?(n[ií]vel|mestra|intermedi|auxiliar|batim)|isolinha|is[oó]ips|hipsom|isob[aá]t|contour", re.I)
+
+
 class Comum(Tarefa):
     _lim = None
 
+    @staticmethod
+    def _curva(c):
+        """Curva de nível ou batimétrica, pelo nome da camada, da tabela de origem ou pelos atributos da EDGV (cota e indice). É relevo: não é linha no terreno e não fecha polígono."""
+        m = re.search(r"layername=([^|]+)|table=(\"[^\"]+\"(?:\.\"[^\"]+\")?)", c.source())  # a pasta e o banco podem ter curva no nome sem a camada ser uma
+        tabela = (m.group(1) or m.group(2)) if m else os.path.basename(c.source().split("|")[0])
+        return bool(CURVA.search(f"{c.name()} {tabela}")) or {"cota", "indice"} <= {n.lower() for n in c.fields().names()}
+
+    def _curvas_no_limite(self):
+        """Curvas de nível indicadas como linha que fecha polígono, por engano."""
+        return sorted({n for l in (self.est["camadas_limite"] or {}).values() for n in l for c in QgsProject.instance().mapLayersByName(n) if self._curva(c)})
+
     def _camadas_de(self, letra):
         nomes = (self.est["camadas_limite"] or {}).get(letra) or self.par["linhas"][letra]
-        return [c for n in nomes for c in QgsProject.instance().mapLayersByName(n) if c.isValid()]
+        return [c for n in nomes for c in QgsProject.instance().mapLayersByName(n) if c.isValid() and not self._curva(c)]
 
     def _limites_de_osm(self):
         """Camadas de limite que vieram de fonte não oficial, pelo nome: a geometria delas não pode ser copiada para o contorno da vegetação."""

@@ -29,6 +29,7 @@ Os números mudam quando você desenha ou apaga: peça de novo antes de usar.
 
 1. Vias, ferrovias, hidrografia e área edificada já têm de estar extraídas (há agentes para elas). Não desenhe delimitador por cima do que elas já fecham.
 2. Não altere a forma dessas linhas. Falta uma? Avise o operador. `fechar_linhas()` leva até a linha vizinha a ponta que para a menos de 5 m; só com o acordo do operador, porque mexe em outra subfase.
+   **Curva de nível não fecha polígono.** É relevo, não é linha no terreno. Se uma mancha está fechada por via ou rio a norte, sul e leste e a oeste só há uma curva de nível, desenhe ali o delimitador, pelo que a imagem mostra, sem copiar a curva. O agente ignora as curvas abertas no projeto (`linhas()` diz quais) e recusa curva em `definir(linhas=...)`.
 3. Nunca dois centroides no mesmo polígono. Dois tipos na mesma face pedem um delimitador, ou um dos tipos está errado.
 4. Toda decisão leva motivo: o que se vê na imagem ou o que a fonte diz.
 5. **Imagem:** use a que está no projeto do QGIS, arquivo local ou WMS. Sem imagem, pare e peça uma ao operador. O Google Satellite (`v.imagem_google(teste=True)`) só entra se o operador pedir um teste com essas palavras; nunca na produção.
@@ -142,6 +143,7 @@ v.flags()        # aux_revisao_p, _l e _a ainda abertas
 Cada flag traz a posição, a face e o delimitador mais próximo. Veja o local, corrija, veja de novo e `v.fechar_flag(camada, fid, "o que foi feito")`. Se discordar, não feche: explique ao operador.
 - Limite fora do lugar: desenhe o novo com `delimitar()`, diga o tipo da face nova e use `limpar()` para tirar o velho.
 - Ao mudar um delimitador, as faces ao lado podem voltar a ficar por decidir: decida-as antes de `limpar()`.
+- P05, polígono fechado pela curva de nível: desenhe o delimitador ali com `delimitar()`, pela imagem, e diga o tipo dos dois lados.
 - Dois centroides de tipos diferentes no polígono: olhe a imagem antes de apagar um. Pode faltar o delimitador.
 - TSI: falta sobre brejo, sobreposição, polígono partido, água dentro e `visivel` vazio se resolvem sozinhos ao carregar e gravar, porque o terreno é refeito. O que sobra fora do brejo aparece como `T`: mantenha com fonte ou `excluir_tsi()`.
 - `sujeito_inundacao` Sim sem fonte: volte a Não com `v.tipo([id], mesmo_tipo, "sem fonte", 2)`, senão o polígono inteiro vira TSI.

@@ -1,8 +1,10 @@
 # Agente revisor de Vegetação
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 27/12/2026. Em teste.
 
-**O que mudou da 0.2.0:** a imagem é só local ou WMS, com o Google Satellite restrito a teste; o código novo T11 acusa terreno sujeito a inundação copiado de fonte não oficial, como o OpenStreetMap; diferir do OpenStreetMap não é erro.
+**O que mudou da 0.3.0:** curva de nível não fecha polígono. O código novo P05 aponta o polígono que só fecha por uma curva e cobra o delimitador; com a camada de curvas aberta no projeto, a checagem é automática.
+
+**O que mudou na 0.3.0:** a imagem é só local ou WMS, com o Google Satellite restrito a teste; o código novo T11 acusa terreno sujeito a inundação copiado de fonte não oficial, como o OpenStreetMap; diferir do OpenStreetMap não é erro.
 
 **O que mudou na 0.2.0:** revisa também o **terreno sujeito a inundação** (TSI). Onde a vegetação é brejo ou pântano tem de haver um polígono de TSI por cima; os códigos novos são T01 a T10.
 
@@ -73,6 +75,10 @@ Sete cópias dos bancos de Palmas/TO, com erros de TSI e de atributo ligados a e
 | Camadas alteradas | não | não | |
 
 São erros que uma regra pega; não medem a várzea que só um olho treinado vê. Nos bancos sem erro, nenhuma flag de TSI. O executor, como corretor, leu as 14 flags de uma cópia, e o banco voltou aos mesmos polígonos e hectares do original. As demais checagens deram o mesmo resultado da 0.2.0 nas cópias antigas. As 15 flags a mais são efeito dos erros inseridos, quase todas perguntas sobre a distância da água.
+
+### Curva de nível (0.4.0)
+
+Em cópias das mesmas áreas, trocamos delimitadores por curvas de nível no mesmo lugar e pusemos mais cinco curvas atravessando cada área. Os 15 trechos (5 na sul, 10 na norte) foram apontados com P05. Com as curvas abertas e os delimitadores no lugar, nenhuma flag nova. As curvas são simuladas; falta testar com curvas de uma carta.
 
 ### Vegetação (0.1.0)
 

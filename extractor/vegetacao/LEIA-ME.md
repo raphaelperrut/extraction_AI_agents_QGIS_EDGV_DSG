@@ -1,8 +1,11 @@
 # Agente executor de Vegetação
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 27/12/2026. Em teste.
 
-**O que mudou da 0.2.0**
+**O que mudou da 0.3.0**
+- Curva de nível não fecha polígono. O agente ignora as que estão abertas no projeto, recusa curva indicada como limite e, onde só ela passa, desenha o delimitador.
+
+**O que mudou na 0.3.0**
 - Imagem só local ou WMS, aberta no QGIS. O Google Satellite virou opção de teste, e o agente o recusa fora disso.
 - Quando as fontes discordam num atributo, vale a oficial, depois a carta antiga, depois a não oficial. O agente recusa geometria do OpenStreetMap.
 - No fim, roda duas rotinas do DSGTools na área de trabalho e corrige: geometria inválida e vértice não compartilhado.
@@ -23,6 +26,8 @@ Agente de IA que faz a subfase **Vegetação** na EDGV 3.0 Topo, para 1:25.000, 
 | `elemnat_terreno_sujeito_inundacao_a` | terreno sujeito a inundação, com `visivel` e a origem em `observacao` |
 
 São os 26 tipos da EDGV Topo 2.0: floresta densa e esparsa, cerrado, caatinga, campo, vegetação arbustiva, restinga, mangue, brejo, campinarana, reflorestamento, oito classes de cultivo, seis de terreno exposto e neve.
+
+**Curva de nível não fecha polígono**, porque é relevo e não linha no terreno. Se a mancha está bem fechada em três lados e no quarto só passa uma curva, o agente desenha ali o delimitador, pela imagem.
 
 O mesmo tipo dos dois lados de uma via são dois polígonos, cada um com o seu centroide, como faz o workflow do DSGTools.
 

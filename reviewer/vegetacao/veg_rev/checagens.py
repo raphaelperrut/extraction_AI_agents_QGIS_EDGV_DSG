@@ -4,7 +4,8 @@ import collections
 import math
 
 import numpy as np
-from qgis.core import Qgis, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeature, QgsField, QgsFields, QgsGeometry, NULL
+from qgis.core import (
+    Qgis, QgsExpression, QgsExpressionContext, QgsExpressionContextUtils, QgsFeature, QgsFeatureRequest, QgsField, QgsFields, QgsGeometry, QgsProject, QgsVectorLayer, QgsWkbTypes, NULL)
 
 from . import faces as G
 from . import imagem as V
@@ -24,6 +25,8 @@ def giro(a, b, c):
 
 
 class Checagens:
+    _cur = None
+
     def _ap(self, cod, grav, geom, fs, desc, campo=None, tipo="p"):
         self._novos.append(dict(cod=cod, grav=grav, geom=geom, fs=list(fs), desc=desc, campo=campo, tipo=tipo))
 
@@ -356,6 +359,30 @@ class Checagens:
                 self._ap("A03", "conferir", onde, [k], "sujeito_inundacao: Sim (1). A imagem de uma data só não mostra isso: qual é a fonte?", campo="sujeito_inundacao")
 
     # ======================================================== polígonos
+    def _curvas(self):
+        """Curvas de nível abertas no projeto, na área, em metros."""
+        if self._cur is None:
+            self._cur, area = [], self._area()
+            for c in QgsProject.instance().mapLayers().values():
+                if isinstance(c, QgsVectorLayer) and c.geometryType() == QgsWkbTypes.GeometryType.LineGeometry and self._curva(c):
+                    t, r = self._tr(c.crs(), self.est["crs"]), self._tr(self.est["crs"], c.crs()).transformBoundingBox(area.boundingBox())
+                    for f in c.getFeatures(QgsFeatureRequest().setFilterRect(r)):
+                        g = QgsGeometry(f.geometry())
+                        g.transform(t)
+                        self._cur.append(g)
+        return self._cur
+
+    def _pela_curva(self, g):
+        """Trechos do contorno de g que nenhuma linha válida fecha e que correm em cima de uma curva de nível."""
+        perto = [q.buffer(1.5, 2) for q in self._curvas() if q.intersects(g.buffer(1.5, 2))]
+        if not perto:
+            return []
+        self._limites()
+        b = g.boundingBox().buffered(2)
+        vale = [linha(self._lim[i][1]) for i in self._ilim.intersects(b)] + [linha(self.f[k]["pts"]) for k in self._de("L")] + [self._borda_g]
+        resto = contorno(g).difference(G.une([q.buffer(1, 2) for q in vale if q.boundingBox().intersects(b)]))
+        return [p for p in partes_linha(resto.intersection(G.une(perto)).mergeLines()) if comprimento(p) > 20]
+
     def _ch_poligonos(self):
         """cobter_vegetacao_a, se houver: sobreposição, tipo diferente do centroide, contorno fora das linhas, polígono faltando."""
         fs = self._faces()
@@ -369,7 +396,7 @@ class Checagens:
                     self._ap("P01", "erro", self._anel(x), [], f"Polígonos sobrepostos em {dec(x.area() / 1e4, 2)} ha (cobter_vegetacao_a {y['fid']} e {self._pol[j]['fid']}): deixe um só", tipo="a")
         meio = [x["g"].pointOnSurface() for x in fs]
         dono = [[y for j in ind.intersects(q.boundingBox()) if (y := self._pol[j])["g"].contains(q)] for q in meio]
-        repetido = set()
+        repetido, ja_curva = set(), []
         for y in self._pol:
             den = [i for i in range(len(fs)) if y in dono[i]]
             tipos = {fs[i]["v"] for i in den if fs[i]["v"] is not None}
@@ -378,8 +405,15 @@ class Checagens:
                 self._ap("P02", "erro", self.f[c[0]]["p"], c[:3], f"tipo: o polígono (cobter_vegetacao_a {y['fid']}) tem {self._nome_tipo(y['tipo'])} e o centroide, {', '.join(self._nome_tipo(t) for t in sorted(tipos))}", campo="tipo")
             meu = y["g"].intersection(self._area())
             d = meu.symDifference(G.une_faces([fs[i]["g"] for i in den])) if den else meu
+            pela_curva = self._pela_curva(y["g"]) if d.area() > 50 else []
+            for p in pela_curva:
+                if not any(linha(p).distance(z) < 2 for z in ja_curva):
+                    ja_curva.append(ponto(ponto_em(p, comprimento(p) / 2)[0]))
+                    self._ap("P05", "erro", p, c[:1], f"O polígono (cobter_vegetacao_a {y['fid']}) está fechado pela curva de nível em {comprimento(p):.0f} m: curva não fecha polígono. Falta o delimitador, desenhado pela imagem", tipo="l")
             for a in partes_area(d):
                 g = poligono(a)
+                if any(g.distance(linha(p)) < 2 for p in pela_curva):
+                    continue
                 m = g.pointOnSurface()
                 if g.area() <= 50 or g.buffer(-.5, 2).isEmpty() or g.area() < 1000 and any(q.distance(g) < 40 for q in solto):
                     continue

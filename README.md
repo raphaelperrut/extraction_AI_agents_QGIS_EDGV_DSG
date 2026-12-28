@@ -15,7 +15,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
-| Vegetação | [0.3.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.3.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
+| Vegetação | [0.4.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.4.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
 | Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
@@ -314,6 +314,8 @@ Testes em duas cidades:
 
 O agente separa a imagem por cor, brilho e textura, dá a cada pedaço um tipo da EDGV e desenha o delimitador onde o tipo muda e nenhuma linha existente separa. Cada polígono fechado leva um centroide, de um tipo só.
 
+**Curva de nível não fecha polígono**, porque é relevo e não uma linha no terreno. Onde só ela passa, o agente desenha o delimitador pela imagem.
+
 **Campo Grande.** São 61 polígonos, de 9 tipos. O tipo de 2 deles veio do polígono vizinho, e o dos outros, da imagem.
 
 ![Imagem e vegetação extraída no oeste de Campo Grande](docs/figuras/vegetacao_executor_mapa_campo-grande.jpg)
@@ -360,6 +362,8 @@ Na área norte restaram 2 pontos entre camadas de outras subfases, que o relató
 | Flags criadas | 49 | 12 | 61 |
 
 São erros que uma regra pega, e o mesmo autor escreveu o detector e a lista de erros. O teste não mede a várzea que só um olho treinado vê.
+
+**Polígono fechado por curva de nível.** A versão 0.4.0 aponta esse erro e cobra o delimitador. Em Palmas, delimitadores foram trocados por curvas simuladas, e o revisor apontou os 15 trechos. Falta testar com as curvas de uma carta.
 
 ### Edificação
 

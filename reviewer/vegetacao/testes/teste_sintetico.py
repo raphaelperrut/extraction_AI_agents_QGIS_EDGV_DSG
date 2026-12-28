@@ -11,7 +11,7 @@ import sys
 
 A = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(A, ".."), A]
-from qgis.core import QgsApplication, QgsProject, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsApplication, QgsFeature, QgsProject, QgsRasterLayer, QgsVectorLayer
 app = QgsApplication([], False)
 app.initQgis()
 from veg_rev import Revisor  # noqa: E402
@@ -61,6 +61,25 @@ print("erros plantados:", n, "| achados:", n - len(perdidos), "| não couberam:"
 for x in perdidos:
     print("  perdido:", x["cod"], x["erro"], "(só imagem)" if x["visual"] else "")
 assert n > 20 and not [x for x in perdidos if not x["visual"]]
+# polígonos fechados pela curva de nível: um delimitador sai do banco e uma curva fica no lugar exato dele
+for x in (ruim, ruim + "-wal", ruim + "-shm"):
+    if os.path.exists(x):
+        os.remove(x)
+shutil.copy(bom, ruim)
+c = QgsVectorLayer(f"{ruim}|layername=delimitador_vegetacao_l", "x", "ogr")
+f = max(c.getFeatures(), key=lambda f: f.geometry().length())
+cn = QgsVectorLayer("MultiLineString?crs=EPSG:4674", "elemnat_curva_nivel_l", "memory")
+q = QgsFeature()
+q.setGeometry(f.geometry())
+cn.dataProvider().addFeatures([q])
+P.addMapLayer(cn)
+r, v, _ = revisa(bom, os.path.join(D, "revisao_curva_bom"), False)
+assert v["erros"] == 0 and v["a_confirmar"] == 0, "curva em cima do delimitador que existe não é erro"
+assert "erro" in r.definir(P.mapLayersByName("delimitador_vegetacao_l")[-1].id(), area=area, linhas={"O": ["elemnat_curva_nivel_l"]})
+assert c.dataProvider().deleteFeatures([f.id()])
+r, v, _ = revisa(ruim, os.path.join(D, "revisao_curva"), False)
+print("fechado pela curva:", v["por_codigo"], [x["desc"] for x in r.est["ap"]])
+assert sum(x["cod"] == "P05" for x in r.est["ap"]) == 1 and any(x["cod"] == "C02" for x in r.est["ap"]) and not any(x["cod"] in ("P03", "P04") for x in r.est["ap"])
 print("Teste concluído sem erro.")
 sys.stdout.flush()
 os._exit(0)

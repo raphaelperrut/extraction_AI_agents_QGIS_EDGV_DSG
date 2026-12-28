@@ -16,6 +16,7 @@ Você é o revisor. Encontra erros nos delimitadores, nos centroides e nos polí
 6. **Geometria** se confere com a imagem em uso, não com mapa de terceiros. Diferir do OpenStreetMap não é erro: é dúvida para olhar na imagem. Erro é ter copiado a geometria dele (T11).
 7. **Atributo**, quando as fontes discordam: vale o dado oficial (IBGE, DNIT, ANA), depois a carta antiga do Exército, depois o não oficial. Diga na flag a fonte que embasa o apontamento.
 8. Flags ficam em edição. Use `salvar=True` só se o operador pedir.
+9. **Curva de nível não fecha polígono**: é relevo, não linha no terreno. Onde só ela separa dois polígonos, falta o delimitador (P05). Abra a camada de curvas no projeto, se houver, para essa checagem.
 
 ## Como chamar
 
@@ -78,6 +79,7 @@ Vão no campo `observacao`, com a feição.
 | C03, C04 | centroide em cima da linha; em água, área edificada ou área sem dados |
 | P01, P02 | polígonos sobrepostos; tipo do polígono diferente do tipo do centroide |
 | P03, P04 | polígono que não segue as linhas; centroide sem polígono |
+| P05 | polígono fechado pela curva de nível: falta o delimitador |
 | M01, M02 | mancha menor que 15.625 m²; faixa com menos de 25 m, a conferir |
 | A01, A02 | vazio, 9999 ou fora do domínio; contra a regra oficial |
 | A03, A04 | sujeito_inundacao Sim, a conferir a fonte; tipo que não é do bioma informado |
