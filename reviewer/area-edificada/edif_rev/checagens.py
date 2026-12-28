@@ -293,6 +293,7 @@ class Checagens:
                     p = max(partes_linha(junto.mergeLines() if junto.isMultipart() else junto) or partes_linha(junto), key=comprimento)
                     self._ap("P02", "erro", p, (y["c"] + z["c"])[:2], "Áreas edificadas vizinhas com os mesmos atributos: una num polígono só, com um centroide", tipo="l")
         # o polígono tem de ser a soma de quadras inteiras
+        na_curva = [linha(x["geom"]) for x in self._novos if x["cod"] == "P05"]  # já apontado, com o motivo
         solto = [ponto(x["geom"]) for x in self._novos if x["cod"] in ("D01", "D02", "G03", "G04")]  # ali o contorno muda quando o delimitador for corrigido
         for y in self._pol:
             meu = y["g"].intersection(self._area())
@@ -300,8 +301,22 @@ class Checagens:
             d = meu.symDifference(G.une_faces(den)) if den else meu
             for a in partes_area(d):
                 g = poligono(a)
-                if g.area() > 50 and not g.buffer(-.5, 2).isEmpty() and not (g.area() < 1000 and any(q.distance(g) < 40 for q in solto)):
+                if g.area() > 50 and not g.buffer(-.5, 2).isEmpty() and not any(q.distance(g) < 1 for q in na_curva) and not (g.area() < 1000 and any(q.distance(g) < 40 for q in solto)):
                     self._ap("P03", "erro", self._anel(g), y["c"][:1], f"O contorno da área edificada não segue as linhas: {g.area():.0f} m² " + ("a mais" if meu.contains(g.pointOnSurface()) else "a menos") + ". Falta delimitador, ou o polígono está desatualizado", tipo="a")
+
+    def _ch_curvas(self):
+        """Curva de nível não é limite no terreno: contorno apoiado nela pede delimitador, e delimitador copiado dela pede conferência."""
+        self._faces()
+        curvas = self._curvas()[1]
+        if curvas is None:
+            return
+        for k in self._de("L"):
+            for p in self._na_curva(linha(self.f[k]["pts"]), curvas):
+                self._ap("D08", "conferir", ponto_em(p, comprimento(p) / 2)[0], [k], f"Delimitador corre {comprimento(p):.0f} m em cima de uma curva de nível: ele segue a borda das construções na imagem?")
+        limites = G.une([linha(p).buffer(1.5, 4) for _, p in self._limites()] + [linha(self.f[k]["pts"]).buffer(1.5, 4) for k in self._de("L")] + [self._borda_g.buffer(1.5, 4)])
+        for y in self._pol:
+            for p in self._na_curva(contorno(y["g"]).difference(limites), curvas):
+                self._ap("P05", "erro", p, y["c"][:1], f"Área edificada fechada por curva de nível em {comprimento(p):.0f} m: a curva não é limite. Desenhe o delimitador pela imagem", tipo="l")
 
     def _iguais(self, y, z):
         """Mesmos atributos. Precário vazio ou fora do domínio conta como Não: esse erro tem flag própria e não pode esconder o outro."""

@@ -51,6 +51,23 @@ assert a.dataProvider().addFeatures([q])[0]
 _, v = revisa(dup, os.path.join(D, "revisao_dup"), False)
 print("polígono repetido:", v["por_codigo"], v["poligono"])
 assert v["erros"] >= 1 and "P01" in str(v["por_codigo"]), v
+# curva de nível: polígono fechado por ela, sem delimitador, é erro; delimitador em cima dela é para conferir; curva longe não gera nada
+curva = QgsVectorLayer(os.path.join(D, "curva.gpkg"), "elemnat_curva_nivel_l", "ogr")
+P.addMapLayer(curva)
+z, v = revisa(os.path.join(D, "banco.gpkg"), os.path.join(D, "revisao_curva"), False)
+print("delimitador perto da curva:", v["por_codigo"])
+assert v["erros"] == 0 and v["por_codigo"].get("D08 conferir") == 1, v
+sem = os.path.join(D, "sem_delimitador.gpkg")
+shutil.copy(os.path.join(D, "banco.gpkg"), sem)
+a = QgsVectorLayer(f"{sem}|layername=delimitador_area_edificada_l", "a", "ogr")
+assert a.dataProvider().deleteFeatures([q.id() for q in a.getFeatures()])
+z, v = revisa(sem, os.path.join(D, "revisao_sem"), False)
+print("fechado pela curva:", v["por_codigo"])
+assert v["por_codigo"].get("P05 erro") and "P03 erro" not in v["por_codigo"], v
+P.removeMapLayer(curva.id())
+z, v = revisa(sem, os.path.join(D, "revisao_sem2"), False)
+print("o mesmo, sem a camada de curvas:", v["por_codigo"])
+assert v["por_codigo"].get("P03 erro") and "P05 erro" not in v["por_codigo"], v
 # fontes: vale a mais forte; diferença com dado não oficial só conta se ele traz algo, e nada disso vira erro sozinho
 ref = QgsVectorLayer("Polygon?crs=EPSG:31981&field=osm_id:string", "favelas", "memory")
 q = QgsFeature(ref.fields())

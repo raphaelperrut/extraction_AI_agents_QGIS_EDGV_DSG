@@ -190,7 +190,7 @@ class Edificada(Rotinas, Comum):
         for letra, p in l:
             km[NOMES[letra]] += comprimento(p) / 1000
         falta = [n for x in "RFH" for n in self.par["linhas"][x][:1] if not self._camadas_de(x)]
-        return dict(camadas=sorted({c.name() for x in "RFHO" for c in self._camadas_de(x)}), km={k: round(v, 2) for k, v in km.items()}, mascaras=len(self._masc),
+        return dict(camadas=sorted({c.name() for x in "RFHO" for c in self._camadas_de(x)}), km={k: round(v, 2) for k, v in km.items()}, mascaras=len(self._masc), curvas_de_nivel_ignoradas=self._curvas()[0],
                     camadas_que_faltam=falta, quase_ligadas=self._quase()[:20],
                     aviso="Sem estas camadas a área edificada fica com delimitador onde já há limite natural. Extraia-as antes." if falta else None)
 
@@ -890,6 +890,10 @@ class Edificada(Rotinas, Comum):
                 e.append(("geometria", "Delimitador cruza a si mesmo", f"L{k}", x["pts"][0]))
         for k, q, n in self._paralelos():
             e.append(("incomum", f"Delimitador corre {n:.0f} m ao lado de uma linha que já fecha o polígono: use a linha", f"L{k}", q))
+        curvas = self._curvas()[1]
+        for k, x in self.est["delim"].items():
+            for p in self._na_curva(linha(x["pts"]), curvas):
+                e.append(("incomum", f"Delimitador corre {comprimento(p):.0f} m em cima de uma curva de nível: confira se segue a borda das construções na imagem", f"L{k}", ponto_em(p, comprimento(p) / 2)[0]))
         for q in self._quase():
             e.append(("incomum", f"Linha vizinha para a {q['falta_m']} m de outra, sem tocar: a face só fecha com a tolerância; peça a correção na subfase dela", "", q["centro"]))
         campos = QgsFields()

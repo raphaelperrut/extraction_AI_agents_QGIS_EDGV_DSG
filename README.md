@@ -14,7 +14,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Via de deslocamento | [0.3.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.3.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
-| Área edificada | [0.4.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.4.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Área edificada | [0.5.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.5.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
 | Vegetação | [0.4.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.4.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
 | Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
 | Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
@@ -279,6 +279,8 @@ Teste em 4,16 km² no oeste de Campo Grande/MS. As vias que servem de limite vie
 
 O agente fecha os polígonos com as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam (em rosa), une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. No teste, 121 quadras viraram 3 áreas.
 
+**Curva de nível não fecha polígono**, porque é relevo e não uma linha no terreno. Onde só ela passa, o agente desenha o delimitador pela imagem. Com 174 curvas abertas no projeto, o resultado do teste foi o mesmo.
+
 > O workflow de área edificada do DSGTools usa toda rua como limite e, com um centroide por área unida, fecha só a quadra do centroide. Para usá-lo, grave com `por_quadra=True`. Os detalhes estão no [`LEIA-ME.md`](extractor/area-edificada/LEIA-ME.md) do executor.
 
 ![Imagem e resultado da extração de área edificada em Campo Grande](docs/figuras/area-edificada_executor_mapa.jpg)
@@ -298,6 +300,8 @@ O executor também corrige as flags do revisor. Neste exemplo, a avenida e a mat
 #### Revisor
 
 O revisor apontou os 32 erros inseridos de propósito, com 41 flags (em círculos). Em dois deles, o lugar estava certo, mas o código não era o previsto na lista de acertos. Sem esses dois, seriam 30. Essa revisão é da versão 0.3.0; as regras e a leitura da imagem não mudaram na 0.4.0.
+
+A versão 0.5.0 aponta também a área fechada por curva de nível e manda conferir o delimitador que corre em cima de uma. As duas regras novas só foram testadas com dados simulados.
 
 ![Banco sem erros e banco com os erros inseridos e as flags do revisor de área edificada](docs/figuras/area-edificada_revisor_flags.jpg)
 

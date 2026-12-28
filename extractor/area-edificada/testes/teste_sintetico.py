@@ -142,6 +142,21 @@ P.addMapLayer(osm)
 assert eh_osm(osm) and not eh_osm(P.mapLayersByName("infra_via_deslocamento_l")[0])
 assert "erro" in e.definir(linhas={"R": ["ruas"]})
 e.definir(linhas=dict())
+# curva de nível no projeto não muda nada e não serve de limite: do lado leste do bairro só há ela, e o delimitador é obrigatório
+n_ = len(e._faces())
+curva = QgsVectorLayer("LineString?crs=EPSG:31981&field=cota:integer", "elemnat_curva_nivel_l", "memory")
+q = QgsFeature(curva.fields())
+q.setGeometry(QgsGeometry.fromPolylineXY([QgsPointXY(X0 + a, Y0 + b) for a, b in ((700, 300), (726, 300), (726, 660), (700, 660))]))
+curva.dataProvider().addFeature(q)
+curva.updateExtents()
+P.addMapLayer(curva)
+assert e.linhas()["curvas_de_nivel_ignoradas"] == ["elemnat_curva_nivel_l"]
+e._lim = e._fa = None
+assert len(e._faces()) == n_, "a curva de nível fechou polígono"
+assert "erro" in e.definir(linhas={"O": ["elemnat_curva_nivel_l"]})
+e.definir(linhas=dict())
+QgsVectorFileWriter.writeAsVectorFormatV3(curva, os.path.join(D, "curva.gpkg"), P.transformContext(), o)
+P.removeMapLayer(curva.id())
 q = e.linhas()
 assert not q["quase_ligadas"] and not q["camadas_que_faltam"], q
 s = e.sugerir()

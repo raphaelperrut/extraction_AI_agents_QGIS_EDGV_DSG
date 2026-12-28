@@ -8,7 +8,7 @@ Agentes que revisam a extração, uma pasta por subfase da EDGV 3.0 Topo. O revi
 | [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, com viadutos, túneis, dutos e demais transportes, 1:25.000 | 0.3.0, em teste |
 | [`ferrovia`](ferrovia/LEIA-ME.md) | Ferrovia, com viadutos e túneis, 1:25.000 | 0.3.0, em teste |
 | [`hidrografia`](hidrografia/LEIA-ME.md) | Hidrografia e curvas de nível, 1:25.000 | 0.2.0, em teste |
-| [`area-edificada`](area-edificada/LEIA-ME.md) | Área edificada, 1:25.000 | 0.4.0, em teste |
+| [`area-edificada`](area-edificada/LEIA-ME.md) | Área edificada, 1:25.000 | 0.5.0, em teste |
 | [`vegetacao`](vegetacao/LEIA-ME.md) | Vegetação e terreno sujeito a inundação, 1:25.000 | 0.4.0, em teste |
 | [`edificacao`](edificacao/LEIA-ME.md) | Edificação, 1:25.000 | 0.2.0, em teste |
 | [`intersecao`](intersecao/LEIA-ME.md) | Interseção de hidrografia com transporte, 1:25.000 | 0.2.0, em teste |

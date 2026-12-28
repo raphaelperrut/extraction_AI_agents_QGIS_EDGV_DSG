@@ -23,6 +23,7 @@ Imprima os retornos com `print`. As funções de ver devolvem o caminho de uma f
 ## Regras que não se quebram
 
 1. Vias, ferrovias e hidrografia já têm de estar extraídas (há agentes para elas). Não desenhe delimitador por cima do que elas já fecham.
+1b. **Curva de nível não fecha polígono.** Ela não é um limite no terreno. Se a área está limitada a norte, sul e leste e a oeste só há uma curva de nível, falta o delimitador a oeste: desenhe-o pela borda das construções na imagem, sem copiar a curva. Camada de curva é ignorada, e `definir(linhas=...)` a recusa.
 2. Não altere a forma dessas linhas. Se uma via falta ou está fora do lugar, avise o operador; não disfarce com delimitador.
 3. Nada fica de fora sem motivo: `nao_edificada()`, `excluir()` e `aceitar_furo()` levam a razão, que vai para o relatório.
 4. `assentamento_precario` só é Sim se uma fonte ou o operador disser. A aparência das casas não basta: escreva a suspeita no relato.
@@ -54,7 +55,7 @@ Imprima os retornos com `print`. As funções de ver devolvem o caminho de uma f
 e.definir(imagem="nome da camada", area="aux_moldura_a", banco="delimitador_area_edificada_l")
 print(e.linhas())
 ```
-`area` também aceita `[xmin, ymin, xmax, ymax]` em graus ou `"tela"`. Sem imagem, pare e peça ao operador. Sem banco: `e.criar_banco(caminho)` cria um GeoPackage de teste. `linhas()` diz o que há para fechar os polígonos, o que falta e as pontas que quase tocam outra linha (`quase_ligadas`): um vão desses junta duas quadras. Se as camadas têm outro nome: `definir(linhas={"R": ["minhas_vias"], "F": [...], "H": [...]})`.
+`area` também aceita `[xmin, ymin, xmax, ymax]` em graus ou `"tela"`. Sem imagem, pare e peça ao operador. Sem banco: `e.criar_banco(caminho)` cria um GeoPackage de teste. `linhas()` diz o que há para fechar os polígonos, o que falta e as pontas que quase tocam outra linha (`quase_ligadas`): um vão desses junta duas quadras. `curvas_de_nivel_ignoradas` lista as curvas abertas no projeto, que não entram. Se as camadas têm outro nome: `definir(linhas={"R": ["minhas_vias"], "F": [...], "H": [...]})`.
 
 **2. Olhar o todo.** `e.ver()` mostra a área inteira. Tenha claro onde estão os conjuntos antes de deixar o programa sugerir.
 

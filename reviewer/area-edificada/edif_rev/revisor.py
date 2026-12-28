@@ -242,13 +242,14 @@ class Revisor(Checagens, Comum):
         self._novos = []
         self._ch_geometria()
         self._ch_delimitadores()
+        self._ch_curvas()
         self._ch_centroides()
         self._ch_atributos()
         self._ch_poligonos()
         r = self._entra(self._codigos("G", "D", "C", "M", "A", "P"))
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
-        return dict(feicoes=len(self.f), centroide="um por área unida" if self.unidas else "um por quadra", poligono=self._poligono_do_banco(), **r)
+        return dict(feicoes=len(self.f), curvas_de_nivel=self._curvas()[0] or "nenhuma aberta no projeto", centroide="um por área unida" if self.unidas else "um por quadra", poligono=self._poligono_do_banco(), **r)
 
     def conferir_fontes(self, fontes):
         """Compara assentamento_precario com camadas de referência. fontes: [(camada, nome da fonte, tipo)].
