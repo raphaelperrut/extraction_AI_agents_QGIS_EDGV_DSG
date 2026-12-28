@@ -6,5 +6,5 @@ Uso, dentro do Python do QGIS (pelo execute_code do MCP ou pelo console):
     from edif_dsg import Edificada
     e = Edificada(r"<pasta de trabalho>")
 """
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 from .agente import Edificada  # noqa: E402,F401

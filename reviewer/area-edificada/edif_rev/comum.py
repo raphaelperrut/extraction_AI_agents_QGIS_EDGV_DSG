@@ -10,7 +10,7 @@ from qgis.PyQt.QtCore import QMetaType
 
 from . import faces as G
 from . import imagem as V
-from .base import Tarefa, eh_osm, matriz
+from .base import Tarefa, eh_curva, eh_osm, matriz
 from .faces import comprimento, linha, partes_linha, ponto
 
 TIPO = dict(varchar=QMetaType.Type.QString, smallint=QMetaType.Type.Int, integer=QMetaType.Type.Int)
@@ -34,7 +34,31 @@ class Comum(Tarefa):
         for c in l:
             if eh_osm(c):
                 raise ValueError(f"{c.name()} vem do OpenStreetMap, que não pode servir de limite: a geometria dele não se copia. Use as {NOMES[letra]} extraídas sobre a imagem.")
+            if eh_curva(c):
+                raise ValueError(f"{c.name()} é curva de nível, que não fecha polígono: ela não é um limite no terreno. Desenhe o delimitador desse lado, pela imagem.")
         return l
+
+    def _curvas(self):
+        """(nomes das camadas de curva de nível abertas no projeto, união das curvas na área ou None). Nunca são limite: servem para achar contorno que se apoiou nelas."""
+        nomes, gs = [], []
+        r = self._area().boundingBox()
+        for c in QgsProject.instance().mapLayers().values():
+            if not eh_curva(c):
+                continue
+            nomes.append(c.name())
+            t = self._tr(c.crs(), self.est["crs"])
+            for f in c.getFeatures(QgsFeatureRequest().setFilterRect(self._tr(self.est["crs"], c.crs()).transformBoundingBox(r))):
+                g = QgsGeometry(f.geometry())
+                g.transform(t)
+                gs += [linha(p) for p in partes_linha(g.intersection(self._area()))]
+        return sorted(set(nomes)), QgsGeometry.unaryUnion(gs) if gs else None
+
+    def _na_curva(self, g, curvas):
+        """Trechos da linha g que correm em cima de uma curva de nível: a menos de 1 m dela, por mais de 30 m. Cruzar não conta."""
+        if curvas is None or g.distance(curvas) > 1:
+            return []
+        z = g.intersection(curvas.buffer(1, 4))
+        return [p for p in partes_linha(z.mergeLines() if z.isMultipart() else z) if comprimento(p) > 30]
 
     def _cobertura(self, camada, faces):
         """{chave: parte coberta} pelos polígonos da camada; vazio se a camada não chega à área. faces: {chave: geometria}."""

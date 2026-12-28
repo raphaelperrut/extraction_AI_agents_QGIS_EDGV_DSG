@@ -6,5 +6,5 @@ Uso, dentro do Python do QGIS (pelo execute_code do MCP ou pelo console):
     from veg_dsg import Vegetacao
     v = Vegetacao(r"<pasta de trabalho>")
 """
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 from .agente import Vegetacao  # noqa: E402,F401

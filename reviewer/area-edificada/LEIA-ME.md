@@ -1,6 +1,6 @@
 # Agente revisor de Área Edificada
 
-Versão 0.4.0, 26/12/2026. Em teste.
+Versão 0.5.0, 27/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -55,7 +55,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 
 ## Resultado do teste
 
-Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito. Esta revisão completa, com a imagem olhada, é da versão 0.3.0; as regras e a leitura da imagem não mudaram na 0.4.0. As vias do banco vieram da versão 0.1.2 do agente de vias, que aproveitava a geometria do OpenStreetMap.
+Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimitadores), extraído pelo agente executor, com erros inseridos em lugares sorteados. O agente revisou sem abrir o gabarito. Esta revisão completa, com a imagem olhada, é da versão 0.3.0; as regras e a leitura da imagem não mudaram na 0.4.0, e a 0.5.0 só acrescentou as regras de curva de nível, testadas com dados simulados. As vias do banco vieram da versão 0.1.2 do agente de vias, que aproveitava a geometria do OpenStreetMap.
 
 | | |
 |---|---|
@@ -74,6 +74,9 @@ Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimita
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu a área; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
 
 ## Novidades
+
+**0.5.0**
+- Curva de nível não fecha polígono. Regra P05: contorno apoiado numa curva, sem delimitador. Regra D08: delimitador que corre em cima de uma curva, a conferir na imagem. As duas precisam da camada de curvas aberta no projeto; sem ela, o contorno sem delimitador ainda sai como P03.
 
 **0.4.0**
 - Só aceita imagem local ou WMS do projeto. O Google Satellite exige pedido explícito de teste, e o relatório sai marcado.

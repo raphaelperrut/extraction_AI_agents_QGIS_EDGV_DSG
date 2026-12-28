@@ -1,6 +1,6 @@
 # Agente executor de Área Edificada
 
-Versão 0.4.0, 26/12/2026. Em teste.
+Versão 0.5.0, 27/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos, une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
@@ -63,6 +63,7 @@ As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, 
 - Modelagem **EDGV Topo 2.0 v1.1.0** (retirada do repositório público `dsgoficial/modelagens` em 16/12/2026; pode haver versão posterior) e **Topo 1.4.7**, reconhecidas pela camada de destino.
 - ET-ADGV 3.0: mancha de no mínimo 25 mm², ou 15.625 m² em 1:25.000.
 - Fluxo `area_edificada` de `dsgoficial/configuracoes_producao`: as mesmas camadas de limite e os mesmos passos.
+- Só fecham o polígono via, ferrovia, hidrografia, as outras linhas de limite do fluxo oficial e o delimitador. Curva de nível nunca fecha: onde só há a curva, o agente desenha o delimitador.
 - Escolhas nossas, em `edif_dsg/dados/parametros.json`: furo só fica aberto se também tiver 25 mm² e um motivo; construções a menos de 20 m formam o mesmo conjunto; canteiro e pistas com quadras coladas dos dois lados entram na mancha; trecho com menos de 50 m de largura (2 mm na carta), sem construção, não liga duas áreas: cada lado fecha o seu polígono; quadras com atributos diferentes não se unem; `assentamento_precario` é Não enquanto nenhuma fonte disser o contrário.
 
 ## Resultado do teste
@@ -86,9 +87,12 @@ Dos 21 vértices que restaram, 19 são entre a via e a ferrovia, de outras subfa
 
 O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, montou os mesmos 3 polígonos, sem delimitador sobrando, polígono inválido, centroide em conflito, ponta solta ou buraco menor que o mínimo.
 
-**Tempo.** 15 s de máquina para os 4,16 km², com a imagem já baixada e as rotinas do DSGTools incluídas. O tempo da IA olhando e corrigindo não foi medido.
+**Tempo.** 15 s de máquina para os 4,16 km², com a imagem já baixada e as rotinas do DSGTools incluídas; 20 s com as curvas de nível também abertas no projeto. Com 174 curvas de 10 em 10 m, tiradas do modelo de elevação Copernicus, o resultado foi o mesmo: nenhuma fechou polígono. O tempo da IA olhando e corrigindo não foi medido.
 
 ## Novidades
+
+**0.5.0**
+- Curva de nível não fecha polígono. Se um lado só tem a curva, o agente desenha o delimitador ali, pela imagem. Camada de curva é ignorada e recusada como limite; delimitador que corre em cima de uma curva volta para conferência.
 
 **0.4.0**
 - Produção só com imagem local ou WMS do projeto. O Google Satellite exige pedido explícito de teste.

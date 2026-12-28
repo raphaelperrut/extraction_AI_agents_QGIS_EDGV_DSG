@@ -7,14 +7,15 @@ import math
 import os
 import re
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
 
 import numpy as np
 from qgis.core import (
-    QgsBlockingNetworkRequest, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsMapRendererParallelJob,
-    QgsMapSettings, QgsPointXY, QgsProject, QgsRasterLayer, QgsRectangle, QgsVectorLayer, QgsFeature, NULL)
+    Qgis, QgsBlockingNetworkRequest, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsMapRendererParallelJob,
+    QgsMapSettings, QgsPointXY, QgsProject, QgsRasterLayer, QgsRectangle, QgsVectorLayer, QgsFeature, QgsWkbTypes, NULL)
 from qgis.PyQt.QtCore import QByteArray, QPointF, QRectF, QSize, Qt, QUrl
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
 from qgis.PyQt.QtNetwork import QNetworkRequest
@@ -62,6 +63,15 @@ def eh_osm(c):
     onde = " ".join([c.name(), os.path.basename(c.source().split("|")[0]), *re.findall(r"layername=([^|]+)", c.source())]).lower()
     return bool(campos & {"osm_id", "osm_way_id", "osm_type", "full_id", "@id"} or re.search(r"(^|[^a-z])osm([^a-z]|$)", onde)
                 or re.search(r"openstreetmap|overpass|geofabrik", c.source().lower() + onde))
+
+
+def eh_curva(c):
+    """A camada é de curva de nível ou batimétrica? Reconhece pelo nome e pelos campos."""
+    if c.type() != Qgis.LayerType.Vector or c.geometryType() != QgsWkbTypes.GeometryType.LineGeometry:
+        return False
+    onde = " ".join([c.name(), os.path.basename(c.source().split("|")[0]), *re.findall(r"layername=([^|]+)", c.source())]).lower()
+    onde = "".join(x for x in unicodedata.normalize("NFD", onde) if unicodedata.category(x) != "Mn")
+    return bool(re.search(r"curvas?[ _-]*(de[ _-]*)?(nivel|batimetrica|mestra)|isolinha|isoipsa|contour", onde) or {"cota", "indice"} <= {n.lower() for n in c.fields().names()})
 
 
 def limpo(v):

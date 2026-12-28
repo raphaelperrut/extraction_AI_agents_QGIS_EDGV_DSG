@@ -95,12 +95,24 @@ P.addMapLayer(QgsRasterLayer("type=xyz&url=https://mt1.google.com/vt/lyrs%3Ds%26
 assert "erro" in v.definir(imagem="satelite") and not v.est["imagem"], "nem aberto pelo operador"
 P.addMapLayer(QgsVectorLayer("LineString?crs=EPSG:4674", "osm_vias", "memory"))
 assert "erro" in v.definir(area=area, linhas={"R": ["osm_vias"]}) and v.est["camadas_limite"] is None, "geometria do OSM não fecha polígono"
+# curva de nível é relevo: aberta no projeto não fecha nada, e como linha é recusada, mesmo com outro nome
+cn = QgsVectorLayer("LineString?crs=EPSG:4674&field=cota:integer&field=indice:integer", "elemnat_curva_nivel_l", "memory")
+f, g = QgsFeature(cn.fields()), QgsGeometry.fromPolylineXY([QgsPointXY(X0 - 50, Y0 + 900), QgsPointXY(X0 + 800, Y0 + 1000), QgsPointXY(X0 + L + 50, Y0 + 850)])
+g.transform(t)
+f.setGeometry(g)
+cn.dataProvider().addFeatures([f])
+P.addMapLayer(cn)
+assert "erro" in v.definir(area=area, linhas={"O": ["elemnat_curva_nivel_l"]}) and v.est["camadas_limite"] is None
+cn.setName("linhas_oeste")
+assert "erro" in v.definir(area=area, linhas={"R": ["linhas_oeste"]}), "reconhecida pelos atributos"
+cn.setName("elemnat_curva_nivel_l")
 r = v.definir(imagem="imagem", area=area, bioma="cerrado")
 assert "erro" not in r, r
 r = v.criar_banco(banco)
 assert "erro" not in r, r
 r = v.segmentar()
 assert "erro" not in r, r
+assert v.linhas()["curvas_de_nivel_ignoradas"] == ["elemnat_curva_nivel_l"] and not any("curva" in x for x in v.linhas()["camadas"])
 g = v._grade()                                          # quem usa o agente olha a imagem; aqui a resposta vem do terreno simulado
 _, x0, y1 = v._celulas()
 por = {}
@@ -227,6 +239,23 @@ m = {c: com.execute(f"select count(*) from {c}").fetchone()[0] for c in n}
 com.close()
 print("depois de regravar:", m)
 assert m == n and r["conferencia"]["ok"], r
+# polígono que só fecha de um lado pela curva: sem o delimitador não está fechado, e gravar() recusa; desenhado, volta a fechar
+u = Vegetacao(os.path.join(D, "curva"))
+u.definir(imagem="imagem", area=area, banco="delimitador_vegetacao_l")
+u.carregar_do_destino()
+u.marcar_vista(list(u.janelas()["centros"]))
+k = next(k for k, x in u.est["delim"].items() if len({y["v"] for y in u._faces().values() if y["v"] != "mascara" and y["g"].distance(QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in x["pts"]]).interpolate(50)) < .1}) == 2)
+pts, antes = [list(q) for q in u.est["delim"][k]["pts"]], len(u._faces())
+g = QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in pts])
+g.transform(t)
+f = QgsFeature(cn.fields())
+f.setGeometry(g)
+cn.dataProvider().addFeatures([f])
+u.excluir([f"L{k}"], "só a curva de nível passa ali")
+assert len(u._faces()) == antes - 1 and u.validar(False)["erros"] and "erro" in u.gravar(), "a curva não pode fechar o polígono"
+u.desfazer()
+assert len(u._faces()) == antes and u.validar(False)["erros"] == 0
+
 # rotinas finais: sem o DSGTools o agente avisa que não rodaram; com ele, acha e corrige o que foi estragado de propósito
 assert not r["rotinas_finais"]["rodou"] and "NÃO rodaram" in r["aviso"], r["rotinas_finais"]
 try:

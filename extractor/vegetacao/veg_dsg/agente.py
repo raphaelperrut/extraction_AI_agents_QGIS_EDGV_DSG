@@ -168,6 +168,9 @@ class Vegetacao(Comum):
         velhas = self.est["camadas_limite"]
         if linhas is not None:
             self.est["camadas_limite"] = linhas
+        if (cur := self._curvas_no_limite()):
+            self.est["camadas_limite"] = velhas
+            return dict(erro=f"Curva de nível não fecha polígono: {', '.join(cur)}. É relevo, não é linha no terreno. Tire-a de linhas; onde só ela passa, desenhe o delimitador.")
         if (osm := self._limites_de_osm()):
             self.est["camadas_limite"] = velhas
             return dict(erro=f"Geometria não oficial não fecha polígono: {', '.join(osm)}. O OSM e parecidos só servem de consulta. Use as vias, a hidrografia e a área edificada extraídas pela imagem.")
@@ -214,6 +217,7 @@ class Vegetacao(Comum):
         falta = [n for x in "RFHA" for n in self.par["linhas"][x][:1] if not self._camadas_de(x)]
         return dict(camadas=sorted({c.name() for x in "RFHAO" for c in self._camadas_de(x)}), km={k: round(v, 2) for k, v in km.items()}, mascaras=len(self._masc), camadas_de_mascara=[c.name() for c, _ in self._mascaras_abertas()],
                     camadas_que_faltam=falta, quase_ligadas=self._quase()[:20],
+                    curvas_de_nivel_ignoradas=sorted({c.name() for c in QgsProject.instance().mapLayers().values() if isinstance(c, QgsVectorLayer) and self._curva(c)}),
                     aviso="Sem estas camadas a vegetação invade o que é delas, ou ganha delimitador onde já há limite. Extraia-as antes, ou confirme que não existem na área." if falta else None)
 
     def fechar_linhas(self, ate=5.0):

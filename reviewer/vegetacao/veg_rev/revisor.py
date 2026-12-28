@@ -101,7 +101,10 @@ class Revisor(Checagens, Comum):
         if subfase_id is not None:
             self.est["subfase"] = int(subfase_id)
         if linhas is not None:
-            self.est["camadas_limite"] = linhas
+            velhas, self.est["camadas_limite"] = self.est["camadas_limite"], linhas
+            if (cur := self._curvas_no_limite()):
+                self.est["camadas_limite"] = velhas
+                return dict(erro=f"Curva de nível não fecha polígono: {', '.join(cur)}. É relevo, não é linha no terreno. Tire-a de linhas; onde só ela passa, falta o delimitador.")
         if area is not None:
             if not self._le_area(area):
                 return dict(erro="Área vazia.")
@@ -112,7 +115,7 @@ class Revisor(Checagens, Comum):
             l = acha(f"aux_revisao_{s}") or p.mapLayersByName(f"aux_revisao_{s}")
             if l:
                 self.est["revisao"][s] = l[0].id()
-        self._lim = None
+        self._lim = self._cur = None
         self._carrega()
         self.est["impressao"] = self._impressao()
         self._guardar("definir", banco=os.path.basename(str(fonte(ref))) if ogr else ref.name(), modelo=self.est["modelo"], feicoes=len(self.f))
