@@ -263,7 +263,7 @@ class Revisor(Imagem, Fonte, Transportes):
         campos = [x["nome"] for x in self.modelo["atributos"]]
         ret = self._tr(self.est["crs"], c.crs()).transformBoundingBox(a.boundingBox().buffered(300))
         self.vias, self.sem_geometria = {}, []
-        tem_id = "id" in c.fields().names()
+        tem_id, tem_obs = "id" in c.fields().names(), "observacao" in c.fields().names()
         for f in c.getFeatures():
             if not f.hasGeometry() or f.geometry().isEmpty():
                 self.sem_geometria.append(f.id())
@@ -275,7 +275,8 @@ class Revisor(Imagem, Fonte, Transportes):
             partes = [p for p in (g.asMultiPolyline() if g.isMultipart() else [g.asPolyline()]) if len(p) > 1]
             if partes:
                 p = max(partes, key=len)
-                self.vias[f.id()] = dict(pts=[(q.x(), q.y()) for q in p], partes=len(partes), id=_limpo(f["id"]) if tem_id else None, at={k: _limpo(f[k]) for k in campos})
+                self.vias[f.id()] = dict(pts=[(q.x(), q.y()) for q in p], partes=len(partes), id=_limpo(f["id"]) if tem_id else None, at={k: _limpo(f[k]) for k in campos},
+                                         duvida=obs[7:].strip() if tem_obs and (obs := str(_limpo(f["observacao"]) or "")).startswith("duvida:") else None)
         self._carrega_outras()
 
     def _resumo(self):
@@ -367,11 +368,15 @@ class Revisor(Imagem, Fonte, Transportes):
                 for f in l[1:]:
                     ap.append(dict(cod="G07", grav="erro", tipo="p", geom=C.meio(self.vias[f]["pts"]), vias=[f, l[0]], desc=f"id: repetido nas feições {l[0]} e {f}; cada feição precisa do seu"))
         ap += C.rede(self.vias, self.par, self.escala, self._dentro, self._borda, self.est["moldura"])
+        ap += C.triangulos(self.vias, self.par, self.escala, self._dentro)
+        for f, v in self.vias.items():
+            if v.get("duvida"):
+                ap.append(dict(cod="D01", grav="confirmar", tipo="p", geom=C.meio(v["pts"]), vias=[f], desc=f"Dúvida do executor: {v['duvida']}"))
         ap += self._atributos() + C.continuidade(self.vias, self._dentro) + self._verificar_outras()
         ids_via = self._na_area()
         area = set(ids_via) | set(self._outras_na_area())
         ap = [x for x in ap if not x["vias"] or set(x["vias"]) & area and (x["tipo"] != "p" or self._borda(x["geom"]) < 30 or self._dentro(x["geom"]))]
-        self._entra(ap, "GRAOTN")
+        self._entra(ap, "GRAOTND")
         self._guardar("verificar", apontamentos=len(ap))
         c = collections.Counter((x["cod"], x["grav"]) for x in ap)
         return dict(vias=len(ids_via), outras=len(area) - len(ids_via), erros=sum(x["grav"] == "erro" for x in ap), a_confirmar=sum(x["grav"] != "erro" for x in ap),
@@ -606,9 +611,22 @@ class Revisor(Imagem, Fonte, Transportes):
         return self.apontar(f"{campo}: {descricao}", ponto=C.meio(self._feicao(via)["pts"]), vias=[via], campo=campo)
 
     # ============================================================== visão
+    def _lado(self):
+        """Lado da janela: 24 mm na carta (600 m em 1:25.000, 1,2 km em 1:50.000), sem passar da resolução da imagem."""
+        if self.est.get("lado"):
+            return self.est["lado"]
+        lado = self.minimo("janela_mm")
+        i = self.est["imagem"]
+        c = QgsProject.instance().mapLayer(i) if i else None
+        if c is not None and c.providerType() == "gdal":
+            y = QgsGeometry.fromWkt(self.est["area"]).centroid().asPoint().y()
+            p = c.rasterUnitsPerPixelX() * (111320 if c.crs().isGeographic() else math.cos(math.radians(y)) if c.crs().authid() == "EPSG:3857" else 1)
+            lado = max(lado, 300 * p)
+        return round(lado, -1)
+
     def janelas(self, lado=None):
         """Quadros que cobrem a área; olhe todos."""
-        lado = lado or self.est.get("lado", 300.0)
+        lado = lado or self._lado()
         a, eng, _ = self._prepara_area()
         b = a.boundingBox()
         nx, ny = max(1, math.ceil(b.width() / lado)), max(1, math.ceil(b.height() / lado))
@@ -631,7 +649,7 @@ class Revisor(Imagem, Fonte, Transportes):
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
-        lado = lado or self.est.get("lado", 300.0)
+        lado = lado or self._lado()
         tot = self._render(centro[0], centro[1], lado, px, [self._imagem()])
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -669,12 +687,23 @@ class Revisor(Imagem, Fonte, Transportes):
         self._guardar()
         return dict(janelas_por_ver=self.janelas()["proximas"])
 
-    def ver_atributos(self, pagina=1, ids=None, lado=40.0, colunas=5, linhas=4, px=300):
+    def _iguais(self, fs):
+        """Trechos da mesma via com os mesmos valores: {o mais longo: [todos]}. Sem nome nem sigla, cada trecho é um."""
+        g = collections.defaultdict(list)
+        for f in fs:
+            a = {} if isinstance(f, str) else self.vias[f]["at"]
+            quem = a.get("nome") or a.get("sigla")
+            g[(quem, *(str(a.get(k)) for k in ("tipo", "revestimento", "nr_faixas", "nr_pistas", "canteiro_divisorio", "tipo_elemento_viario"))) if quem else f].append(f)
+        return {max(l, key=lambda f: C.comprimento(self._feicao(f)["pts"])): l for l in g.values()}
+
+    def ver_atributos(self, pagina=1, ids=None, lado=40.0, colunas=5, linhas=4, px=300, todos=False):
         """Painel com um trecho por quadro, sem vetor, e os valores do banco escritos em cima, para comparar com a imagem.
+
+        Trechos da mesma via com os mesmos valores aparecem uma vez, pelo mais longo; todos=True mostra cada um.
 
         t tipo, rv revestimento, fx faixas, pi pistas, ct canteiro (1 sim, 2 não).
         """
-        l = sorted(ids or self._todas(), key=lambda f: (isinstance(f, str), "" if isinstance(f, str) else str(self.vias[f]["at"].get("nome")), ordem(f)))
+        l = sorted(ids or (self._todas() if todos else self._iguais(self._todas())), key=lambda f: (isinstance(f, str), "" if isinstance(f, str) else str(self.vias[f]["at"].get("nome")), ordem(f)))
         k = colunas * linhas
         lote = l[(pagina - 1) * k: pagina * k]
         im = self._imagem()
@@ -702,7 +731,12 @@ class Revisor(Imagem, Fonte, Transportes):
         return dict(png=png, vias=lote, paginas=math.ceil(len(l) / k), metros_por_pixel=round(lado / px, 3))
 
     def atributos_vistos(self, vias):
-        """Registra os trechos cujos atributos você comparou com a imagem."""
+        """Registra os trechos cujos atributos você comparou com a imagem. O quadro de um trecho vale para os iguais da mesma via."""
+        vias, vistos = [vias] if isinstance(vias, (int, str)) else list(vias), set()
+        for l in self._iguais(self._todas()).values():
+            if set(l) & set(vias):
+                vistos |= set(l)
+        vias = set(vias) | vistos
         self.est["atributos_vistos"] = sorted(set(self.est["atributos_vistos"]) | set(vias), key=ordem)
         self._guardar()
         return dict(por_ver=len(self._todas() - set(self.est["atributos_vistos"])))

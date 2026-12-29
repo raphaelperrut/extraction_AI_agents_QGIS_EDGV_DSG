@@ -1,40 +1,40 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.3.0, 27/12/2026. Em teste.
+Versão 0.4.0, 29/12/2026. Em teste.
 
-Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
-| `SKILL.md` | roteiro do agente e lista dos códigos |
+| `SKILL.md`, `CODIGOS.md` | roteiro do agente e lista dos códigos |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
+| `estilos/` | simbologia da EDGV Topo para a cópia de inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
-| `testes/teste_sintetico.py` | teste sem internet |
+| `testes/teste_sintetico.py`, `testes/teste_do_que_vem_do_executor.py` | testes sem internet |
 | `testes/erros_de_teste.py` | insere 37 tipos de erro nas vias de uma cópia de um banco e confere as flags com o gabarito |
 | `testes/erros_de_transportes.py` | insere outros 20 tipos, em viadutos, dutos e demais transportes |
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak, 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-via-deslocamento` do seu usuário. No Codex, abra o Codex dentro dela.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-via-deslocamento` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-Se o agente executor já funciona no seu computador, basta o passo 4. O agente usa só a ferramenta `execute_code`, que executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
 
-Abra no QGIS o projeto com a imagem, o banco, a moldura e, se houver, os dados oficiais e as cartas antigas, e peça:
+> Use o agente revisor-via-deslocamento sem janela, em 1:50.000. Banco: C:\trabalho\folha1.gpkg. Imagem: C:\trabalho\mosaico.tif. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_revisao.
 
-> Use o agente revisor-via-deslocamento. Revise as vias na moldura selecionada, com a imagem "Ortoimagem". Pasta de trabalho: C:\trabalho\folha1_revisao.
+Para ver as flags sobre o banco: `sem_janela.bat ver --pasta <sessão>` abre no QGIS uma cópia só de leitura; repetir atualiza.
 
-As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+Sem janela, o agente salva as flags. Com o QGIS aberto, elas ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
 
 ## Imagem e fontes
 
@@ -61,6 +61,17 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - Na Topo 2.0, viaduto e túnel são atributo do trecho de via; na 1.4, também feição em `infra_elemento_viario_l`. Ponte, vau, bueiro e passagem em nível são de outro agente, e obra de ferrovia também.
 - Regras de atributação de `dsgoficial/configuracoes_producao` e ângulo mínimo de 10° do workflow do DSGTools.
 - Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°.
+
+## Novidades da 0.4.0
+
+- Toda a conferência é do revisor: completude, posição, atributos e as dúvidas que o executor deixou em `observacao` (código D01), que entram na triagem.
+- Roda no Python do QGIS, sem janela e sem MCP. 1:50.000 como opção oficial.
+- Janelas de 24 mm na carta (600 m ou 1,2 km), no lugar de 300 m fixos. `ver_atributos()` mostra uma vez os trechos iguais da mesma via.
+- R11: ligação curta que forma triângulo ilegível na escala.
+- `medir()` trata a rua de terra pelo contraste com a margem, não pela falta de cor. Conferido só com dados simulados.
+- Roteiro com metade do tamanho; os códigos foram para `CODIGOS.md`.
+
+A 0.4.0 foi testada só com dados simulados, em Linux (QGIS 4.4.1). Os resultados abaixo são das versões anteriores. O Windows ainda não foi testado.
 
 ## Resultado do teste
 
