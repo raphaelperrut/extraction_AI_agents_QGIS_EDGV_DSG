@@ -1,8 +1,8 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 29/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
 ## Imagem e fontes
 
@@ -28,33 +28,38 @@ As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo própri
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md` | roteiro do agente |
+| `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
+| `blocos.py` | divide a área em blocos e junta os bancos |
+| `estilos/` | simbologia da EDGV Topo para a cópia de inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) e `teste_blocos.py` (blocos em paralelo). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; testado o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/via-deslocamento` do seu usuário. No Codex, abra o Codex dentro dela.
-5. Instale o DSGTools, também pelo gerenciador de complementos: a conferência final depende dele. Depois rode o workflow oficial.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/via-deslocamento` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
 
-Abra no QGIS o projeto com a imagem, o banco e a moldura e peça, por exemplo:
+> Use o agente via-deslocamento sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1.
 
-> Use o agente via-deslocamento. Extraia as vias na moldura selecionada, com a imagem "Ortoimagem" e o banco aberto. Pasta de trabalho: C:\trabalho\folha1.
+> Use o agente via-deslocamento em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), só os blocos A01-1, A01-3, B02-1 e B02-3, 2 ao mesmo tempo. Junte no fim e abra o banco para eu ver.
+
+Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 4, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a simbologia da EDGV; repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
 
 > Use o agente via-deslocamento como corretor: resolva as flags abertas do revisor.
 
-As linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz a imagem usada, de onde veio cada atributo, as fontes que discordam, o que saiu e por quê, e o antes e depois das rotinas do DSGTools.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz a imagem usada, de onde veio cada atributo, as fontes que discordam, o que saiu e por quê, e o antes e depois das rotinas do DSGTools.
 
 ## Regras usadas
 
@@ -104,6 +109,18 @@ Estes números são das versões 0.1.x e 0.2.0, que **aproveitavam a geometria d
 
 Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
 
+## Novidades da 0.4.0
+
+- **Executor só executa.** Completude, posição e atributos são conferidos pelo revisor. `gravar()` só para por erro de validação; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição.
+- Roda no Python do QGIS, sem janela e sem MCP; blocos em paralelo; comando para inspecionar o banco.
+- 1:50.000 como opção oficial. Janelas de 24 mm na carta (600 m ou 1,2 km), no lugar de 300 m fixos.
+- Ligação curta sem nome que forma triângulo ilegível na escala é retirada (escolha nossa: até 3 mm de lado e 2 mm² de área).
+- O revestimento da BC250 não vale mais como conferido: decide a imagem. A completude da BC250 não aparece mais repetida. O relatório diz se o DNIT foi consultado.
+- Linha desenhada além da moldura é sempre cortada ao gravar.
+- Roteiro com menos da metade do tamanho.
+
+Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_blocos.py` roda nove blocos em paralelo, junta e confere que nenhum vizinho rodou junto e que as linhas se emendaram na divisa. Nenhuma área real foi refeita, e o Windows ainda não foi testado.
+
 ## Novidades da 0.3.0
 
 - Imagem do projeto obrigatória; Google Satellite só em modo de teste.
@@ -143,7 +160,8 @@ Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia e
 - As Faces de Logradouros do IBGE cobrem bem cidade; em área rural e rodovia quase tudo é desenhado pela imagem. Rua nova pode não ter nome nelas.
 - Balsa, hidrovia, pista de pouso, calçadão e viaduto sobre outra via só foram testados com dados simulados.
 - O traçado dentro do túnel vem de fonte oficial ou é estimado entre os emboques. A diferença entre viaduto sobre vale seco e ponte sobre córrego coberto pela mata pede conferência com a hidrografia.
-- Ainda não testado no Windows, com Codex, com ortoimagem da DSG, nem em área rural. Testado só com Claude.
+- O modo sem janela e os blocos ainda não foram testados no Windows. Falta testar com Codex e com ortoimagem da DSG. Testado só com Claude.
+- Sem janela, a área "tela" não existe: use uma camada ou as coordenadas.
 - A posição final é tão boa quanto a imagem usada.
 - O ajuste automático ajuda em rua reta e pode piorar alça e curva; por isso o agente confere e redesenha.
 - O servidor do DNIT pode não responder; há caminho por arquivo.

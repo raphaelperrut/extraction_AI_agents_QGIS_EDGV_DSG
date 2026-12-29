@@ -2,6 +2,7 @@
 """Operações que o agente chama no QGIS. Toda função devolve um dicionário curto."""
 import collections
 import concurrent.futures
+import contextlib
 import datetime
 import difflib
 import json
@@ -19,7 +20,7 @@ import numpy as np
 from qgis.core import (
     QgsBlockingNetworkRequest, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsExpression,
     QgsExpressionContext, QgsExpressionContextUtils, QgsFeature, QgsFeatureRequest, QgsField, QgsFields, QgsGeometry,
-    QgsMapRendererParallelJob, QgsMapSettings, QgsPointXY, QgsProject, QgsRasterLayer, QgsRectangle,
+    QgsMapRendererCustomPainterJob, QgsMapRendererParallelJob, QgsMapSettings, QgsPointXY, QgsProject, QgsRasterLayer, QgsRectangle,
     QgsVectorFileWriter, QgsVectorLayer, QgsWkbTypes, NULL)
 from qgis.PyQt.QtCore import QByteArray, QMetaType, QSize, Qt, QUrl, QUrlQuery, QPointF, QRectF
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen, QPolygonF, QTransform
@@ -428,6 +429,8 @@ class Via(Fontes, Transportes, Conferencia):
         try:
             d = json.loads(_busca(u.toString()).decode("utf-8"))
         except Exception as x:
+            self.est["dnit"] = "consultado, sem resposta do servidor"
+            self._guardar("baixar_dnit", erro=str(x)[:200])
             return dict(erro=f"O servidor do DNIT não respondeu ({x}).", abra_no_navegador=u.toString(),
                         depois="salve como .geojson e chame usar_dnit(caminho)")
         arq = self._arq("rodovias_" + re.sub(r"\W", "_", camada) + ".geojson")
@@ -445,6 +448,8 @@ class Via(Fontes, Transportes, Conferencia):
             versao = max(str(x) for x in c.uniqueValues(nomes.index("Versao_SNV")))
             c.setSubsetString(f"\"Versao_SNV\" = '{versao}'")
         n = c.featureCount()
+        self.est["dnit"] = f"SNV {versao or ''}: {n} trechos na área".replace("  ", " ")
+        self._guardar("usar_dnit", feicoes=n)
         if n:
             c.setName(f"DNIT SNV {versao or ''}".strip())
             QgsProject.instance().addMapLayer(c)
@@ -726,8 +731,27 @@ class Via(Fontes, Transportes, Conferencia):
                     aviso="Confira na imagem se a sigla ficou na pista certa." if achou else None)
 
     # ================================================================ visão
-    def janelas(self, lado=300.0):
-        """Quadros que cobrem a área; o agente precisa olhar todos os que têm via."""
+    def _lado(self):
+        """Lado da janela: 24 mm na carta (600 m em 1:25.000, 1,2 km em 1:50.000), sem passar da resolução da imagem."""
+        if self.est.get("lado"):
+            return self.est["lado"]
+        lado = self.minimo("janela_mm")
+        if self.est["imagem"]:
+            with contextlib.suppress(Exception):
+                c = self._camada(self.est["imagem"])
+                p = c.rasterUnitsPerPixelX()
+                p *= 111320 if c.crs().isGeographic() else math.cos(math.radians(self._centro_graus()[1])) if c.crs().authid() == "EPSG:3857" else 1
+                if c.providerType() == "gdal" and p > 0:
+                    lado = max(lado, 300 * p)
+        return round(lado, -1)
+
+    def _centro_graus(self):
+        c = QgsGeometry.fromWkt(self.est["area"]).centroid().asPoint()
+        return c.x(), c.y()
+
+    def janelas(self, lado=None):
+        """Quadros que cobrem a área, para desenhar. lado em metros troca o padrão, que segue a escala e a imagem."""
+        lado = lado or self._lado()
         b = self._area().boundingBox()
         nx, ny = max(1, math.ceil(b.width() / lado)), max(1, math.ceil(b.height() / lado))
         area = self._area()
@@ -802,13 +826,20 @@ class Via(Fontes, Transportes, Conferencia):
         ms.setBackgroundColor(QColor("white"))
         ms.setTransformContext(QgsProject.instance().transformContext())
         for tentativa in range(2):
-            job = QgsMapRendererParallelJob(ms)
-            job.start()
-            job.waitForFinished()
-            q = job.renderedImage().convertToFormat(QImage.Format.Format_RGB32)
+            if all(isinstance(c, QgsRasterLayer) for c in camadas):
+                job = QgsMapRendererParallelJob(ms)
+                job.start()
+                job.waitForFinished()
+                q = job.renderedImage().convertToFormat(QImage.Format.Format_RGB32)
+            else:  # estilo com is_selected(), comum nos da DSG, trava para sempre se desenhado noutra linha de execução
+                q = QImage(px, px, QImage.Format.Format_RGB32)
+                q.fill(QColor("white"))
+                P = QPainter(q)
+                QgsMapRendererCustomPainterJob(ms, P).renderSynchronously()
+                P.end()
             t = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), dtype=np.uint32)[::7] & 0xFFFFFF
             branco = float((t == 0xFFFFFF).mean())
-            if branco < 0.02:  # quadro da imagem que não chegou pela rede fica branco: tenta de novo
+            if branco < 0.02 or all(c.providerType() != "wms" for c in camadas):  # quadro que não chegou pela rede fica branco: tenta de novo
                 break
             time.sleep(0.4 * (tentativa + 1))
         else:
@@ -822,14 +853,16 @@ class Via(Fontes, Transportes, Conferencia):
         As réguas trazem pixels de 100 em 100; use os pixels nas outras funções junto com o nome da vista.
         extra: camadas a mais, por nome (ex.: "IBGE faces de logradouros 2022"). limpa_ao_lado põe a imagem sem vetor à esquerda.
         """
-        lado = lado or self.est.get("lado", 300.0)
+        lado = lado or self._lado()
         if janela:
-            j = self.janelas(self.est.get("lado", 300.0))["centros"]
+            j = self.janelas(self._lado())["centros"]
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
         im = self._imagem()
         base = self._render(centro[0], centro[1], lado, px, [self._camada(c) for c in (extra or [])] + [im])
+        if janela and vetor:
+            self.est["vistas"].setdefault(janela, "aberta")
         nome = arquivo or ("vista_" + (janela or f"{centro[0]:.0f}_{centro[1]:.0f}_{lado:.0f}"))
         esc = px / lado
 
@@ -909,7 +942,7 @@ class Via(Fontes, Transportes, Conferencia):
         if nos is None:
             nos = [n for n, l in g.items() if len(l) != 2]
             if janela:
-                L = self.est.get("lado", 300.0)
+                L = self._lado()
                 c = self.janelas(L)["centros"][janela]
                 nos = [n for n in nos if abs(self.rede.nos[n][0] - c[0]) <= L / 2 and abs(self.rede.nos[n][1] - c[1]) <= L / 2]
             nos.sort(key=lambda n: (-round(self.rede.nos[n][1] / 60), self.rede.nos[n][0]))
@@ -958,14 +991,16 @@ class Via(Fontes, Transportes, Conferencia):
             json.dump(self.est, f, ensure_ascii=False, indent=1)
         return dict(png=png, nos=lote, paginas=math.ceil(len(nos) / k), metros_por_pixel=round(lado / px, 3))
 
-    def ver_faixas(self, ids=None, pagina=1, por_nome=2, lado=38.0, colunas=5, linhas=4, px=330):
+    def ver_faixas(self, ids=None, pagina=1, por_nome=1, lado=38.0, colunas=5, linhas=4, px=330):
         """Painel com um quadro ampliado (cerca de 0,12 m/px, sem vetor) por trecho, para contar faixas e pistas
-        e ver o revestimento. Sem ids, pega os trechos mais longos de cada nome (por_nome), e todos os sem nome."""
+        e ver o revestimento. Sem ids, pega só onde a janela não basta: rodovia, avenida e via com canteiro, o trecho mais longo de cada nome."""
         if ids is None:
             grupos = {}
             for e, r in self.rede.arestas.items():
+                if r["at"].get("tipo") != 2 and r["at"].get("canteiro_divisorio") != 1 and not str(r["at"].get("nome") or "").startswith(("Avenida", "Rodovia")):
+                    continue
                 grupos.setdefault(r["at"].get("nome"), []).append((-comprimento(self.rede.pts(e)), e))
-            ids = [e for n in sorted(grupos, key=str) for _, e in (sorted(grupos[n]) if n is None else sorted(grupos[n])[:por_nome])]
+            ids = [e for n in sorted(grupos, key=str) for _, e in (sorted(grupos[n])[:5] if n is None else sorted(grupos[n])[:por_nome])]
         k = colunas * linhas
         lote = ids[(pagina - 1) * k: pagina * k]
         im = self._imagem()
@@ -1020,7 +1055,7 @@ class Via(Fontes, Transportes, Conferencia):
         for j in [janelas] if isinstance(janelas, str) else janelas:
             self.est["vistas"][j] = observacao or "conferida"
         self._guardar()
-        return self.janelas(self.est.get("lado", 300.0)) | dict(centros=None)
+        return self.janelas(self._lado()) | dict(centros=None)
 
     # =============================================================== ajuste
     def _perfis(self, ids=None, alcance=14.0, mpp=0.3):
@@ -1405,8 +1440,19 @@ class Via(Fontes, Transportes, Conferencia):
 
         fonte: "imagem" (só o que se vê), "oficial: órgão e ano", "carta: nome e ano", "não oficial: OpenStreetMap" ou "operador".
         Fonte de menor peso não troca o valor da de maior: oficial > carta > não oficial. A imagem em uso decide o que se vê nela.
+        ids: lista, nome da via ("Avenida Afonso Pena") ou "resto", que preenche só o que ainda está no valor padrão.
         """
-        ids = [ids] if isinstance(ids, int) else ids
+        if ids == "resto":  # valor do que a janela mostrou, só onde ninguém preencheu ainda
+            n = collections.Counter()
+            for e, r in self.rede.arestas.items():
+                so = {k: x for k, x in atributos.items() if k in self._presumidos(r)}
+                erro = self._atribui(e, so, fonte) if so else None
+                if erro:
+                    return erro
+                n.update(list(so))
+            self._guardar("atribuir", ids="resto", atributos=atributos, fonte=fonte)
+            return dict(preenchidas=dict(n))
+        ids = [ids] if isinstance(ids, int) else self.por_nome(ids) if isinstance(ids, str) else ids
         for e in ids:
             if e not in self.rede.arestas:
                 return dict(erro=f"Via {e} não existe.")
@@ -1416,6 +1462,15 @@ class Via(Fontes, Transportes, Conferencia):
         self._guardar("atribuir", ids=ids, atributos=atributos, fonte=fonte)
         mant = {e: [k for k in atributos if self.rede.arestas[e]["fonte"].get(k) != fonte] for e in ids}
         return dict(vias=len(ids), mantido_o_de_maior_peso={e: k for e, k in mant.items() if k})
+
+    def duvida(self, ids, texto):
+        """Deixa a dúvida escrita na feição (observacao), para o revisor resolver. Não interrompe a extração."""
+        for e in [ids] if isinstance(ids, int) else ids:
+            if e not in self.rede.arestas:
+                return dict(erro=f"Via {e} não existe.")
+            self.rede.arestas[e]["observacao"] = f"duvida: {texto}"[:255]
+        self._guardar("duvida", ids=ids, texto=texto)
+        return dict(duvidas=sum(1 for r in self.rede.arestas.values() if str(r.get("observacao") or "").startswith("duvida:")))
 
     def confirmar(self, ids, *campos):
         """Diz que o valor que já está lá foi conferido na imagem (sem campos: faixas, pistas, canteiro e revestimento)."""
@@ -1436,7 +1491,8 @@ class Via(Fontes, Transportes, Conferencia):
         """Atributos visuais que ainda estão no valor padrão, sem ninguém ter olhado."""
         if r["at"].get("tipo") in (3, 6):
             return []
-        k = [k for k in ("revestimento", "nr_faixas", "nr_pistas", "canteiro_divisorio") if r["fonte"].get(k) == "padrao"]
+        k = [k for k in ("revestimento", "nr_faixas", "nr_pistas", "canteiro_divisorio")
+             if r["fonte"].get(k) == "padrao" or k == "revestimento" and "BC250" in str(r["fonte"].get(k))]  # a de 1:250.000 não decide o que a imagem mostra
         if r["at"].get("tipo_elemento_viario") in OBRAS and r["fonte"].get("material_construcao_elemento_viario") in (None, "padrao"):
             k.append("material_construcao_elemento_viario")
         return k
@@ -1500,7 +1556,7 @@ class Via(Fontes, Transportes, Conferencia):
         return dict(retiradas=len(saem), lista=saem[:40], minimo_m=lim)
 
     def _corte_final(self):
-        if self.est.get("cortar"):
+        if self.est.get("cortar", True):  # False só na correção: o que já estava no banco não muda de tamanho
             self._recorta(self._area())
             self.rede.tira_vertices_duplos()
             self.rede.limpa_nos()
@@ -1508,16 +1564,86 @@ class Via(Fontes, Transportes, Conferencia):
     def _unir(self):
         return self.rede.une_grau_dois([a["nome"] for a in self.modelo["atributos"]])
 
+    def _triangulos(self):
+        """Ligações curtas sem nome que só formam, com outras duas vias, um triângulo que não se lê na escala."""
+        area_min, lado_max = self.par["triangulo_mm2"]["valor"] * (self.escala / 1000.0) ** 2, self.par["triangulo_mm2"]["lado_mm"] * self.escala / 1000.0
+        g, out, usados, self._linha_de = self.rede.liga(), [], set(), {}
+        for e in sorted(self.rede.arestas, key=lambda e: comprimento(self.rede.pts(e))):
+            r = self.rede.arestas[e]
+            if comprimento(self.rede.pts(e)) > lado_max:
+                break
+            if r["at"].get("nome") or r["at"].get("tipo") in (2, 7) or r.get("manter") or r["at"].get("tipo_elemento_viario") not in (None, A.NAO_APLICA) or r["a"] == r["b"]:
+                continue
+            de = lambda n: {self._outro_no(k, n): k for k, _ in g[n] if k != e}
+            na, nb = de(r["a"]), de(r["b"])
+            for c in set(na) & set(nb) - {r["a"], r["b"]}:
+                tres = {e, na[c], nb[c]}
+                if tres & usados:
+                    continue
+                p, q, s = self.rede.pts(e), self.rede.pts(nb[c]), self.rede.pts(na[c])
+                q = q if self.rede.arestas[nb[c]]["a"] == r["b"] else q[::-1]
+                s = s if self.rede.arestas[na[c]]["a"] == c else s[::-1]
+                z = p + q[1:] + s[1:]
+                if abs(sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(z, z[1:] + z[:1]))) / 2 < area_min:
+                    out.append(e)
+                    usados |= tres
+                    self._linha_de[e] = self._linha(e)
+                    break
+        return out
+
+    def _outro_no(self, e, n):
+        r = self.rede.arestas[e]
+        return r["b"] if r["a"] == n else r["a"]
+
+    def casar_divisa(self, camada="divisa_vizinhos"):
+        """Termina as linhas nos mesmos pontos em que os blocos vizinhos, já prontos, terminaram na divisa.
+
+        camada: pontos que "blocos proximo" deixa em area.gpkg. Devolve em sem_par onde a via do vizinho chega e aqui não há linha:
+        olhe a imagem ali e prolongue, ou siga, se a via acaba mesmo na divisa.
+        """
+        l = QgsProject.instance().mapLayersByName(camada)
+        if not l:
+            return dict(casadas=0, aviso="Nenhum vizinho pronto.")
+        self._corte_final()
+        t, pts = self._tr(l[0].crs(), self.est["crs"]), []
+        for f in l[0].getFeatures():
+            if f["camada"] == CAMADA:
+                q = t.transform(f.geometry().asPoint())
+                pts.append(((q.x(), q.y()), json.loads(f["atributos"])))
+        nos = [n for n, _, _, b in self._pontas() if b]
+        pares = sorted((math.dist(self.rede.nos[n], p), n, k) for n in nos for k, (p, _) in enumerate(pts) if math.dist(self.rede.nos[n], p) <= self.minimo("divisa_mm"))
+        un, uk, alvo, difere = set(), set(), {}, []
+        g = self.rede.liga()
+        for d, n, k in pares:
+            if n in un or k in uk:
+                continue
+            un.add(n), uk.add(k)
+            alvo[n] = pts[k][0]
+            e = g[n][0][0]
+            dif = {c: (self.rede.arestas[e]["at"].get(c), x) for c, x in pts[k][1].items() if str(self.rede.arestas[e]["at"].get(c)) != str(x)}
+            if dif:
+                difere.append(dict(via=e, aqui_e_no_vizinho=dif))
+        self.rede.move_nos(alvo)
+        self._guardar("casar_divisa", casadas=len(alvo))
+        return dict(casadas=len(alvo), sem_par=[dict(centro=(round(p[0], 1), round(p[1], 1)), **a) for k, (p, a) in enumerate(pts) if k not in uk], atributos_diferentes=difere[:30])
+
     def finalizar_geometria(self):
         """Corta na moldura, une trechos iguais, simplifica e funde nós dentro do raio de topologia."""
         self._corte_final()
         u = self._unir()
+        tri = self._triangulos()
+        for e in tri:
+            r, linha = self.rede.arestas.pop(e), self._linha_de.pop(e)
+            self.est["excluidas"].append(dict(id=e, nome=r["at"].get("nome"), origem=r.get("origem"), linha=linha,
+                                              motivo=f"ligação curta que forma triângulo menor que {self.par['triangulo_mm2']['valor']} mm² na carta"))
+        if tri:
+            u += self._unir()
         m = self.rede.remove_minimas(self.minimo("raio_topologia_mm"))
         for e, r in self.rede.arestas.items():
             r["meio"] = simplifica(self.rede.pts(e), self.par["simplificacao_m"]["valor"])[1:-1]
         self.rede.tira_vertices_duplos()
-        self._guardar("finalizar_geometria", unidas=u, minimas=m)
-        return dict(unidas=u, minimas=m, vias=len(self.rede.arestas))
+        self._guardar("finalizar_geometria", unidas=u, minimas=m, triangulos=len(tri))
+        return dict(unidas=u, minimas=m, triangulos_tirados=len(tri), vias=len(self.rede.arestas))
 
     def validar(self, camada=True):
         """Regras oficiais de atributação da DSG + geometria e rede. Cria a camada de apontamentos no projeto."""
@@ -1634,17 +1760,21 @@ class Via(Fontes, Transportes, Conferencia):
     def gravar(self, mesmo_com_pendencias=False, salvar=False, conferir_com=()):
         """Põe as vias na camada de destino, roda as duas rotinas do DSGTools e corrige. Por padrão deixa em edição, para o operador salvar.
 
+        Só para por erro de validação. O que é conferência volta em para_o_revisor e não impede a gravação.
+
         conferir_com: camadas de outros agentes (ferrovia, por exemplo) para a rotina de vértices; nelas nada é alterado.
         """
         self._imagem()  # sem imagem, ou com o Google fora do teste, não grava
         self._corte_final()
         self.finalizar_transportes()
         val, sit = self.validar(), self.situacao()
-        pend = {k: v for k, v in dict(erros=val["erros"], janelas_por_ver=sit["janelas_por_ver"], atributos_presumidos=val["presumidos"],
-                                       transportes_por_ver=sit["transportes_por_ver"],
-                                       demais_transportes="" if sit["transportes_procurados"] else "procure na imagem e nas fontes e chame transportes_procurados(...)").items() if v}
+        pend = {k: v for k, v in dict(erros=val["erros"]).items() if v}
+        rev = {k: v for k, v in dict(janelas_nao_abertas=sit["janelas_por_ver"], vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
+                                     demais_transportes="" if sit["transportes_procurados"] else "não foram procurados",
+                                     duvidas=sum(1 for r in self.rede.arestas.values() if str(r.get("observacao") or "").startswith("duvida:"))).items() if v}
+        self.est["para_o_revisor"] = rev
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend)
+            return dict(erro="Há erro de validação; corrija, ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, resumo=val["resumo"], exemplos=val["exemplos"][:12])
         c = self._camada(self.est["destino"])
         if not c.isEditable() and not c.startEditing():
             return dict(erro="A camada de destino não aceita edição.")
@@ -1699,7 +1829,7 @@ class Via(Fontes, Transportes, Conferencia):
             if d.isEditable() and not d.commitChanges():
                 return dict(erro=f"Falha ao salvar {d.name()}.", detalhe=d.commitErrors())
         self._guardar("gravar", vias=len(ids), transportes=tr, salvo=salvar, substituidas=len(velhas), pendencias=pend)
-        return dict(vias=len(ids), transportes=tr, substituidas=len(velhas), salvo=salvar, pendencias=pend, dsgtools=conf, relatorio=self.relatorio()["arquivo"])
+        return dict(vias=len(ids), transportes=tr, substituidas=len(velhas), salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=conf, relatorio=self.relatorio()["arquivo"])
 
     # ============================================================= corretor
     def carregar_do_destino(self):
@@ -1778,7 +1908,7 @@ class Via(Fontes, Transportes, Conferencia):
         for e, a in r.arestas.items():
             km[tipos.get(str(a["at"].get("tipo")), "a preencher")] += comprimento(r.pts(e)) / 1000
         tab = self.tabela_atributos()
-        j = self.janelas(self.est.get("lado", 300.0))
+        j = self.janelas(self._lado())
         im = self._camada(self.est["imagem"]) if self.est["imagem"] else None
         t = ["# Relatório da extração de via de deslocamento", ""]
         if self.est["teste"]:
@@ -1786,7 +1916,9 @@ class Via(Fontes, Transportes, Conferencia):
         t += [
              f'Modelo: {self.modelo["modelo"]} {self.modelo["versao"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}.',
              f'Imagem: {im.name() if im else "nenhuma"}. A geometria é a dela.',
-             f'Vias: {len(r.arestas)}, {_dec(sum(km.values()))} km. Janelas conferidas: {j["total"] - j["por_ver"]} de {j["total"]}.', "",
+             f'Vias: {len(r.arestas)}, {_dec(sum(km.values()))} km. Janelas abertas: {j["total"] - j["por_ver"]} de {j["total"]}.', "",
+             "## Para o revisor", ""] + [f"- {k}: {x}" for k, x in (self.est.get("para_o_revisor") or {}).items()] + [
+             f'- DNIT: {self.est.get("dnit") or "não consultado"}.', "",
              "## Por tipo", ""] + [f"- {k}: {_dec(v)} km" for k, v in km.most_common()]
         t += ["", "## Atributos preenchidos", "", "| Atributo | Preenchidas | Vazias | Valores | De onde veio |", "|---|---|---|---|---|"]
         t += [f'| {x["atributo"]} | {x["preenchidas"]} | {x["vazias"]} | {x["valores"]} | {x["fontes"]} |' for x in tab]
@@ -1822,7 +1954,7 @@ class Via(Fontes, Transportes, Conferencia):
         t += self._relatorio_t()
         t += ["", "## Demais transportes retirados", ""] + (_retiradas(self.est.get("excluidas_t", [])) or ["Nenhum."])
         t += ["", "## Vias retiradas", ""] + (_retiradas(self.est["excluidas"]) or ["Nenhuma."])
-        t += ["", "## Observações das janelas", ""] + [f"- {k}: {v}" for k, v in self.est["vistas"].items() if v != "conferida"]
+        t += ["", "## Observações das janelas", ""] + [f"- {k}: {v}" for k, v in self.est["vistas"].items() if v not in ("conferida", "aberta")]
         t += ["", "## Passos", ""] + [f'- {x.get("hora", "")} {x["acao"]}: ' + ", ".join(f"{k}={v}" for k, v in x.items() if k not in ("hora", "acao")) for x in self.est["registro"]]
         with open(self._arq("relatorio.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(t) + "\n")

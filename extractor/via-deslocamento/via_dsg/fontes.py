@@ -11,6 +11,7 @@ import json
 import math
 import os
 import re
+import time
 
 import numpy as np
 from osgeo import gdal, ogr
@@ -117,10 +118,11 @@ class Fontes:
         b = g.boundingBox()
         out, falhas = {}, {}
         for nome, camada in list(BC250.items()) + [("município", "lml_municipio_a")]:
-            u = (f"{IBGE_WFS}?service=WFS&version=1.1.0&request=GetFeature&typeName=CCAR:BC250_2025_{camada}&outputFormat=application/json"
+            pede = lambda b: (f"{IBGE_WFS}?service=WFS&version=1.1.0&request=GetFeature&typeName=CCAR:BC250_2025_{camada}&outputFormat=application/json"
                  f"&srsName=EPSG:4674&bbox={b.xMinimum():.6f},{b.yMinimum():.6f},{b.xMaximum():.6f},{b.yMaximum():.6f},EPSG:4674")
+            u = pede(b)
             try:
-                d = json.loads(self._busca(u).decode("utf-8"))
+                d = self._comum(f"bc250_{camada}.geojson", lambda c: json.loads(self._busca(pede(c)).decode("utf-8")), b)
             except (RuntimeError, ValueError):
                 falhas[nome] = u
                 continue
@@ -133,7 +135,8 @@ class Fontes:
                 with open(arq, "w", encoding="utf-8") as f:
                     json.dump(d, f, ensure_ascii=False)
                 c = self._abre(arq, f"IBGE BC250 2025: {nome}")
-                self._registra_fonte(c, "oficial: IBGE BC250 2025", 80.0, nome in ("vias", "trecho rodoviário"))
+                if nome != "trecho rodoviário" or f"IBGE BC250 2025: vias" not in out:  # as duas trazem as mesmas vias: uma basta na completude
+                    self._registra_fonte(c, "oficial: IBGE BC250 2025", 80.0, nome in ("vias", "trecho rodoviário"))
                 out[c.name()] = c.featureCount()
         if "município" not in falhas:
             n = self._faces(sorted(cods), b)
@@ -141,6 +144,90 @@ class Fontes:
             falhas.update(n)
         self._guardar("baixar_ibge", camadas=out, falhas=list(falhas))
         return dict(camadas=out, **(dict(falhas_abra_no_navegador=falhas) if falhas else {}), proximo="ruas_das_faces() monta os eixos das ruas; atributos_da_fonte() traz os atributos da BC250")
+
+    def _plano(self):
+        """(pasta comum aos blocos, retângulo de todos eles em graus), se a tarefa é um bloco de "blocos criar"."""
+        raiz = os.path.dirname(self.pasta)
+        if not os.path.exists(os.path.join(raiz, "plano.json")):
+            raiz = os.path.dirname(raiz)
+        try:
+            with open(os.path.join(raiz, "plano.json"), encoding="utf-8") as f:
+                p = json.load(f)
+        except OSError:
+            return None
+        t, b = self._tr(p["crs"], "EPSG:4674"), None
+        for x in p["blocos"].values():
+            r = t.transformBoundingBox(QgsGeometry.fromWkt(x["wkt"]).boundingBox())
+            if b is None:
+                b = r
+            else:
+                b.combineExtentWith(r)
+        d = os.path.join(raiz, "fontes_ibge")
+        os.makedirs(d, exist_ok=True)
+        return d, b.buffered(0.002)
+
+    @staticmethod
+    def _uma_vez(arq, faz, limite=600):
+        """Faz o arquivo comum se ninguém fez; se outro bloco está fazendo, espera."""
+        trava, t = arq + ".trava", time.time()
+        while not os.path.exists(arq):
+            try:
+                os.mkdir(trava)
+            except OSError:
+                if time.time() - t > limite:
+                    raise RuntimeError(f"Outro bloco não terminou de baixar {os.path.basename(arq)}.")
+                try:
+                    if time.time() - os.path.getmtime(trava) > limite:
+                        os.rmdir(trava)
+                except OSError:
+                    pass
+                time.sleep(0.5)
+                continue
+            try:
+                if not os.path.exists(arq):
+                    faz(arq + ".parte")
+                    os.replace(arq + ".parte", arq)
+            finally:
+                os.rmdir(trava)
+        return arq
+
+    def _comum(self, nome, baixa, b):
+        """Em blocos, baixa uma vez para todos e devolve só o que toca este."""
+        p = self._plano()
+        if p is None:
+            return baixa(b)
+
+        def faz(arq):
+            with open(arq, "w", encoding="utf-8") as f:
+                json.dump(baixa(p[1]), f, ensure_ascii=False)
+        with open(self._uma_vez(os.path.join(p[0], nome), faz), encoding="utf-8") as f:
+            d = json.load(f)
+
+        def pontos(x):
+            if isinstance(x[0], (int, float)):
+                yield x
+            else:
+                for y in x:
+                    yield from pontos(y)
+
+        def toca(f):
+            q = list(pontos(f["geometry"]["coordinates"])) if f.get("geometry") and f["geometry"].get("coordinates") else []
+            return q and min(x[0] for x in q) <= b.xMaximum() and max(x[0] for x in q) >= b.xMinimum() and min(x[1] for x in q) <= b.yMaximum() and max(x[1] for x in q) >= b.yMinimum()
+        return dict(d, features=[f for f in d["features"] if toca(f)])
+
+    def _faces_comuns(self, m, u):
+        """Em blocos, guarda as faces do município, na área do plano, num arquivo só."""
+        p = self._plano()
+        if p is None:
+            return None
+        origem = f"/vsizip//vsicurl/{u}/{UF.get(int(m[:2]))}/{m}_faces_de_logradouros_2022.shp"
+
+        def faz(arq):
+            r = p[1]
+            gdal.VectorTranslate(arq, origem, format="GPKG", layerName="faces", geometryType="PROMOTE_TO_MULTI", spatFilter=[r.xMinimum(), r.yMinimum(), r.xMaximum(), r.yMaximum()])
+            if not os.path.exists(arq):
+                raise RuntimeError("não baixou")
+        return self._uma_vez(os.path.join(p[0], f"faces_{m}.gpkg"), faz)
 
     def _faces(self, municipios, b):
         drv, saida = ogr.GetDriverByName("GeoJSON"), self._arq("ibge_faces.geojson")
@@ -153,8 +240,8 @@ class Fontes:
             uf = UF.get(int(m[:2]))
             u = IBGE_FACES.format(uf=uf)
             try:
-                o = ogr.Open(f"/vsizip//vsicurl/{u}/{uf}/{m}_faces_de_logradouros_2022.shp")
-            except RuntimeError:
+                o = ogr.Open(self._faces_comuns(m, u) or f"/vsizip//vsicurl/{u}/{uf}/{m}_faces_de_logradouros_2022.shp")
+            except (RuntimeError, OSError):
                 o = None
             if o is None:
                 falhas[f"faces {m}"] = f"{u} (depois abra {m}_faces_de_logradouros_2022.shp no QGIS e chame ruas_das_faces(camada))"

@@ -117,7 +117,7 @@ class Imagem:
             q = job.renderedImage().convertToFormat(QImage.Format.Format_RGB32)
             t = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), dtype=np.uint32)[::7] & 0xFFFFFF
             branco = float((t == 0xFFFFFF).mean())
-            if branco < 0.02:  # quadro da imagem que não chegou pela rede fica branco: tenta de novo
+            if branco < 0.02 or all(c.providerType() != "wms" for c in camadas):  # quadro que não chegou pela rede fica branco: tenta de novo
                 break
             time.sleep(0.4 * (tentativa + 1))
         else:
@@ -178,6 +178,9 @@ class Imagem:
                 C, S, V = claro[v, u], sat[v, u], verde[v, u]
                 # rolamento: pouca cor, pouca variação ao longo da via; margem: o contrário
                 media = np.median(C, 0)
+                a = self.vias[e]["at"]
+                if a.get("revestimento") in (1, 2) or a.get("tipo") in (3, 6):  # terra tem cor: o que a separa é ser mais clara que a margem e sem verde
+                    S = np.maximum(0, np.percentile(media, 90) - C) * 0.8
                 custo = np.median(S, 0) / 25 + np.clip(np.median(V, 0), 0, 40) / 12 + np.percentile(np.abs(C - media), 60, axis=0) / 22
                 borda = np.abs(np.gradient(media)) / 12
                 larguras = (7, 9, 11, 14)

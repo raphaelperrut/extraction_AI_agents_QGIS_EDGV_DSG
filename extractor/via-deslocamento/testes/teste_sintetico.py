@@ -91,7 +91,8 @@ def desvio():
         pior = max(pior, min(abs((x if dy > dx else y) - w) for w in ref))
     return pior
 print("maior desvio depois do ajuste (m):", round(desvio(), 2)); assert desvio() < 1.2
-o = v.ver(janela="B2", limpa_ao_lado=True); print(o["png"], o["vias"])
+assert v.janelas()["lado_m"] == 600 and Via(os.path.join(D, "outra_escala"), escala=50000).minimo("janela_mm") == 1200
+v.janelas(300); o = v.ver(janela="B2", limpa_ao_lado=True); print(o["png"], o["vias"])
 pd = v.podar(); print(pd); assert pd['retiradas'] == 1, pd  # só o serviço de 80 m; as que chegam à moldura ficam
 print(v.atribuir(v.por_nome("Avenida Dupla"), nr_faixas="6"))
 x = v.atribuir(v.por_nome('Avenida Dupla')[:1], tipo=99); print(x); assert 'domínio' in x['erro']
@@ -99,8 +100,10 @@ print({k: x for k, x in v.validar().items() if k != "nomes_para_revisar"})
 assert "erro" in v.gravar()
 for e, q in v.rede.arestas.items():
     if q["at"]["revestimento"] == 9999: v._atribui(e, dict(revestimento=3), "imagem")
+p0 = v.gravar(); print(p0)  # conferência não impede gravar: volta como recado para o revisor
+assert "erro" not in p0 and {"janelas_nao_abertas", "demais_transportes"} <= set(p0["para_o_revisor"]) and v.est["vistas"] == {"B2": "aberta"}, p0
+v.atribuir("resto", nr_faixas="2", nr_pistas="1", canteiro_divisorio=2, revestimento=3); assert v.validar()["presumidos"] == 0
 v.confirmar(list(v.rede.arestas)); v.marcar_vista(list(v.janelas()["centros"]))
-p0 = v.gravar(); assert "demais_transportes" in p0["pendencias"], p0  # avisa que os demais transportes não foram procurados
 v.transportes_procurados("imagem inteira, sem achar")
 e0 = max(v.rede.arestas, key=lambda e: comprimento(v.rede.pts(e))); q0 = v.rede.pts(e0); L0 = comprimento(q0)
 m0 = ponto_em(q0, L0 / 2)[0]; v.remendar(e0, [ponto_em(q0, L0 / 2 - 10)[0], (m0[0] + 1, m0[1] + 1), ponto_em(q0, L0 / 2 + 10)[0]])

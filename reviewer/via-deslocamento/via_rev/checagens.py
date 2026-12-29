@@ -404,6 +404,31 @@ def rede(vias, par, escala, dentro, borda, moldura=True):
     return out
 
 
+def triangulos(vias, par, escala, dentro):
+    """Ligação curta e sem nome que só forma, com outras duas vias, um triângulo que não se lê na escala."""
+    m, out, usados, x = Malha(vias), [], set(), par["triangulo_mm2"]
+    minima, lado = x["valor"] * (escala / 1000.0) ** 2, x["lado_mm"] * escala / 1000.0
+    for f in sorted(vias, key=lambda f: comprimento(vias[f]["pts"])):
+        p, at = vias[f]["pts"], vias[f]["at"]
+        if comprimento(p) > lado:
+            break
+        a, b = m.de[(f, 0)], m.de[(f, 1)]
+        if a == b or at.get("nome") or at.get("tipo") in (2, 7) or _obra(vias[f]) or not dentro(meio(p)):
+            continue
+        na, nb = ({m.outro(g, n): g for g, _ in m.liga[n] if g != f} for n in (a, b))
+        for c in set(na) & set(nb) - {a, b}:
+            tres = {f, na[c], nb[c]}
+            if tres & usados:
+                continue
+            q, s = vias[nb[c]]["pts"], vias[na[c]]["pts"]
+            z = p + (q if m.de[(nb[c], 0)] == b else q[::-1])[1:] + (s if m.de[(na[c], 0)] == c else s[::-1])[1:]
+            if abs(sum(u[0] * v[1] - v[0] * u[1] for u, v in zip(z, z[1:] + z[:1]))) / 2 < minima:
+                usados |= tres
+                out.append(dict(cod="R11", grav="confirmar", tipo="l", geom=p, vias=[f], desc=f"Ligação curta ({comprimento(p):.0f} m) forma triângulo que não se lê na escala; tirar, se nada depende dela"))
+                break
+    return out
+
+
 def _junta(l, liga):
     """Agrupa itens ligados entre si."""
     l, out = list(l), []

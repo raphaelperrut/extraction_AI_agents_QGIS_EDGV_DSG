@@ -106,7 +106,7 @@ for modelo in ("2.0", "1.4"):
     assert "erro" not in n, n
     assert "domínio" in v.novo_transporte("infra_trecho_duto_l", [(0, 0), (1, 1)], tipo=999)["erro"]
     assert "domínio" not in v.novo_transporte("infra_elemento_infraestrutura_l", [(0, 0), (1, 1)], tipo=701)["erro"]
-    g = v.gravar(); print(g); assert "transportes_por_ver" in g["pendencias"], g
+    g = v.gravar(); print(g); assert "transportes_por_ver" in g["para_o_revisor"], g
     # resolve o que ficou presumido
     for i, r in v.tr.items():
         d = {k: x for k, x in dict(posicao_relativa=6, uso_pista=11, revestimento=3).items() if k in v._duvidas_t(r)}
