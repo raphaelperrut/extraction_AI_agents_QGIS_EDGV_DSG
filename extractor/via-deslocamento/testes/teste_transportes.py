@@ -106,7 +106,7 @@ for modelo in ("2.0", "1.4"):
     assert "erro" not in n, n
     assert "domínio" in v.novo_transporte("infra_trecho_duto_l", [(0, 0), (1, 1)], tipo=999)["erro"]
     assert "domínio" not in v.novo_transporte("infra_elemento_infraestrutura_l", [(0, 0), (1, 1)], tipo=701)["erro"]
-    g = v.gravar(); print(g); assert "transportes_por_ver" in g["para_o_revisor"], g
+    g = v.gravar(mesmo_com_pendencias=True); print(g); assert "transportes_por_ver" in g["para_o_revisor"], g
     # resolve o que ficou presumido
     for i, r in v.tr.items():
         d = {k: x for k, x in dict(posicao_relativa=6, uso_pista=11, revestimento=3).items() if k in v._duvidas_t(r)}
@@ -127,6 +127,7 @@ for modelo in ("2.0", "1.4"):
     c = v._camada_t("infra_elemento_viario_l")
     x = QgsFeature(c.fields()); x["id"] = "ponte-de-outro"; x["tipo"] = 203; x["modal_uso"] = 4
     x.setGeometry(QgsGeometry.fromWkt("MultiLineString((%f %f, %f %f))" % (a.x(), a.y(), a.x() + .001, a.y() + .001))); assert c.dataProvider().addFeature(x)
+    v.varrer(osm=False); v.ponta_certa([x[0] for x in v._encontros()])
     g = v.gravar(salvar=True); print(g); assert "erro" not in g, g
     assert g["dsgtools"]["feita"] == TEM and (not TEM or g["dsgtools"]["depois"] == dict(invalidas=0, vertices=0)), g["dsgtools"]
     q = {n: QgsVectorLayer(f"{banco}|layername={n}", n, "ogr") for n in v.mt["classes"]}

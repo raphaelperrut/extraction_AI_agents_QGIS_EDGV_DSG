@@ -100,8 +100,9 @@ print({k: x for k, x in v.validar().items() if k != "nomes_para_revisar"})
 assert "erro" in v.gravar()
 for e, q in v.rede.arestas.items():
     if q["at"]["revestimento"] == 9999: v._atribui(e, dict(revestimento=3), "imagem")
-p0 = v.gravar(); print(p0)  # conferência não impede gravar: volta como recado para o revisor
-assert "erro" not in p0 and {"janelas_nao_abertas", "demais_transportes"} <= set(p0["para_o_revisor"]) and v.est["vistas"] == {"B2": "aberta"}, p0
+p0 = v.gravar(); assert {"janelas_nao_abertas", "varredura"} == set(p0["pendencias"]), p0  # a área tem de ser vista inteira
+p0 = v.gravar(mesmo_com_pendencias=True); print(p0)  # conferência não impede gravar: volta como recado para o revisor
+assert "erro" not in p0 and "demais_transportes" in p0["para_o_revisor"] and v.est["vistas"] == {"B2": "aberta"}, p0
 v.atribuir("resto", nr_faixas="2", nr_pistas="1", canteiro_divisorio=2, revestimento=3); assert v.validar()["presumidos"] == 0
 v.confirmar(list(v.rede.arestas)); v.marcar_vista(list(v.janelas()["centros"]))
 v.transportes_procurados("imagem inteira, sem achar")
@@ -130,6 +131,7 @@ nn = [dict(type="node", id=k, **dict(zip(("lon", "lat"), (lambda z: (z.x(), z.y(
 json.dump(dict(elements=nn + [dict(type="way", id=1, nodes=[n["id"] for n in nn], tags=dict(highway="residential"))]), open(v._arq("osm.json"), "w"))
 assert any("OpenStreetMap" in x["descricao"] for x in v.validar()["resumo"]); os.remove(v._arq("osm.json"))
 print(v.osm_perto(q[0]))
+print(v.varrer(osm=False)); v.ponta_certa([x[0] for x in v._encontros()])
 g = v.gravar(salvar=True); print(g); assert "erro" not in g, g
 d = g["dsgtools"]; assert d["feita"] == TEM
 if TEM: assert d["depois"] == dict(invalidas=0, vertices=0), d

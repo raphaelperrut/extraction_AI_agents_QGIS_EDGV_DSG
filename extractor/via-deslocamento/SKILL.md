@@ -4,7 +4,7 @@ description: Extrai ou corrige vias de deslocamento, viadutos, túneis, dutos e 
 ---
 # Executor de Via de Deslocamento
 
-Você **executa**: traça sobre a imagem, preenche atributos, valida, roda as rotinas do DSGTools e salva. Quem confere completude, posição e atributos é o agente revisor. Por isso, não releia janela pronta, não passe uma segunda vez pela imagem, não meça a rede para aprovar, não monte lista de conferência e não escreva relatório longo. Dúvida não para o trabalho: `v.duvida(ids, "texto curto")` e siga.
+Você **executa**: traça sobre a imagem, preenche atributos, valida, roda as rotinas do DSGTools e salva. Quem confere completude, posição e atributos é o agente revisor. Por isso, não releia janela pronta (a varredura do passo 5 é a única segunda olhada), não meça a rede para aprovar, não monte lista de conferência e não escreva relatório longo. Dúvida não para o trabalho: `v.duvida(ids, "texto curto")` e siga.
 
 Para resolver flags do revisor, leia `CORRETOR.md`. Para vários blocos, leia `BLOCOS.md`. Só abra `referencia.md` quando houver obra (viaduto, túnel), duto ou outro transporte, rodovia ou fonte fora do comum.
 
@@ -38,9 +38,9 @@ v = Via(r"<trabalho>\tarefa", escala=50000)      # 25000 é o padrão; a escala 
 ## Passos
 
 **1. Preparar.** `v.criar_banco(caminho)` se não houver banco da DSG; depois
-`v.definir(imagem="...", destino="infra_via_deslocamento_l", area="<camada da moldura>")`. A área também pode ser `[xmin, ymin, xmax, ymax]` em graus.
+`v.definir(imagem="<nome da camada ou arquivo>", destino="infra_via_deslocamento_l", area="<camada da moldura>")`. A área também pode ser `[xmin, ymin, xmax, ymax]` em graus.
 
-**2. Fontes.** `v.baixar_ibge()` (nomes das ruas e BC250). Se houver rodovia, `v.baixar_dnit()` uma vez; sem resposta, siga.
+**2. Fontes.** `v.baixar_ibge()` (nomes das ruas e BC250). **Se vier `PARE`, pare:** não trace só pela imagem; feche a sessão e passe ao operador o texto do erro. Se houver rodovia, `v.baixar_dnit()` uma vez; sem resposta, siga.
 
 **3. Partida.** Bairro de quadras regulares: `v.ruas_das_faces()`, depois `v.juntar_pistas()`, `v.medir()` e, se o deslocamento comum passar de 2 m, `v.ajustar_por_pares(...)`; por fim `v.ajuste_fino()`. Área rural, morro ou ocupação irregular: vá direto ao passo 4.
 
@@ -49,9 +49,14 @@ v = Via(r"<trabalho>\tarefa", escala=50000)      # 25000 é o padrão; a escala 
 - linha fora da via: `v.redesenhar(id, pontos, vista=...)`, ou `v.remendar(...)` para um pedaço. Rodovia na mata: `v.centrar_na_mata(ids)`;
 - linha sem via na imagem: `v.excluir(ids, "motivo")`.
 
-Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** carreador de lavoura, trilha de gado, aceiro, rastro de obra. Depois de desenhar, passe para a próxima janela sem reabrir a mesma. Só amplie (`v.ver(centro=(x, y), lado=...)`) onde não deu para decidir.
+Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** carreador de lavoura, trilha de gado, aceiro, rastro de obra. Depois de desenhar, passe para a próxima janela sem reabrir a mesma. Só amplie (`v.ver(centro=(x, y), lado=...)`) onde não deu para decidir. Leve cada via até o cruzamento ou até a borda da janela: linha que para antes sai picotada.
 
-**5. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
+**5. Varredura, uma vez.** `v.varrer()` mostra a área inteira em poucos quadros, com a rede. Olhe cada PNG e:
+- desenhe toda estrada visível sem linha (`vista="varredura_1"`), mesmo que nenhuma fonte a tenha;
+- os números roxos são lugares onde o IBGE ou o OpenStreetMap têm via e a rede não. É só um ponto para olhar: se a imagem mostra a via, desenhe pela imagem; se não mostra, siga. `v.osm_perto((px, py), vista="varredura_1")` diz o que o OpenStreetMap sabe dela;
+- no painel `pontas`, use `v.prolongar([nós])` onde a via continua até a outra e `v.ponta_certa([nós])` onde ela acaba mesmo.
+
+**6. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
 
 | Atributo | Valores |
 |---|---|
@@ -61,11 +66,11 @@ Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** car
 | nr_pistas, canteiro_divisorio | 2 pistas com separação física: canteiro 1; senão 2 |
 | jurisdicao, administracao, trafego, sigla | regra oficial; só mexa em rodovia (veja `referencia.md`) |
 
-**6. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, pista de pouso, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`.
+**7. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, pista de pouso, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`.
 
-**7. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
+**8. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
 
-**8. Gravar.** `v.gravar(salvar=True)` valida, grava, roda as duas rotinas do DSGTools e corrige. Se vier `erro`, resolva o que ele lista e repita. `dsgtools.sobrou`: `redesenhar` e gravar de novo. `para_o_revisor` é recado, não pendência: não tente zerar.
+**9. Gravar.** `v.gravar(salvar=True)` valida, grava, roda as duas rotinas do DSGTools e corrige. Se vier `erro`, resolva o que está em `pendencias` (janela não aberta, varredura, pontas a decidir, erro de validação) e repita. `dsgtools.sobrou`: `redesenhar` e gravar de novo. `para_o_revisor` é recado, não pendência: não tente zerar.
 
-**9. Responder** em até 8 linhas: vias e quilômetros, erros que ficaram, DSGTools antes e depois, `para_o_revisor`, dúvidas e o caminho do banco. O detalhe está em `relatorio.md`; não o leia nem o resuma.
+**10. Responder** em até 8 linhas: vias e quilômetros, erros que ficaram, DSGTools antes e depois, `para_o_revisor`, dúvidas e o caminho do banco. O detalhe está em `relatorio.md`; não o leia nem o resuma.
 Para o operador ver o banco: `sem_janela.bat ver --pasta <trabalho>\sessao` abre no QGIS uma cópia só de leitura, com estilo; repetir atualiza a cópia.

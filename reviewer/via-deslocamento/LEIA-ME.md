@@ -1,6 +1,6 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.4.0, 29/12/2026. Em teste.
+Versão 0.4.1, 29/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -62,6 +62,10 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - Regras de atributação de `dsgoficial/configuracoes_producao` e ângulo mínimo de 10° do workflow do DSGTools.
 - Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°.
 
+## Novidades da 0.4.1
+
+- A cópia de inspeção (`ver`) sai no sistema de coordenadas da imagem e já com ela ao fundo. O resto não mudou.
+
 ## Novidades da 0.4.0
 
 - Toda a conferência é do revisor: completude, posição, atributos e as dúvidas que o executor deixou em `observacao` (código D01), que entram na triagem.
@@ -71,7 +75,7 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - `medir()` trata a rua de terra pelo contraste com a margem, não pela falta de cor. Conferido só com dados simulados.
 - Roteiro com metade do tamanho; os códigos foram para `CODIGOS.md`.
 
-A 0.4.0 foi testada só com dados simulados, em Linux (QGIS 4.4.1). Os resultados abaixo são das versões anteriores. O Windows ainda não foi testado.
+A 0.4.0 foi testada só com dados simulados, em Linux (QGIS 4.4.1). Os resultados abaixo são das versões anteriores. No Windows, só o comando `testar`.
 
 ## Resultado do teste
 

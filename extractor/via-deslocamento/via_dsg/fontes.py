@@ -34,11 +34,19 @@ OSM_REF = "OpenStreetMap (só consulta, não copiar)"
 IBGE_FACES = ("https://geoftp.ibge.gov.br/recortes_para_fins_estatisticos/malha_de_setores_censitarios/censo_2022/"
               "base_de_faces_de_logradouros_versao_2022_censo_demografico/shp/{uf}_faces_de_logradouros_2022_shp.zip")
 IBGE_WFS = "https://geoservicos.ibge.gov.br/geoserver/wfs"
+# a mesma base em arquivo, para quando o servidor acima não responde
+IBGE_ZIP = ("https://geoftp.ibge.gov.br/cartas_e_mapas/bases_cartograficas_continuas/bc250/versao2025/shapefiles/"
+            "bc_250_shapefiles_2026_03_03.zip")
+ESSENCIAIS = ("vias", "município", "faces")  # sem elas não há nome, classe nem conferência da rede
 BC250 = {"vias": "rod_via_deslocamento_l", "trecho rodoviário": "rod_trecho_rodoviario_l", "dutos": "dut_trecho_duto_l", "pontes": "tra_ponte_l",
          "túneis": "tra_tunel_l", "viadutos": "tra_passagem_elevada_viaduto_l", "travessias": "tra_travessia_l",
          "hidrovias": "hdv_trecho_hidroviario_l", "pistas de pouso": "aer_pista_ponto_pouso_p"}
 UF = {11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL",
       28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF"}
+
+
+PARE = ("PARE: o IBGE não respondeu nem pelo servidor nem pelo arquivo. Não trace só pela imagem. Avise o operador com o texto de 'faltam', "
+        "libere o bloco (blocos falhou) e termine. Seguir sem o IBGE só com ordem dele: seguir_sem_fontes(motivo).")
 
 
 def nivel(fonte):
@@ -116,15 +124,13 @@ class Fontes:
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4674"))
         b = g.boundingBox()
-        out, falhas = {}, {}
+        out, falhas, cods = {}, {}, set()
+        self._wfs_caiu = self._zip_caiu = None
         for nome, camada in list(BC250.items()) + [("município", "lml_municipio_a")]:
-            pede = lambda b: (f"{IBGE_WFS}?service=WFS&version=1.1.0&request=GetFeature&typeName=CCAR:BC250_2025_{camada}&outputFormat=application/json"
-                 f"&srsName=EPSG:4674&bbox={b.xMinimum():.6f},{b.yMinimum():.6f},{b.xMaximum():.6f},{b.yMaximum():.6f},EPSG:4674")
-            u = pede(b)
             try:
-                d = self._comum(f"bc250_{camada}.geojson", lambda c: json.loads(self._busca(pede(c)).decode("utf-8")), b)
-            except (RuntimeError, ValueError):
-                falhas[nome] = u
+                d = self._comum(f"bc250_{camada}.geojson", lambda c: self._bc250(camada, c), b)
+            except (RuntimeError, ValueError, OSError) as x:
+                falhas[nome] = str(x)
                 continue
             if nome == "município":
                 cods = {str(int(float(v))) for f in d["features"] for k, v in f["properties"].items()
@@ -138,12 +144,64 @@ class Fontes:
                 if nome != "trecho rodoviário" or f"IBGE BC250 2025: vias" not in out:  # as duas trazem as mesmas vias: uma basta na completude
                     self._registra_fonte(c, "oficial: IBGE BC250 2025", 80.0, nome in ("vias", "trecho rodoviário"))
                 out[c.name()] = c.featureCount()
-        if "município" not in falhas:
+        if cods:
             n = self._faces(sorted(cods), b)
             out.update(n.pop("camadas"))
             falhas.update(n)
-        self._guardar("baixar_ibge", camadas=out, falhas=list(falhas))
-        return dict(camadas=out, **(dict(falhas_abra_no_navegador=falhas) if falhas else {}), proximo="ruas_das_faces() monta os eixos das ruas; atributos_da_fonte() traz os atributos da BC250")
+        elif "município" not in falhas:
+            falhas["município"] = "nenhum município do IBGE na área: confira a área"
+        self.est["fontes_faltam"] = {k: x for k, x in falhas.items() if k.split()[0] in ESSENCIAIS}
+        self._guardar("baixar_ibge", camadas=out, falhas=falhas, **(dict(servidor_fora_do_ar=self._wfs_caiu) if self._wfs_caiu else {}))
+        if self.est["fontes_faltam"]:
+            return dict(erro=PARE, faltam=self.est["fontes_faltam"], camadas=out)
+        return dict(camadas=out, **(dict(nao_vieram=falhas) if falhas else {}), proximo="ruas_das_faces() monta os eixos das ruas; atributos_da_fonte() traz os atributos da BC250")
+
+    def _bc250(self, camada, b):
+        """Uma camada da BC250 no retângulo: pelo servidor WFS ou, depois que ele falha uma vez, pelo arquivo do geoftp."""
+        if self._wfs_caiu is None:
+            u = (f"{IBGE_WFS}?service=WFS&version=1.1.0&request=GetFeature&typeName=CCAR:BC250_2025_{camada}&outputFormat=application/json"
+                 f"&srsName=EPSG:4674&bbox={b.xMinimum():.6f},{b.yMinimum():.6f},{b.xMaximum():.6f},{b.yMaximum():.6f},EPSG:4674")
+            try:
+                t = self._busca(u, espera=25).decode("utf-8", "replace")
+                if t.lstrip()[:1] == "{":
+                    return json.loads(t)
+                self._wfs_caiu = "o servidor respondeu: " + " ".join(re.sub(r"<[^>]*>", " ", t).split())[:200]
+            except (RuntimeError, ValueError) as x:
+                self._wfs_caiu = str(x)[:300]
+        for k, v in (("GDAL_HTTP_TIMEOUT", "120"), ("GDAL_HTTP_MAX_RETRY", "2"), ("CPL_VSIL_CURL_CHUNK_SIZE", "2097152"), ("CPL_VSIL_CURL_CACHE_SIZE", "67108864")):
+            gdal.SetConfigOption(k, v)
+        mem = f"/vsimem/bc250_{os.getpid()}_{camada}.geojson"
+        try:
+            gdal.ErrorReset()
+            if self._zip_caiu:
+                raise RuntimeError(self._zip_caiu)
+            de = gdal.OpenEx(f"/vsizip//vsicurl/{IBGE_ZIP}/{camada}.shp", gdal.OF_VECTOR)
+            ds = de and gdal.VectorTranslate(mem, de, format="GeoJSON", spatFilter=[b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum()])
+            if ds is None:
+                self._zip_caiu = gdal.GetLastErrorMsg() or "não abriu"
+                raise RuntimeError(self._zip_caiu)
+            de = ds = None
+            f = gdal.VSIFOpenL(mem, "rb")
+            try:
+                d = json.loads(bytes(gdal.VSIFReadL(1, gdal.VSIStatL(mem).size, f)).decode("utf-8"))
+            finally:
+                gdal.VSIFCloseL(f)
+            return d
+        except RuntimeError as x:
+            raise RuntimeError(f"servidor: {self._wfs_caiu}; arquivo do geoftp: {str(x)[:200]}")
+        finally:
+            for k in ("GDAL_HTTP_TIMEOUT", "CPL_VSIL_CURL_CHUNK_SIZE"):
+                gdal.SetConfigOption(k, None)
+            gdal.Unlink(mem)
+
+    def seguir_sem_fontes(self, motivo):
+        """Só com ordem do operador: libera o desenho e a gravação sem os dados do IBGE."""
+        self.est["sem_fontes"] = motivo
+        self._guardar("seguir_sem_fontes", motivo=motivo)
+        return dict(ok=True)
+
+    def _sem_fonte(self):
+        return dict(erro=PARE, faltam=self.est["fontes_faltam"]) if self.est.get("fontes_faltam") and not self.est.get("sem_fontes") else None
 
     def _plano(self):
         """(pasta comum aos blocos, retângulo de todos eles em graus), se a tarefa é um bloco de "blocos criar"."""
@@ -470,8 +528,9 @@ class Fontes:
         return str(x) if x is not None and k in ("nr_faixas", "nr_pistas") else x
 
     # ======================================================= OpenStreetMap
-    def consultar_osm(self, folga=200):
-        """Abre as vias do OpenStreetMap como referência na tela, para tirar dúvida. Nada dele entra na rede: o agente desenha sobre a imagem."""
+    def consultar_osm(self, folga=200, mostrar=True):
+        """Baixa as vias do OpenStreetMap para consulta. Nada dele entra na rede: o agente desenha sobre a imagem.
+        mostrar=False não abre a camada (é assim que varrer() consulta)."""
         g = self._area().buffer(folga, 4)
         g.transform(self._tr(self.est["crs"], "EPSG:4326"))
         b = g.boundingBox()
@@ -480,7 +539,7 @@ class Fontes:
         d, origem = self._osm(b"data=" + bytes(QUrl.toPercentEncoding(q)), b, "highway")
         with open(self._arq("osm.json"), "w", encoding="utf-8") as f:
             json.dump(d, f, ensure_ascii=False)
-        r = dict(servidor=origem, camada=OSM_REF, **self._mostra_osm(d))
+        r = dict(servidor=origem, camada=OSM_REF, **self._mostra_osm(d)) if mostrar else dict(servidor=origem, vias_osm=sum(e["type"] == "way" for e in d["elements"]))
         self._guardar("consultar_osm", vias=r["vias_osm"])
         return r
 
