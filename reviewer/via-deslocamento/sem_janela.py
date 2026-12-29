@@ -205,7 +205,8 @@ def abrir(pasta, projeto=None, camadas=(), espera=180, forcar=False):
         if not os.path.exists(f):
             print("Arquivo não encontrado:", f)
             return 1
-    _grava(os.path.join(pasta, "abrir.json"), dict(projeto=projeto and os.path.abspath(projeto), camadas=[os.path.abspath(c) for c in camadas]))
+    velho = _le(os.path.join(pasta, "abrir.json"), {})
+    _grava(os.path.join(pasta, "abrir.json"), dict(usadas=list(camadas) and [os.path.abspath(c) for c in camadas] or velho.get("usadas") or [], projeto=projeto and os.path.abspath(projeto), camadas=[os.path.abspath(c) for c in camadas]))
     amb = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
     if not WIN and sys.platform != "darwin" and not amb.get("DISPLAY"):
         amb.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -285,9 +286,21 @@ def fechar(pasta, descartar=False, forcar=False):
     return r
 
 
-def ver(pasta, banco=None, so_atualizar=False, espera=100):
+def _imagens_dos_blocos(banco):
+    """As imagens abertas nas sessões do plano de onde saiu o banco."""
+    d, im = os.path.dirname(os.path.abspath(banco)), []
+    raiz = next((x for x in (d, os.path.dirname(d)) if os.path.exists(os.path.join(x, "plano.json"))), None)
+    for a in glob.glob(os.path.join(glob.escape(raiz), "*", "sessao", "abrir.json")) if raiz else ():
+        x = _le(a, {})
+        im += [c for c in x.get("usadas") or x.get("camadas") or [] if not c.lower().endswith((".gpkg", ".shp", ".geojson")) and os.path.exists(c) and c not in im]
+    return im
+
+
+def ver(pasta, banco=None, so_atualizar=False, espera=100, camadas=()):
     aberta = _vivo(_le(os.path.join(pasta, "sessao.json"), {}).get("pid"))
-    r = 0 if aberta else abrir(pasta)
+    if aberta and camadas:
+        print("Com a sessão aberta, --camada não vale: a imagem é a da sessão.")
+    r = 0 if aberta else abrir(pasta, None, camadas or (_imagens_dos_blocos(banco) if banco else []))
     r = r or _pede(pasta, f"__inspecao__({(banco and os.path.abspath(banco))!r})", espera)
     qgz = os.path.join(pasta, "inspecao", "inspecao.qgz")
     if not aberta and not r:                               # abriu só para isto: não deixa sessão ocupando memória
@@ -567,7 +580,7 @@ def _inspecao(pasta, bancos):
     d = os.path.join(pasta, "inspecao")
     os.makedirs(d, exist_ok=True)
     Q, tot, ordem = QgsProject(), {}, []
-    Q.setCrs(P.crs())
+    fundo = [c for c in P.mapLayers().values() if isinstance(c, QgsRasterLayer) and c.isValid()]
     estilo = {c.name(): c for c in P.mapLayers().values() if isinstance(c, QgsVectorLayer)}
     for b in bancos:
         cp = os.path.join(d, os.path.basename(b))
@@ -594,16 +607,17 @@ def _inspecao(pasta, bancos):
     for *_, c in sorted(ordem, key=lambda x: x[:3]):       # flags, pontos, linhas, áreas; a imagem embaixo
         Q.addMapLayer(c, False)
         Q.layerTreeRoot().addLayer(c)
-    for c in P.mapLayers().values():
-        if isinstance(c, QgsRasterLayer) and c.isValid():
-            r = c.clone()
-            Q.addMapLayer(r, False)
-            Q.layerTreeRoot().addLayer(r)
+    for c in fundo:
+        r = c.clone()
+        Q.addMapLayer(r, False)
+        Q.layerTreeRoot().addLayer(r)
+    # sem sistema de coordenadas no projeto, a imagem aparece longe das vias
+    Q.setCrs(next((c.crs() for c in fundo + [x[-1] for x in ordem] if c.crs().isValid()), P.crs()))
     arq = os.path.join(d, "inspecao.qgz")
     if not Q.write(arq):
         raise RuntimeError(f"Não consegui escrever {arq}: {Q.error()}")
     Q.clear()
-    print(f"Cópia para inspeção: {arq}\n" + ", ".join(f"{n}: {q}" for n, q in tot.items()) + "\nSe ela já está aberta no QGIS, tecle F5.")
+    print(f"Cópia para inspeção: {arq}\n" + ", ".join(f"{n}: {q}" for n, q in tot.items()) + ("" if fundo else "\nSem imagem ao fundo: use --camada <imagem>.") + "\nSe ela já está aberta no QGIS, tecle F5.")
 
 
 def _blocos(args):
@@ -662,7 +676,7 @@ def main():
         l = sorted(glob.glob(os.path.join(pasta, "pedido_*.py")))
         return _mostra(pasta, int(re.findall(r"\d+", os.path.basename(l[-1]))[0]), o.espera) if l else 0
     if o.acao == "ver":
-        return ver(pasta, o.banco, o.so_atualizar, o.espera)
+        return ver(pasta, o.banco, o.so_atualizar, o.espera, o.camada)
     return fechar(pasta, o.descartar, o.forcar)
 
 

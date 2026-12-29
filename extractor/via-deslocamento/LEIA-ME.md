@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.4.0, 29/12/2026. Em teste.
+Versão 0.4.1, 29/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -35,7 +35,7 @@ As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo própri
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) e `teste_blocos.py` (blocos em paralelo). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
@@ -55,7 +55,7 @@ O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS 
 
 Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 4, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
 
-Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a simbologia da EDGV; repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a imagem ao fundo, com a simbologia da EDGV; repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
 
 > Use o agente via-deslocamento como corretor: resolva as flags abertas do revisor.
 
@@ -109,6 +109,18 @@ Estes números são das versões 0.1.x e 0.2.0, que **aproveitavam a geometria d
 
 Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
 
+## Novidades da 0.4.1
+
+Primeiro teste em blocos no Windows (QGIS 4.2.3, dois blocos de 16 km² em 1:50.000): cada bloco levou cerca de 10 minutos e 465 MB. Ele mostrou o que esta versão corrige:
+
+- **IBGE fora do ar.** Se o servidor da BC250 falha, a mesma base vem do arquivo do IBGE no geoftp. Se os dois falham, o agente para, diz o erro e não desenha nem grava só pela imagem. O operador pode mandar seguir (`seguir_sem_fontes`).
+- **Cópia de inspeção.** Sai no sistema de coordenadas da imagem e já com ela ao fundo. Antes saía sem sistema, e a imagem aparecia longe das vias. `ver --camada <imagem>` escolhe outra.
+- **Rede picotada.** Ponta que para pouco antes de outra via (até 3 mm na carta) tem de ser decidida antes de gravar: `prolongar()` ou `ponta_certa()`. `podar()` não a corta mais.
+- **Estrada que faltou.** `varrer()` mostra a área inteira uma vez, com pontos onde o IBGE ou o OpenStreetMap têm via e a rede não. Do OpenStreetMap vai só o ponto para olhar, nunca a linha. `gravar()` exige a varredura e todas as janelas abertas.
+- `definir()` aceita também o caminho do arquivo.
+
+Teste da 0.4.1: dados simulados e download real do IBGE pelos dois caminhos, em Linux (QGIS 4.4.1). A extração em área real com esta versão ainda não foi feita.
+
 ## Novidades da 0.4.0
 
 - **Executor só executa.** Completude, posição e atributos são conferidos pelo revisor. `gravar()` só para por erro de validação; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição.
@@ -119,7 +131,7 @@ Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia e
 - Linha desenhada além da moldura é sempre cortada ao gravar.
 - Roteiro com menos da metade do tamanho.
 
-Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_blocos.py` roda nove blocos em paralelo, junta e confere que nenhum vizinho rodou junto e que as linhas se emendaram na divisa. Nenhuma área real foi refeita, e o Windows ainda não foi testado.
+Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_blocos.py` roda nove blocos em paralelo, junta e confere que nenhum vizinho rodou junto e que as linhas se emendaram na divisa. Nenhuma área real foi refeita.
 
 ## Novidades da 0.3.0
 

@@ -15,7 +15,7 @@ Pela ET-ADGV, pistas a menos de 2 mm (50 m em 1:25.000, 100 m em 1:50.000) são 
 ## Outras fontes
 - Vias em base oficial ou carta vetorizada: `v.montar_rede(camada, fonte, campos)`. Só para constar na completude: `v.usar_referencia(camada, fonte)`.
 - Atributos: `v.atributos_da_fonte(camada, fonte, {"nome": "campo"})`; aceita lista de campos e mapa `("campo", {"valor": 3})`.
-- Dúvida que nada resolveu: `v.consultar_osm()` e `v.osm_perto(id)`; valor de lá leva `fonte="não oficial: OpenStreetMap"`.
+- OpenStreetMap: `v.varrer()` já o consulta, sem pôr nada na tela. Antes disso, só com dúvida que nada resolveu (classe, nome, via coberta por mata): `v.consultar_osm(mostrar=False)` e `v.osm_perto(id)`. Sem resposta, siga sem ele. A linha dele nunca é copiada; valor de lá leva `fonte="não oficial: OpenStreetMap"`.
 
 ## Obras na via
 `v.obras_a_conferir(ferrovia=..., hidrografia=...)` lista cruzamentos em desnível. `v.obra(id, inicio, fim, tipo, vista=..., nome=..., material_construcao=2)`, das cabeceiras ou dos emboques; a via é dividida ali.

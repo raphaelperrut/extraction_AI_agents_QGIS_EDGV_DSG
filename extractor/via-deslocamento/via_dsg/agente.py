@@ -52,11 +52,11 @@ def _limpo(v):
     return None if v is None or v == NULL else v
 
 
-def _busca(url, corpo=None):
+def _busca(url, corpo=None, espera=120):
     """HTTP pela rede do QGIS (respeita o proxy e os certificados configurados nele)."""
     r = QNetworkRequest(QUrl(url))
     r.setRawHeader(QByteArray(b"User-Agent"), QByteArray(AGENTE_HTTP))
-    r.setTransferTimeout(120000)
+    r.setTransferTimeout(int(espera * 1000))
     b = QgsBlockingNetworkRequest()
     if corpo is None:
         erro = b.get(r)
@@ -204,9 +204,12 @@ class Via(Fontes, Transportes, Conferencia):
         if c:
             return c
         l = p.mapLayersByName(ref)
-        if l:
+        if not l and re.search(r"[\\/]|\.\w{2,5}$", str(ref)):  # veio o caminho do arquivo em vez do nome da camada
+            alvo = os.path.normcase(os.path.abspath(str(ref)))
+            l = [c for c in p.mapLayers().values() if os.path.normcase(os.path.abspath(c.source().split("|")[0])) == alvo]
+        if len(l) == 1 or l and p.mapLayersByName(ref):
             return l[0]
-        raise ValueError(f"Camada não encontrada no projeto: {ref}")
+        raise ValueError(f"Camada não encontrada no projeto: {ref}. Abertas: " + ", ".join(sorted(c.name() for c in p.mapLayers().values())[:30]))
 
     def _tr(self, de, para):
         return QgsCoordinateTransform(QgsCoordinateReferenceSystem(de) if isinstance(de, str) else de,
@@ -366,7 +369,7 @@ class Via(Fontes, Transportes, Conferencia):
     def _osm(self, corpo, b, etiqueta):
         """Resposta do Overpass ou, se ele estiver fora do ar ou bloqueado, da API principal, que serve áreas pequenas."""
         try:
-            return json.loads(_busca(OVERPASS, corpo).decode("utf-8")), "Overpass"
+            return json.loads(_busca(OVERPASS, corpo, 40).decode("utf-8")), "Overpass"
         except (RuntimeError, ValueError):
             return self._osm_api(b, etiqueta), "API do OpenStreetMap"
 
@@ -859,6 +862,8 @@ class Via(Fontes, Transportes, Conferencia):
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
+        if OSM_REF in (extra or []):
+            return dict(erro="O OpenStreetMap não vai para a tela em que se desenha. Use osm_perto() ou varrer().")
         im = self._imagem()
         base = self._render(centro[0], centro[1], lado, px, [self._camada(c) for c in (extra or [])] + [im])
         if janela and vetor:
@@ -1335,6 +1340,8 @@ class Via(Fontes, Transportes, Conferencia):
 
         linhas: [[[px, py], ...], ...]. Via que passa em desnível: marque antes a obra, ou desenhe com nova_via e use obra().
         """
+        if self._sem_fonte():
+            return self._sem_fonte()
         antes, novas = set(self.rede.arestas), []
         for l in linhas:
             r = self.nova_via(l, vista, tol, **atributos)
@@ -1526,6 +1533,134 @@ class Via(Fontes, Transportes, Conferencia):
                 out.append((n, l[0][0], comprimento(self.rede.pts(l[0][0])), borda.distance(q) <= 3.0 or not area.contains(q)))
         return out
 
+    def _encontros(self):
+        """Pontas que param pouco antes de outra via: (nó, via, distância, ponto de encontro)."""
+        alc, certas, out = self.minimo("ponta_solta_min_mm") * .3, self.est.get("pontas_certas", []), []
+        for n, e, _, b in self._pontas():
+            c = self.rede.nos[n]
+            if b or any(math.dist(c, q) < 1 for q in certas):
+                continue
+            p = self.rede.pts(e)
+            p = p[::-1] if self.rede.arestas[e]["a"] == n else p
+            u = next((q for q in reversed(p[:-1]) if math.dist(q, c) > 15), p[0])
+            d = math.dist(u, c) or 1.0
+            fim = (c[0] + (c[0] - u[0]) / d * alc, c[1] + (c[1] - u[1]) / d * alc)
+            raio, eu = QgsGeometry.fromPolylineXY([QgsPointXY(*c), QgsPointXY(*fim)]), QgsGeometry.fromPointXY(QgsPointXY(*c))
+            melhor = None
+            for k in self.rede.arestas:
+                if k == e:
+                    continue
+                g = self._linha_g(k)
+                if g.distance(eu) > alc:
+                    continue
+                x = raio.intersection(g)
+                q = (x if not x.isEmpty() else g).nearestPoint(eu).asPoint()
+                m, frente = q.distance(QgsPointXY(*c)), not x.isEmpty()
+                if (frente or m <= alc / 3) and (melhor is None or (not frente, m) < melhor[0]):  # em frente vale mais que ao lado
+                    melhor = ((not frente, m), (q.x(), q.y()))
+            if melhor:
+                out.append((n, e, melhor[0][1], melhor[1]))
+        return out
+
+    def _linha_g(self, e):
+        return QgsGeometry.fromPolylineXY([QgsPointXY(*q) for q in self.rede.pts(e)])
+
+    def _recado_pontas(self):
+        l = self._encontros()
+        return dict(pontas_a_decidir=[f"nó {n}, via {e}: para a {d:.0f} m de outra via" for n, e, d, _ in l][:30],
+                    como_decidir="veja ver_pontas(); prolongar(nós) liga, ponta_certa(nós) deixa como está") if l else {}
+
+    def ver_pontas(self, pagina=1):
+        """Painel com as pontas soltas dentro da área; primeiro as que param pouco antes de outra via."""
+        perto = [n for n, *_ in self._encontros()]
+        certas = self.est.get("pontas_certas", [])
+        nos = perto + [n for n, _, _, b in self._pontas() if not b and n not in perto and not any(math.dist(self.rede.nos[n], q) < 1 for q in certas)]
+        if not nos:
+            return dict(pontas=0)
+        return dict(self.ver_nos(nos=nos, pagina=pagina, lado=self.minimo("ponta_solta_min_mm") * .6), pontas=len(nos), **self._recado_pontas())
+
+    def prolongar(self, nos):
+        """Leva a ponta, em linha reta, até a via que está logo adiante, com cruzamento. Só onde a imagem mostra a continuação."""
+        feitas, nao = [], []
+        for n in nos if isinstance(nos, (list, tuple, set)) else [nos]:
+            x = next((x for x in self._encontros() if x[0] == n), None)
+            if x is None:
+                nao.append(n)
+                continue
+            _, e, _, q = x
+            r = self.rede.arestas.pop(e)
+            m = self.rede.conecta(q, 1.0)
+            self.rede.arestas[e] = r
+            if m is None:
+                nao.append(n)
+                continue
+            r["meio"] = [self.rede.nos[n]] + list(r["meio"]) if r["a"] == n else list(r["meio"]) + [self.rede.nos[n]]
+            r["a" if r["a"] == n else "b"] = m
+            feitas.append(n)
+        self._noda()
+        self.rede.limpa_nos()
+        self._guardar("prolongar", nos=feitas)
+        return dict(ligadas=feitas, **(dict(sem_via_adiante=nao) if nao else {}))
+
+    def ponta_certa(self, nos):
+        """A via termina mesmo ali na imagem."""
+        nos = [n for n in (nos if isinstance(nos, (list, tuple, set)) else [nos]) if n in self.rede.nos]
+        self.est.setdefault("pontas_certas", []).extend(self.rede.nos[n] for n in nos)
+        self._guardar("ponta_certa", nos=nos)
+        return dict(certas=len(nos))
+
+    def varrer(self, osm=True):
+        """Uma olhada final na área inteira, no maior quadro que a imagem permite, para achar estrada que ficou de fora.
+
+        Números em roxo: lugares onde o IBGE ou o OpenStreetMap têm via e a rede não. São pontos para olhar, não traçado.
+        """
+        im, aviso = self._imagem(), {}
+        if osm and not os.path.exists(self._arq("osm.json")):
+            try:
+                self.consultar_osm(mostrar=False)
+            except (RuntimeError, ValueError, OSError) as x:
+                aviso["osm"] = f"sem resposta, siga sem ele: {str(x)[:160]}"
+        area, lim, l = self._area(), self.minimo("ponta_solta_min_mm") / 2, []
+        for f in (self.completude() or {}).get("fontes", []):
+            for x in f["faltam"]:
+                if x["m"] >= lim and all(math.dist(x["centro"], y["centro"]) > lim / 2 for y in l):
+                    l.append(dict(x, fonte="OpenStreetMap, consulta" if x["id"].startswith("osm") else f["fonte"]))
+        l = sorted(l, key=lambda x: (x["fonte"].startswith("Open"), -x["m"]))[:25]
+        lado = self._lado()
+        with contextlib.suppress(Exception):
+            p = im.rasterUnitsPerPixelX() * (111320 if im.crs().isGeographic() else math.cos(math.radians(self._centro_graus()[1])) if im.crs().authid() == "EPSG:3857" else 1)
+            if im.providerType() == "gdal" and p > 0:
+                lado = max(lado, 1200 * p)
+        b = area.boundingBox()
+        lado = min(max(lado, 2 * self._lado()), max(b.width(), b.height()) + 100)
+        nx, ny, q = math.ceil(b.width() / lado), math.ceil(b.height() / lado), []
+        for j in range(ny):
+            for i in range(nx):
+                x, y = b.xMinimum() + b.width() * (i + .5) / nx, b.yMaximum() - b.height() * (j + .5) / ny
+                if not area.intersects(QgsGeometry.fromRect(QgsRectangle(x - lado / 2, y - lado / 2, x + lado / 2, y + lado / 2))):
+                    continue
+                r = self.ver(centro=(x, y), lado=lado, ids=False, arquivo=f"varredura_{len(q) + 1}")
+                m = QImage(r["png"])
+                P = QPainter(m)
+                try:
+                    P.setFont(QFont("Arial", 13, QFont.Weight.Bold))
+                    for k, z in enumerate(l, 1):
+                        u, v = (z["centro"][0] - x + lado / 2) * 1200 / lado, (y + lado / 2 - z["centro"][1]) * 1200 / lado
+                        if 0 <= u < 1200 and 0 <= v < 1200:
+                            P.fillRect(QRectF(u + 6, v - 10, 26, 20), QColor("#a000ff"))
+                            P.setPen(QPen(QColor("#a000ff"), 3))
+                            P.drawEllipse(QPointF(u, v), 5, 5)
+                            P.setPen(QColor("white"))
+                            P.drawText(QRectF(u + 6, v - 10, 26, 20), int(Qt.AlignmentFlag.AlignCenter), str(k))
+                finally:
+                    P.end()
+                m.save(r["png"])
+                q.append(dict(png=r["png"], vista=r["vista"]))
+        self.est["varrida"] = True
+        self._guardar("varrer", quadros=len(q), lugares=len(l))
+        return dict(quadros=q, metros_por_pixel=round(lado / 1200, 2), olhar={k: f'{z["m"]} m, {z["fonte"]}' + (f', {z["nome"]}' if z.get("nome") else "") for k, z in enumerate(l, 1)}, **aviso,
+                    pontas=self.ver_pontas(), proximo="desenhar o que se vê e falta, com a vista da varredura; decidir as pontas")
+
     def podar(self, manter=()):
         """Corta na moldura e tira pontas soltas menores que o mínimo da norma (10 mm: 250 m em 1:25.000),
         menos as que tocam a moldura e as de manter."""
@@ -1534,7 +1669,8 @@ class Via(Fontes, Transportes, Conferencia):
         manter = set(manter)
         while True:
             self._unir()
-            v = [(n, e, c) for n, e, c, b in self._pontas() if not b and c < lim and e not in manter]
+            falta = {n for n, *_ in self._encontros()}  # via que parou antes do cruzamento: liga-se, não se corta
+            v = [(n, e, c) for n, e, c, b in self._pontas() if not b and c < lim and e not in manter and n not in falta]
             if not v:
                 break
             curta = {}  # em cada cruzamento sai a mais curta por vez: a que fica pode emendar e passar do mínimo
@@ -1549,11 +1685,11 @@ class Via(Fontes, Transportes, Conferencia):
                     self.est["excluidas"].append(dict(id=e, nome=r["at"].get("nome"), origem=r.get("origem"),
                                                       motivo=f"ponta solta de {c:.0f} m, menor que {lim:.0f} m (ET-ADGV 3.0, Tabela 1)", linha=linha))
             self.rede.limpa_nos()
-        for _, e, c, b in self._pontas():
-            if not b and c < lim:
+        for n, e, c, b in self._pontas():
+            if not b and c < lim and (e in manter or n not in falta):
                 self.rede.arestas[e]["manter"] = True  # decisão do agente: validar não acusa de novo
         self._guardar("podar", retiradas=len(saem), mantidas=sorted(manter))
-        return dict(retiradas=len(saem), lista=saem[:40], minimo_m=lim)
+        return dict(retiradas=len(saem), lista=saem[:40], minimo_m=lim, **self._recado_pontas())
 
     def _corte_final(self):
         if self.est.get("cortar", True):  # False só na correção: o que já estava no banco não muda de tamanho
@@ -1765,16 +1901,21 @@ class Via(Fontes, Transportes, Conferencia):
         conferir_com: camadas de outros agentes (ferrovia, por exemplo) para a rotina de vértices; nelas nada é alterado.
         """
         self._imagem()  # sem imagem, ou com o Google fora do teste, não grava
+        if self._sem_fonte():
+            return self._sem_fonte()
         self._corte_final()
         self.finalizar_transportes()
         val, sit = self.validar(), self.situacao()
-        pend = {k: v for k, v in dict(erros=val["erros"]).items() if v}
-        rev = {k: v for k, v in dict(janelas_nao_abertas=sit["janelas_por_ver"], vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
+        novo = self.est.get("cortar") is not False  # o corretor mexe só nas flags: não varre a área de novo
+        pend = {k: v for k, v in dict(erros=val["erros"], janelas_nao_abertas=novo and sit["janelas_por_ver"],
+                                      varredura=novo and not self.est.get("varrida") and "chame v.varrer() e resolva o que ele mostrar",
+                                      **(self._recado_pontas() if novo else {})).items() if v}
+        rev = {k: v for k, v in dict(vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
                                      demais_transportes="" if sit["transportes_procurados"] else "não foram procurados",
                                      duvidas=sum(1 for r in self.rede.arestas.values() if str(r.get("observacao") or "").startswith("duvida:"))).items() if v}
         self.est["para_o_revisor"] = rev
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há erro de validação; corrija, ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, resumo=val["resumo"], exemplos=val["exemplos"][:12])
+            return dict(erro="Falta resolver o que está em pendencias; corrija, ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, resumo=val["resumo"], exemplos=val["exemplos"][:12])
         c = self._camada(self.est["destino"])
         if not c.isEditable() and not c.startEditing():
             return dict(erro="A camada de destino não aceita edição.")
