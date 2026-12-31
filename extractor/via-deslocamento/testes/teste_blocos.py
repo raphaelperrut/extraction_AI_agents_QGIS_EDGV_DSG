@@ -106,7 +106,7 @@ def trabalhador(k, plano, rodadas, erros):
 
 app = prepara()
 plano = os.path.join(D, "plano")
-print(sj("blocos", "criar", "--plano", plano, "--grade", os.path.join(D, "grade.gpkg"), "--campo", "nome", "--simultaneos", str(N))[1])
+print(sj("blocos", "criar", "--plano", plano, "--grade", os.path.join(D, "grade.gpkg"), "--campo", "nome", "--simultaneos", str(N), "--imagem", os.path.join(D, "imagem.tif"))[1])
 with open(os.path.join(plano, "plano.json"), encoding="utf-8") as f:
     viz = {n: set(b["vizinhos"]) for n, b in json.load(f)["blocos"].items()}
 assert len(viz["B2"]) == 8 and viz["A1"] == {"A2", "B1", "B2"}, viz   # o canto conta
@@ -126,7 +126,12 @@ for _ in range(2):                                           # juntar de novo at
     r, x = sj("blocos", "juntar", "--plano", plano, "--saida", saida)
     assert r == 0, x
 print(x)
-from qgis.core import QgsVectorLayer  # noqa: E402
+from qgis.core import QgsGeometry, QgsVectorLayer  # noqa: E402
+sys.path.insert(0, RAIZ)
+import blocos  # noqa: E402
+q = [QgsGeometry.fromWkt(f"MultiPolygon((({a} 0, {b} 0, {b} 50, {a} 50, {a} 0)))") for a, b in ((0, 100), (100, 200), (200, 300), (300, 400))]
+l, k = blocos._emenda_areas([["A1", q[0], [1]], ["A2", q[1], [1]], ["A3", q[2], [2]], ["A4", q[3], [2]]], dict(A1=["A2"], A2=["A1", "A3"], A3=["A2"], A4=[]), 1.0, [0])
+assert k == 1 and sorted(round(g.area()) for _, g, _ in l) == [5000, 5000, 10000], (k, l)   # atributo diferente ou bloco que não é vizinho: não une
 c = QgsVectorLayer(saida + "|layername=infra_via_deslocamento_l", "x", "ogr")
 print("vias juntas:", c.featureCount())
 # grade de 6 por 6 ruas: 84 trechos entre cruzamentos e moldura; na divisa cada um volta a ser um só

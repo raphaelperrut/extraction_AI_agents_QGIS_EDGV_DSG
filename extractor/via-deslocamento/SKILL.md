@@ -42,6 +42,8 @@ v = Via(r"<trabalho>\tarefa", escala=50000)      # 25000 é o padrão; a escala 
 
 **2. Fontes.** `v.baixar_ibge()` (nomes das ruas e BC250). **Se vier `PARE`, pare:** não trace só pela imagem; feche a sessão e passe ao operador o texto do erro. Se houver rodovia, `v.baixar_dnit()` uma vez; sem resposta, siga.
 
+**2b. Método.** `v.escolher_metodo()` classifica a área pelos endereços do Censo, sem gastar tokens. Se responder `metodo: rural`, faça a seção "Área rural" abaixo e pule para o passo 10. Se responder `modelo` (urbana ou mista), siga do passo 3 em diante. Se o operador pediu o **método completo**, chame `v.escolher_metodo("completo")`: você desenha tudo, em qualquer área.
+
 **3. Partida.** Bairro de quadras regulares: `v.ruas_das_faces()`, depois `v.juntar_pistas()`, `v.medir()` e, se o deslocamento comum passar de 2 m, `v.ajustar_por_pares(...)`; por fim `v.ajuste_fino()`. Área rural, morro ou ocupação irregular: vá direto ao passo 4.
 
 **4. Desenhar, uma passada.** `v.janelas()` divide a área (24 mm na carta: 600 m em 1:25.000, 1,2 km em 1:50.000). Para cada uma, `v.ver(janela="A1")`, olhe o PNG e corrija de uma vez tudo o que viu:
@@ -56,7 +58,9 @@ Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** car
 - os números roxos são lugares onde o IBGE ou o OpenStreetMap têm via e a rede não. É só um ponto para olhar: se a imagem mostra a via, desenhe pela imagem; se não mostra, siga. `v.osm_perto((px, py), vista="varredura_1")` diz o que o OpenStreetMap sabe dela;
 - no painel `pontas`, use `v.prolongar([nós])` onde a via continua até a outra e `v.ponta_certa([nós])` onde ela acaba mesmo.
 
-**6. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
+**6. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Em caminho carroçável a regra oficial fixa terra, 1 faixa e 1 pista. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
+
+Rodovia (tipo 2) asfaltada sem sigla na BC250 e linha em cima de ferrovia viram dúvida sozinhas; confira-as na imagem só se `gravar()` pedir.
 
 | Atributo | Valores |
 |---|---|
@@ -66,11 +70,22 @@ Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** car
 | nr_pistas, canteiro_divisorio | 2 pistas com separação física: canteiro 1; senão 2 |
 | jurisdicao, administracao, trafego, sigla | regra oficial; só mexa em rodovia (veja `referencia.md`) |
 
-**7. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, pista de pouso, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`.
+**7. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`. Pista de pouso é da planimetria.
 
-**8. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
+**8. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (obrigatório: em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
 
 **9. Gravar.** `v.gravar(salvar=True)` valida, grava, roda as duas rotinas do DSGTools e corrige. Se vier `erro`, resolva o que está em `pendencias` (janela não aberta, varredura, pontas a decidir, erro de validação) e repita. `dsgtools.sobrou`: `redesenhar` e gravar de novo. `para_o_revisor` é recado, não pendência: não tente zerar.
 
+## Área rural (método padrão)
+
+Você marca pontos; o programa traça, põe nomes e siglas, casa a divisa, valida e corrige. São três perguntas:
+1. `v.rural_marcar()` devolve `leia` (um `pedido_1.txt`) e as figuras. Leia o pedido e abra os quadros de uma vez. Responda com o JSON pedido em `v.rural_tracar(resposta)`.
+2. Volta o traçado (`pedido_2.txt`, quadros `tracado_*`): corrija os pontos uma única vez e chame `v.rural_tracar(resposta)` de novo.
+3. Voltam as vias numeradas (`pedido_3.txt`, quadros `atributos_*`): responda em `v.rural_atributos(resposta)` e feche com `v.gravar(salvar=True)`.
+
+Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura ou pasto só entra se leva a uma sede, liga duas vias ou tem trajeto de GPS do IBGE. Não abra janelas nem varra. Se o resultado sair visivelmente ruim, diga ao operador que essa área pede o método completo; não refaça por conta própria.
+
+## Responder
+
 **10. Responder** em até 8 linhas: vias e quilômetros, erros que ficaram, DSGTools antes e depois, `para_o_revisor`, dúvidas e o caminho do banco. O detalhe está em `relatorio.md`; não o leia nem o resuma.
-Para o operador ver o banco: `sem_janela.bat ver --pasta <trabalho>\sessao` abre no QGIS uma cópia só de leitura, com estilo; repetir atualiza a cópia.
+Para o operador ver o banco: `sem_janela.bat ver --pasta <trabalho>\sessao` abre no QGIS uma cópia só de leitura, em traço simples (`--estilo-dsg` usa a simbologia da EDGV); repetir atualiza a cópia.

@@ -40,7 +40,7 @@ IBGE_ZIP = ("https://geoftp.ibge.gov.br/cartas_e_mapas/bases_cartograficas_conti
 ESSENCIAIS = ("vias", "município", "faces")  # sem elas não há nome, classe nem conferência da rede
 BC250 = {"vias": "rod_via_deslocamento_l", "trecho rodoviário": "rod_trecho_rodoviario_l", "dutos": "dut_trecho_duto_l", "pontes": "tra_ponte_l",
          "túneis": "tra_tunel_l", "viadutos": "tra_passagem_elevada_viaduto_l", "travessias": "tra_travessia_l",
-         "hidrovias": "hdv_trecho_hidroviario_l", "pistas de pouso": "aer_pista_ponto_pouso_p"}
+         "hidrovias": "hdv_trecho_hidroviario_l", "pistas de pouso": "aer_pista_ponto_pouso_p", "ferrovia": "fer_trecho_ferroviario_l"}
 UF = {11: "RO", 12: "AC", 13: "AM", 14: "RR", 15: "PA", 16: "AP", 17: "TO", 21: "MA", 22: "PI", 23: "CE", 24: "RN", 25: "PB", 26: "PE", 27: "AL",
       28: "SE", 29: "BA", 31: "MG", 32: "ES", 33: "RJ", 35: "SP", 41: "PR", 42: "SC", 43: "RS", 50: "MS", 51: "MT", 52: "GO", 53: "DF"}
 
@@ -141,9 +141,12 @@ class Fontes:
                 with open(arq, "w", encoding="utf-8") as f:
                     json.dump(d, f, ensure_ascii=False)
                 c = self._abre(arq, f"IBGE BC250 2025: {nome}")
-                if nome != "trecho rodoviário" or f"IBGE BC250 2025: vias" not in out:  # as duas trazem as mesmas vias: uma basta na completude
+                if nome == "ferrovia":                     # é de outra subfase: só avisa que a linha pode ser trilho
+                    pass
+                elif nome != "trecho rodoviário" or f"IBGE BC250 2025: vias" not in out:  # as duas trazem as mesmas vias: uma basta na completude
                     self._registra_fonte(c, "oficial: IBGE BC250 2025", 80.0, nome in ("vias", "trecho rodoviário"))
                 out[c.name()] = c.featureCount()
+        self.est["municipios"] = sorted(cods)
         if cods:
             n = self._faces(sorted(cods), b)
             out.update(n.pop("camadas"))
@@ -154,7 +157,7 @@ class Fontes:
         self._guardar("baixar_ibge", camadas=out, falhas=falhas, **(dict(servidor_fora_do_ar=self._wfs_caiu) if self._wfs_caiu else {}))
         if self.est["fontes_faltam"]:
             return dict(erro=PARE, faltam=self.est["fontes_faltam"], camadas=out)
-        return dict(camadas=out, **(dict(nao_vieram=falhas) if falhas else {}), proximo="ruas_das_faces() monta os eixos das ruas; atributos_da_fonte() traz os atributos da BC250")
+        return dict(camadas=out, **(dict(nao_vieram=falhas) if falhas else {}), proximo="escolher_metodo(): rural ou o modelo desenha")
 
     def _bc250(self, camada, b):
         """Uma camada da BC250 no retângulo: pelo servidor WFS ou, depois que ele falha uma vez, pelo arquivo do geoftp."""
