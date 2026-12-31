@@ -436,7 +436,7 @@ Trechos suspeitos (custo/controle perto de 1 = sem via visível; desvio alto = d
 Trajetos do IBGE fora da rede [metros, início, fim]: {json.dumps(fora)}
 Endereços a mais de 150 m da rede: {json.dumps(longe)}
 Vias em cima da ferrovia do IBGE (tire se for o trilho): {json.dumps(tri)}
-Corrija: acrescente a via que faltou; tire a que não existe na imagem e a trilha de lavoura ou pasto; ponha mais pontos onde a linha saiu da via. Responda com o JSON COMPLETO, incluindo as vias que ficam iguais."""
+Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre talhões que liga duas vias e o acesso curto a cada sede; tire a que não existe na imagem e a trilha de lavoura ou pasto; ponha mais pontos onde a linha saiu da via. Responda com o JSON COMPLETO, incluindo as vias que ficam iguais."""
             return dict(self._pedido("pedido_2", texto, figs), vias=len(linhas), proximo="rural_tracar(resposta) outra vez")
         self._rural_rede(linhas)
         if not self.rede.arestas:
