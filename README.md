@@ -115,7 +115,7 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 **Gasto.** Desde a 0.5, na área rural o modelo só marca pontos e o programa traça e preenche. Na área urbana o modelo desenha.
 
-| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5) |
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5.2) |
 |---|---|---|
 | Rural, tokens | 1,7 a 2 milhões | 56 mil |
 | Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
