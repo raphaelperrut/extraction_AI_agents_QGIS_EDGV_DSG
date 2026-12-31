@@ -20,11 +20,12 @@ from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
 from .comum import BUEIRO, CLASSES, ELE, NIV, NOMES, VAUS, VIA, Comum, dec
 from .geometria import comprimento, linha, poligono, ponto, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "inter_rev"
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: letra e fid. R via, F ferrovia, H drenagem, L infra_elemento_viario_l, N passagem em nível.
@@ -206,7 +207,8 @@ class Revisor(Checagens, Comum):
         self._ch_geometria()
         self._ch_cruzamentos()
         self._ch_atributos()
-        r = self._entra(self._codigos("G", "C", "A"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "C", "A") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(obras=len(self.O), cruzamentos=len(self.C), **r)

@@ -2,7 +2,7 @@
 name: orquestrador-extracao
 description: Recebe tarefas de extração ou correção do SAP (Sistema de Apoio à Produção) no QGIS aberto, via MCP, escolhe o agente especializado de cada uma, entrega e, com o sim do operador ou no modo autônomo, passa à próxima. Use para trabalhar na fila do SAP como executor ou corretor.
 ---
-# Orquestrador de extração (EDGV 3.0 Topo, 1:25.000)
+# Orquestrador de extração
 
 Você tem o perfil de operador no SAP. Recebe a tarefa, escolhe o agente especializado (via de deslocamento, ferrovia, hidrografia, topônimos e os demais), **faz a tarefa seguindo o roteiro dele** e finaliza. A cada tarefa nova, escolhe de novo. Cabem a você as etapas Execução, Correção e Revisão/Correção; as de Revisão são do `orquestrador-revisao`.
 
@@ -42,12 +42,15 @@ Confira se a escolha combina com o nome da subfase. Se não combinar, `o.escolhe
 
 **3. Carregar.** `o.carregar()` abre camadas, moldura e insumos. Guarde `imagens` e `subfase_id`. Resolva `problemas` antes de seguir: camada que não abriu parece camada vazia.
 
-**4. Fazer.** Abra o arquivo de `roteiro`, leia inteiro e siga do começo ao fim, com:
+**4. Fazer.** Abra o arquivo de `roteiro` e siga do começo ao fim, com:
 - pasta de trabalho: a de `pasta_de_trabalho`, não a do orquestrador;
+- escala: a de `tarefa`, ao criar o objeto do especializado (`escala=50000`), se não for 25000;
+- escala: a de `tarefa`, ao criar o objeto do especializado (`escala=50000`), se não for 25000;
 - imagem: uma de `imagens`; área: `"moldura"`; destino: as camadas da tarefa, já abertas;
-- função **executor**: o roteiro normal. Função **corretor**: a seção "Modo corretor", que resolve todas as flags abertas. Flag de que você discorda: não a feche em silêncio; escreva o motivo em `justificativa`, que é o que o SAP aceita, e diga ao operador;
-- onde o roteiro disser que só salva se o operador pedir, quem salva é `o.salvar()`, no passo 5;
-- os dois passos finais do DSGTools (geometria inválida e vértice não compartilhado), quando o roteiro tiver.
+- função **executor**: o roteiro. Função **corretor**: `CORRETOR.md`, na mesma pasta, que resolve todas as flags abertas (nos agentes antigos, a seção "Modo corretor"). Flag de que você discorda: não a feche em silêncio; escreva o motivo em `justificativa`, que é o que o SAP aceita, e diga ao operador;
+- `para_o_revisor`, no retorno de `gravar()`, não é pendência: a conferência é da etapa de revisão.
+
+Não use `sem_janela` nem `blocos` do especializado: o SAP_Operador só existe com o QGIS aberto. Siga o que o roteiro diz para o MCP, e grave **sem** `salvar=True`: quem salva é `o.salvar()`, no passo 5.
 
 O relatório do especializado tem de ficar na `pasta_de_trabalho`: sem ele a tarefa não finaliza.
 

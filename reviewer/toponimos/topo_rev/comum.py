@@ -89,7 +89,7 @@ class Comum(Tarefa):
     # ============================================================== quadros
     def _lado(self, fundo):
         if fundo != "carta":
-            return 2000.0
+            return 0.08 * self.escala
         c = self._camada(self.est["carta"]["id"])
         e = self._tr(c.crs(), self.est["crs"]).transformBoundingBox(c.extent())
         return min(20000.0, max(500.0, round(1150 * e.width() / max(1, c.width()), -1)))  # a letra da carta sai no tamanho em que foi escaneada
@@ -693,6 +693,8 @@ class Comum(Tarefa):
             if janela not in j["centros"]:
                 return dict(erro="Quadro inexistente.", janelas=list(j["centros"]))
             centro, lado = j["centros"][janela], j["lado_m"] * 1.06
+            if hasattr(self, "_abriu"):
+                self._abriu(janela)
         elif not centro:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04

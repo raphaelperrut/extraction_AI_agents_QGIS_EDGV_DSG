@@ -149,7 +149,7 @@ def teste_escolha():
 def teste_nao_improvisa():
     loc = _locais()
     assert "erro" in esc.escolher(_t("Extração de Ferrovia", 1, tipo_fase_id=3), "extracao", loc)
-    assert "erro" in esc.escolher(_t("Extração de Ferrovia", 1, escala=50000), "extracao", loc)
+    assert "erro" in esc.escolher(_t("Extração de Ferrovia", 1, escala=100000), "extracao", loc)
     assert "erro" in esc.escolher(_t("Extração de Trafegabilidade", 1), "extracao", loc)
     assert "erro" in esc.escolher(_t("Extração de Ferrovia", 9), "extracao", loc)
     del loc["ferrovia"]

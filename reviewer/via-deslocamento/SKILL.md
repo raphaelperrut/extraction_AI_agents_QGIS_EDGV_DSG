@@ -51,7 +51,7 @@ Valor de `campos`: um campo, uma expressão do QGIS ou `("campo", {valor: códig
 - via que se vê e não tem linha, mesmo curta ou paralela a outra; linha onde não há via (carreador, trilha de gado e aceiro não entram);
 - linha fora da via, cruzamento ligado no lugar errado, revestimento que não bate;
 - viaduto ou túnel que o atributo não diz, e o contrário;
-- duto aparente, teleférico, passarela, calçadão, balsa ou pista de pouso sem feição.
+- duto aparente, teleférico, passarela, calçadão ou balsa sem feição.
 
 `r.apontar("texto", ponto=[px, py], vista="vista_A1")`, ou `linha=[...]`, ou `area=[...]`. Depois `r.marcar_vista(["A1"])`. Amplie (`r.ver(centro=(x, y), lado=...)`) só onde não deu para decidir.
 

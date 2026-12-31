@@ -115,8 +115,12 @@ class Tarefa:
             return ref
         p = QgsProject.instance()
         l = [p.mapLayer(ref)] if ref and p.mapLayer(ref) else p.mapLayersByName(ref or "")
+        if not l and ref and os.path.splitext(str(ref))[1]:  # veio o caminho do arquivo em vez do nome da camada
+            alvo = os.path.normcase(os.path.abspath(str(ref)))
+            l = [c for c in p.mapLayers().values() if os.path.normcase(os.path.abspath(c.source().split("|")[0])) == alvo]
+            l = l if len(l) == 1 else []
         if not l:
-            raise ValueError(f"Camada não encontrada no projeto: {ref}")
+            raise ValueError(f"Camada não encontrada no projeto: {ref}. Abertas: " + ", ".join(sorted(c.name() for c in p.mapLayers().values())[:30]))
         return l[0]
 
     def _tr(self, de, para):
@@ -200,7 +204,7 @@ class Tarefa:
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área. Olhe todos."""
-        lado = lado or self.est.get("lado") or 800.0
+        lado = lado or self.est.get("lado") or 0.032 * self.escala
         b = self._area().boundingBox()
         nx, ny = max(1, math.ceil(b.width() / lado - 0.02)), max(1, math.ceil(b.height() / lado - 0.02))
         out = {}

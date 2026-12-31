@@ -1,14 +1,24 @@
 # Agente revisor de Área Edificada
 
-Versão 0.5.0, 27/12/2026. Em teste.
+Versão 0.6.0, 31/12/2026. Em teste.
 
-Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Fecha os polígonos com os delimitadores, as vias, a ferrovia e a hidrografia e confere pontas soltas, furos, centroides, mínimos, atributos e a posição do contorno sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
+
+## Novidades da 0.6.0
+
+- **A conferência toda é do revisor.** As dúvidas que o executor deixou em `observacao` entram na triagem com o código Q01.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco com as flags só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- 1:50.000 como opção: `escala=50000`. Roteiro mais curto; os códigos das flags foram para `CODIGOS.md`.
+
+Teste da 0.6.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
 
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
-| `SKILL.md` | roteiro do agente e lista dos códigos |
+| `SKILL.md` | roteiro do agente |
+| `CODIGOS.md` | significado dos códigos das flags |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `edif_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `edif_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
@@ -17,23 +27,27 @@ Agente de IA que revisa a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:2
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; testado o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-area-edificada` do seu usuário. No Codex, abra o Codex dentro dela.
+1. QGIS 4. O DSGTools não é preciso para revisar.
+2. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-area-edificada` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente revisor-area-edificada sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_area.
+
+Para ver o banco com as flags: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 Abra no QGIS o projeto com a imagem (local ou WMS), o banco, a moldura, as vias, a ferrovia e a hidrografia e peça:
 
 > Use o agente revisor-area-edificada. Revise a área edificada na moldura selecionada, com a imagem "Ortoimagem". Pasta de trabalho: C:\trabalho\folha1_revisao.
 
-As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
 
 ## Imagem e fontes
 
@@ -73,7 +87,7 @@ Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimita
 
 **Leia o número com cuidado.** Quem escreveu o detector também escreveu a lista de erros e extraiu a área; o sorteio esconde o lugar, não o tipo. Erros de um operador real podem ser outros.
 
-## Novidades
+## Novidades das versões anteriores
 
 **0.5.0**
 - Curva de nível não fecha polígono. Regra P05: contorno apoiado numa curva, sem delimitador. Regra D08: delimitador que corre em cima de uma curva, a conferir na imagem. As duas precisam da camada de curvas aberta no projeto; sem ela, o contorno sem delimitador ainda sai como P03.
@@ -94,6 +108,7 @@ Banco de Campo Grande/MS (4,16 km², 121 quadras unidas em 3 áreas, 12 delimita
 
 ## Limites
 
+- O modo sem janela rodou no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude, e numa única área real.
 - O revisor confia nas vias, na ferrovia e na hidrografia do projeto. Se uma rua falta nelas, o erro é de outra subfase.
 - Delimitador que falta e contorno folgado dependem de a IA olhar com atenção.

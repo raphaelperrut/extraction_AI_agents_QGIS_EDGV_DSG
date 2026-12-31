@@ -19,6 +19,7 @@ from .base import GEO, caixa_texto, leia, limpo
 from .comum import CAMADAS, DE_QUEM, ORIGEM, RANK, TIPO, Comum, dec, grande, r1
 from .conferencia import Conferencia, lugar
 from .geometria import poligono, ponto
+from .contrato import Contrato
 
 NOME = dict(E="edificação", D="depósito")
 # valor inicial do que só serve à edição da carta, e do que a imagem não diz
@@ -32,11 +33,14 @@ def pelo_tipo(classe, tipo):
     return dict(material_construcao=0, finalidade={1: 8, 2: 4}.get(tipo // 100, 0))  # 1xx armazenamento, 2xx distribuição de água
 
 
-class Edificacao(Conferencia, Comum):
+class Edificacao(Contrato, Conferencia, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: Q é proposta do programa (telhado sugerido); E é edificação; D é depósito; F é ponto de uma fonte de nomes (OSM, IBGE...).
     """
+    TRAVA = ("erros", "janelas_por_ver", "fonte_oficial_nao_consultada")
+    GUARDA = ("ed",)
+
     TRABALHO = ("ed", "prox", "prop", "fontes", "justificados", "anotacoes", "fora", "apaga")
 
     def __init__(self, pasta, escala=None):
@@ -660,6 +664,7 @@ class Edificacao(Conferencia, Comum):
             if janela not in j["centros"]:
                 return dict(erro="Janela inexistente.", janelas=list(j["centros"]))
             centro, lado = j["centros"][janela], j["lado_m"] * 1.06
+            self._abriu(janela)
         elif not centro:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
@@ -677,8 +682,8 @@ class Edificacao(Conferencia, Comum):
         return dict(arquivo=png, vista=nome, metros_por_pixel=round(lado / px, 3), propostas=[v for v in vis if v[0] == "Q"], fontes=[v for v in vis if v[0] == "F"], edificacoes=sum(v[0] in "ED" for v in vis))
 
     def janelas(self, lado=None):
-        """Quadros de 400 m que cobrem a área. Olhe todos."""
-        return super().janelas(lado or self.est.get("lado") or 400.0)
+        """Quadros de 16 mm na carta (400 m em 1:25.000) que cobrem a área. Olhe todos."""
+        return super().janelas(lado or self.est.get("lado") or 0.016 * self.escala)
 
     def ver_propostas(self, ids=None, pagina=1, colunas=5, linhas=4, px=270):
         """Folha com as propostas abertas, uma por quadro, da melhor nota para a pior."""
@@ -805,8 +810,9 @@ class Edificacao(Conferencia, Comum):
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], fonte_oficial_nao_consultada=not self.est.get("sem_oficial") and not any(self._origem(f) in ("operador", "oficial", "carta") for f in self.est["fontes_lidas"])).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:8])
         por = collections.defaultdict(list)
         for k, x in self.est["ed"].items():
             por[CAMADAS[x["classe"], x["forma"]]].append(x)
@@ -869,13 +875,14 @@ class Edificacao(Conferencia, Comum):
         self.est["apaga"] = []
         if any(k != "sem mudança" for k in cont):
             self.est["final"] = None
+        self._poe_duvidas()
         if salvar:
             for n in set(por) | set(sai):
                 c = self._camada(self.est["destino"][n])
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes={n: len(l) for n, l in por.items()}, salvo=salvar, pendencias=pend)
-        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), salvo=salvar, pendencias=pend, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"], **({} if self.est.get("final") else dict(falta="conferencia_final(): sem ela o trabalho não está pronto")))
+        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), salvo=salvar, pendencias=pend, para_o_revisor=rev, conferencia=self.conferir(), relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]), **({} if self.est.get("final") else dict(falta="conferencia_final(): sem ela o trabalho não está pronto")))
 
     def conferir(self, dsgtools=False):
         """Relê o banco e compara com o trabalho: quantidade, genérica dentro da área edificada, mínimos e atributos. dsgtools=True roda os algoritmos oficiais, se o complemento estiver instalado."""
@@ -937,6 +944,7 @@ class Edificacao(Conferencia, Comum):
     # ============================================================= corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco as edificações e os depósitos da área, para corrigir com as mesmas ferramentas. O que você não tocar não muda no banco."""
+        self.est["so_flags"] = True
         if (s := self._sem_edificada()):
             return s
         self._antes()

@@ -1,8 +1,8 @@
 # Agente executor de Ferrovia
 
-Versão 0.3.0, 26/12/2026. Em teste.
+Versão 0.4.0, 31/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele olha a imagem carregada no projeto, desenha cada linha em cima dos trilhos e busca no DNIT a bitola, a concessionária e o nome. Divide a linha em cada viaduto e túnel ferroviário e preenche os atributos deles. **Ferrovia planejada e ainda não construída não entra no banco**: fica listada no relatório. Percorre também a área inteira na imagem, atrás de linhas que as fontes não têm. Depois valida pelas regras oficiais e grava na camada `infra_ferrovia_l`. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem carregada no projeto, desenha cada linha em cima dos trilhos e busca no DNIT a bitola, a concessionária e o nome. Divide a linha em cada viaduto e túnel ferroviário e preenche os atributos deles. **Ferrovia planejada e ainda não construída não entra no banco**: fica listada no relatório. Percorre também a área inteira na imagem, atrás de linhas que as fontes não têm. Depois valida pelas regras oficiais e grava na camada `infra_ferrovia_l`. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
 ## Imagem e fontes
 
@@ -13,6 +13,17 @@ Agente de IA que faz a subfase **Ferrovia** na EDGV 3.0 Topo, para 1:25.000, com
 - **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam.
 
 O relatório diz que imagem foi usada, de onde veio cada valor, cada consulta ao OpenStreetMap com a dúvida que a motivou, e o antes e depois do DSGTools.
+
+## Novidades da 0.4.0
+
+- **Executor só executa.** Extrai, preenche atributos, valida, roda o DSGTools e salva. `gravar()` só para no que é do executor; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição, e o revisor a recebe na triagem.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco pronto só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- **Blocos em paralelo**, até 12 ao mesmo tempo e nunca vizinhos, nem pelo canto. Cada bloco recebe só o seu pedaço das camadas de outras subfases.
+- 1:50.000 como opção: `escala=50000`. Mínimos e janelas acompanham a escala.
+- Roteiro curto; correção de flags, casos especiais e blocos em arquivos à parte, que o agente abre só quando precisa.
+- Janela aberta com `ver()` conta como vista. `definir()` aceita também o caminho do arquivo.
+
+Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
 
 ## Novidades da 0.3.0
 
@@ -35,6 +46,9 @@ Ponte sobre rio, bueiro e passagem em nível são da subfase de interseção de 
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md` | roteiro do agente |
+| `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
+| `blocos.py` | divide a área em blocos, recorta os insumos e junta os bancos |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `ferrovia_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `ferrovia_dsg/dados/` | atributos, domínios e 26 regras oficiais da ferrovia; mínimos da norma; códigos de concessionária do DNIT |
@@ -42,24 +56,29 @@ Ponte sobre rio, bueiro e passagem em nível são da subfase de interseção de 
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. Complemento **DSGTools** instalado e ativo, para a conferência final. Sem ele o agente trabalha, mas avisa que a conferência não foi feita.
-3. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak, 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-4. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-5. Copie esta pasta. No Claude Code, para `.claude/skills/ferrovia` do seu usuário. No Codex, abra o Codex dentro dela.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/ferrovia` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-Se o agente de via de deslocamento já funciona no seu computador, bastam os passos 2 e 5. O agente usa só a ferramenta `execute_code`, que executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente ferrovia sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_ferrovia.
+
+> Use o agente ferrovia em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), 4 ao mesmo tempo, e os insumos de C:\trabalho\folha1.gpkg. Junte no fim e abra o banco para eu ver.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 > Use o agente ferrovia. Extraia as ferrovias na moldura selecionada, com a imagem "Ortoimagem" e o banco aberto. Pasta de trabalho: C:\trabalho\folha1_ferrovia.
 
 > Use o agente ferrovia como corretor: resolva as flags abertas do revisor.
 
-As linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz de onde veio cada atributo, o que ficou fora e por quê.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as linhas ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz de onde veio cada atributo, o que ficou fora e por quê.
 
 ## O que cada fonte tem
 
@@ -105,6 +124,7 @@ QGIS 4.2.3 em Linux, versão 0.3.0. As cinco áreas foram desenhadas do zero sob
 
 ## Limites
 
+- O modo sem janela e os blocos rodaram no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - Viaduto alto aparece deslocado na imagem, porque ela não corrige a altura do tabuleiro: no Viaduto 13, cerca de 36 m em relação à base dos pilares, mais que os 12,5 m do PEC A. O agente segue o tabuleiro visto na imagem.
 - O traçado dentro do túnel é estimado entre os dois emboques. Emboque na sombra ou na mata é estimado; no teste, com ajuda da consulta ao OpenStreetMap.
 - Ferrovia e viaduto dependem de a IA vê-los na imagem. Linha sob mata fechada, ou coberta por trem parado, segue os trilhos visíveis dos dois lados.

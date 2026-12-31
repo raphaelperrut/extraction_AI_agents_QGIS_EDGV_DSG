@@ -163,7 +163,9 @@ def roda(pasta, modelo):
     v = t.validar()
     assert not v["erros"] and not v["incomuns"], v
     n0 = {c: conta(c) for c in ("infra_via_deslocamento_l", "infra_ferrovia_l", "elemnat_trecho_drenagem_l")}
+    assert t.duvida("O" + list(t.est["ob"])[0], "simulada, confira") == {"duvidas": 1}
     g = t.gravar(mesmo_com_pendencias=True, salvar=True)
+    assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in t._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
     assert "erro" not in g and g["conferencia"]["ok"] and not g["conferencia"]["cruzamento_sem_vertice_comum"], g
     n1 = {c: conta(c) for c in n0}
     assert n1 == {"infra_via_deslocamento_l": n0["infra_via_deslocamento_l"] + 8, "infra_ferrovia_l": n0["infra_ferrovia_l"] + 2, "elemnat_trecho_drenagem_l": n0["elemnat_trecho_drenagem_l"] + 2}, (n0, n1)

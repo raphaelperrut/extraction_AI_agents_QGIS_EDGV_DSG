@@ -349,6 +349,8 @@ class Comum(Tarefa):
             if centro is None:
                 return dict(erro=f"Janela desconhecida: {janela}")
             lado = lado or self.est["lado"] * 1.1
+            if hasattr(self, "finalizar"):  # no executor, janela aberta conta como vista
+                self.est["vistas"].setdefault(janela, "aberta")
         elif centro is None:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04

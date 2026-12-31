@@ -20,6 +20,7 @@ from .base import FONTES, GEO, NOME_FONTE, caixa_texto, eh_osm, leia, limpo
 from .comum import NOMES, TIPO, Comum, dec, r1
 from .rotinas import Rotinas
 from .faces import comprimento, contorno, dentro, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
+from .contrato import Contrato
 
 SIM, NAO = 1, 2
 
@@ -31,12 +32,19 @@ def k_dentro(pontos, g):
     return any(g.contains(ponto(p)) for p in pontos)
 
 
-class Edificada(Rotinas, Comum):
+class Edificada(Contrato, Rotinas, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Face é cada pedaço do terreno fechado por via, ferrovia, hidrografia, delimitador ou moldura. O agente diz quais faces são
     área edificada; o programa põe um centroide em cada uma e confere se ficou furo.
     """
+    GUARDA = ("delim",)
+
+    def _onde(self, k):
+        if isinstance(k, int) or str(k).isdigit():
+            f = self._faces().get(int(k))
+            return f and dentro(f["g"])
+        return super()._onde(k)
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
@@ -758,6 +766,7 @@ class Edificada(Rotinas, Comum):
             if janela not in j["centros"]:
                 return dict(erro="Janela inexistente.", janelas=list(j["centros"]))
             centro, lado = j["centros"][janela], j["lado_m"] * 1.06
+            self._abriu(janela)
         elif not centro:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
@@ -1040,8 +1049,9 @@ class Edificada(Rotinas, Comum):
             poligonos = True
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"]).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:8])
         por, cont, novos = collections.defaultdict(list), {}, {}
         for x in self._saidas(por_quadra):
             por[x[0]].append(x)
@@ -1103,6 +1113,7 @@ class Edificada(Rotinas, Comum):
         rot = self.rotinas_dsgtools(vertices)            # antes de salvar: a correção entra na mesma edição
         extra = {i for i in (c.id() for x in "RFHO" for c in self._camadas_de(x)) if self._camada(i).name() in rot.get("vertices_postos", {})}
         vert = {self._camada(i).name(): q for i, q in postos.items()}
+        self._poe_duvidas()
         if salvar:
             for i in list(set(postos) | extra) + [self.est["destino"][n] for n in cont]:
                 c = self._camada(i)
@@ -1114,7 +1125,7 @@ class Edificada(Rotinas, Comum):
         conf = self.conferir()
         if self._em_teste():
             aviso = "Imagem só de teste: o que foi gravado não é produto. " + (aviso or "")
-        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_dsgtools=rot, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+        return dict(feicoes=cont, salvo=salvar, pendencias=pend, para_o_revisor=rev, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_dsgtools=rot, conferencia=conf, relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]), **(dict(aviso=aviso) if aviso else {}))
 
     def _poligonos_do_banco(self):
         """cobter_area_edificada_a no banco: ([(fid, id)] dos que estão na área, [fid] dos que passam da moldura)."""
@@ -1310,6 +1321,7 @@ class Edificada(Rotinas, Comum):
 
         Reconhece sozinho se o banco tem um centroide por área unida ou um por quadra; est["por_quadra"] guarda, e gravar(por_quadra=...) decide como sai.
         """
+        self.est["so_flags"] = True
         self._antes()
         area, exc, cent = self._area(), {}, []
         perto = area.buffer(.5, 4)

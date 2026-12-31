@@ -1,16 +1,26 @@
 # Agente revisor de Topônimos
 
-Versão 0.2.0, 26/12/2026. Em teste.
+Versão 0.3.0, 31/12/2026. Em teste.
 
 Mudanças em relação à 0.1.1: o Google Satellite só abre em teste declarado; o nome oficial tem prioridade sobre o da carta antiga; o OpenStreetMap deixou de entrar na comparação e virou consulta; checagens novas para núcleo, para nome que a fonte traz em dois lugares e para fonte anotada que não serve.
 
-Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a escrita do nome, o tipo, a posição, a repetição, os atributos, o que falta e a concordância com o IBGE e a carta antiga. Não usa aprendizado de máquina: um modelo que enxerga imagens lê a carta e decide, e o código em Python do QGIS compara e desenha.
+Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a escrita do nome, o tipo, a posição, a repetição, os atributos, o que falta e a concordância com o IBGE e a carta antiga. Não usa aprendizado de máquina: um modelo que enxerga imagens lê a carta e decide, e o código em Python do QGIS compara e desenha.
+
+## Novidades da 0.3.0
+
+- **A conferência toda é do revisor.** As dúvidas que o executor deixou em `observacao` entram na triagem com o código Q01.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco com as flags só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- 1:50.000 como opção: `escala=50000`. Roteiro mais curto; os códigos das flags foram para `CODIGOS.md`.
+
+Teste da 0.3.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
 
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
-| `SKILL.md` | roteiro do agente e lista dos códigos |
+| `SKILL.md` | roteiro do agente |
+| `CODIGOS.md` | significado dos códigos das flags |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `topo_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `topo_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
@@ -19,23 +29,27 @@ Agente de IA que revisa **localidades e topônimos fisiográficos** na EDGV 3.0 
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; os agentes anteriores usaram o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-toponimos` do seu usuário. No Codex, abra o Codex dentro dela.
+1. QGIS 4. O DSGTools não é preciso para revisar.
+2. Copie esta pasta. No Claude Code, para `.claude/skills/revisor-toponimos` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente revisor-toponimos sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_toponimos.
+
+Para ver o banco com as flags: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 Abra no QGIS o projeto com a imagem, o banco, a moldura, a área edificada, a massa d'água e as fontes e peça:
 
 > Use o agente revisor-toponimos. Revise os topônimos na moldura selecionada, com a carta antiga "SC-22-Z-B 1980" e a camada "localidades_ibge". Pasta de trabalho: C:\trabalho\folha1_revisao.
 
-As flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as flags ficam em edição, para você conferir e salvar. O `relatorio_revisao.md` lista as flags, o que foi descartado e por quê. Depois, o agente executor pode agir como corretor: ele lê essas flags e as fecha uma a uma.
 
 Para revisar uma cópia do banco, salve e feche o banco no QGIS antes de copiar o arquivo: com ele aberto, as últimas edições podem estar no arquivo `-wal` ao lado e não ir na cópia.
 
@@ -82,6 +96,7 @@ Cópias dos bancos das duas folhas do teste do executor 0.2.0 (379 km², 76 top�
 
 ## Limites
 
+- O modo sem janela rodou no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - Sem carta antiga e sem IBGE, o revisor quase não vê nome que falta. O OpenStreetMap não resolve: na versão anterior, sozinho, ele trouxe 12 dos 53 nomes de uma das folhas.
 - Com o IBGE real (Censo 2022) na folha de Luzimangues, os 3 lugares do arquivo casaram com o banco sem gerar suspeita falsa.
 - Leia a carta antiga junto. Só com o IBGE, quase todo topônimo da cidade aparece como "nenhuma fonte lida traz este nome", porque o arquivo tem poucos lugares.

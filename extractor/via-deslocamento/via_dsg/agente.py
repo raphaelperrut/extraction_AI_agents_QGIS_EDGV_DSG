@@ -1760,6 +1760,7 @@ class Via(Fontes, Transportes, Conferencia):
             if dif:
                 difere.append(dict(via=e, aqui_e_no_vizinho=dif))
         self.rede.move_nos(alvo)
+        self.est["divisa"] = dict(casadas=len(alvo), sem_par=len(pts) - len(uk))
         self._guardar("casar_divisa", casadas=len(alvo))
         return dict(casadas=len(alvo), sem_par=[dict(centro=(round(p[0], 1), round(p[1], 1)), **a) for k, (p, a) in enumerate(pts) if k not in uk], atributos_diferentes=difere[:30])
 
@@ -1907,10 +1908,13 @@ class Via(Fontes, Transportes, Conferencia):
         self.finalizar_transportes()
         val, sit = self.validar(), self.situacao()
         novo = self.est.get("cortar") is not False  # o corretor mexe só nas flags: não varre a área de novo
-        pend = {k: v for k, v in dict(erros=val["erros"], janelas_nao_abertas=novo and sit["janelas_por_ver"],
+        sem_nome = [e for e, r in self.rede.arestas.items() if str(r["at"].get("administracao")) == "7" and not r["at"].get("concessionaria")]  # nome que nenhuma fonte deu é assunto do revisor
+        divisa = novo and QgsProject.instance().mapLayersByName("divisa_vizinhos") and not self.est.get("divisa")
+        soltas = [n for n, _, _, b in self._pontas() if not b and not any(math.dist(self.rede.nos[n], q) < 1 for q in self.est.get("pontas_certas", []))]
+        pend = {k: v for k, v in dict(erros=val["erros"] - len(sem_nome), divisa=divisa and "há vizinho pronto: chame v.casar_divisa()", janelas_nao_abertas=novo and sit["janelas_por_ver"],
                                       varredura=novo and not self.est.get("varrida") and "chame v.varrer() e resolva o que ele mostrar",
                                       **(self._recado_pontas() if novo else {})).items() if v}
-        rev = {k: v for k, v in dict(vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
+        rev = {k: v for k, v in dict(concessionaria_sem_fonte=sem_nome, pontas_soltas=len(soltas), sem_par_na_divisa=(self.est.get("divisa") or {}).get("sem_par"), vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
                                      demais_transportes="" if sit["transportes_procurados"] else "não foram procurados",
                                      duvidas=sum(1 for r in self.rede.arestas.values() if str(r.get("observacao") or "").startswith("duvida:"))).items() if v}
         self.est["para_o_revisor"] = rev
@@ -2008,7 +2012,7 @@ class Via(Fontes, Transportes, Conferencia):
                     if "geocodigo" in c.fields().names():
                         self.rede.arestas[e]["geocodigo"] = _limpo(f["geocodigo"])
                     if "observacao" in c.fields().names():
-                        self.rede.arestas[e]["observacao"] = _limpo(f["observacao"])
+                        self.rede.arestas[e]["observacao"] = (_limpo(f["observacao"]) or "").split("duvida: ")[0].strip().rstrip(";") or None  # a dúvida antiga já passou pelo revisor
             ids.append(str(f["id"]))
         self.est.update(exclui_ids=ids, gravadas=[], cortar=False)
         self._guardar("carregar_do_destino", vias=len(self.rede.arestas))

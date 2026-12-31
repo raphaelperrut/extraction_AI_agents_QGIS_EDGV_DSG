@@ -18,6 +18,7 @@ from . import geometria as G
 from .base import GEO, caixa_texto, leia, limpo
 from .comum import ANTROPICO, ENERGIA, MINERAL, NAO_OFICIAL, NO_DA_REDE, NOME_FORMA, NOME_ORIGEM, OCUPACAO, ORDEM, POUSO, SUBESTACAO, TIPO, VERTICAL, Comum, dec, geom, grande, meio, r1
 from .geometria import linha, partes_area, poligono, ponto
+from .contrato import Contrato
 
 # valor inicial do que só serve à edição da carta, e do que a imagem não diz
 INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, exibir_linha_rotulo=2, tipo_produto=0, forma_extracao=5, revestimento=0, uso_pista=0, posicao_relativa=0, simb_ponto=2,
@@ -25,12 +26,15 @@ INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, exibir_linha_r
 PROPOSTA = dict(campo=(OCUPACAO, 298), solar=(ENERGIA, 406), solo=(MINERAL, 4))
 
 
-class Planimetria(Comum):
+class Planimetria(Contrato, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: uma letra por classe e um número (O12 ocupação do solo, X mineral, E energia, I infraestrutura, P pista de pouso, D duto, H hidrovia, N fisiográfico, A corte e aterro,
     C cerca e muro, U área de uso, V obstáculo vertical); Q é proposta do programa; F é feição de uma fonte externa.
     """
+    TRAVA = ("erros", "janelas_por_ver", "fontes_nao_consultadas")
+    GUARDA = ("fe",)
+
     TRABALHO = ("fe", "prox", "prop", "fontes", "justificados", "anotacoes", "fora", "apaga", "declarados", "abaixo", "divergencias")
 
     def __init__(self, pasta, escala=None):
@@ -818,6 +822,7 @@ class Planimetria(Comum):
             if janela not in j["centros"]:
                 return dict(erro="Janela inexistente.", janelas=list(j["centros"]))
             centro, lado = j["centros"][janela], j["lado_m"] * 1.06
+            self._abriu(janela)
         elif not centro:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
@@ -835,8 +840,8 @@ class Planimetria(Comum):
         return dict(arquivo=png, vista=nome, metros_por_pixel=round(lado / px, 3), visiveis=vis if len(vis) < 60 else len(vis))
 
     def janelas(self, lado=None):
-        """Quadros de 600 m que cobrem a área. Olhe todos."""
-        return super().janelas(lado or self.est.get("lado") or 600.0)
+        """Quadros de 24 mm na carta (600 m em 1:25.000) que cobrem a área. Olhe todos."""
+        return super().janelas(lado or self.est.get("lado") or 0.024 * self.escala)
 
     def ver_propostas(self, ids=None, pagina=1, colunas=5, linhas=4, px=270):
         """Folha com as propostas abertas, uma por quadro."""
@@ -945,20 +950,22 @@ class Planimetria(Comum):
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], grupos_sem_resposta=s["grupos_sem_resposta"], fontes_nao_consultadas=not self.est["fontes_lidas"] and not self.est["sem_fontes"]).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:8])
         w = self._escreve()
         if "erro" in w:
             return w
         rot = self.rotinas_dsgtools()
         por, cont = collections.Counter(f"{x['classe']}_{x['forma']}" for x in self.est["fe"].values()), w["cont"]
+        self._poe_duvidas()
         if salvar:
             for n in self.est["destino"]:
                 c = self._camada(self.est["destino"][n])
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes=dict(por), salvo=salvar, pendencias=pend)
-        return dict(feicoes=dict(sorted(por.items())), o_que_mudou={k: v for k, v in cont.items() if v}, salvo=salvar, pendencias=pend, dsgtools=rot, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes=dict(sorted(por.items())), o_que_mudou={k: v for k, v in cont.items() if v}, salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=rot, conferencia=self.conferir(), relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]))
 
     def _escreve(self):
         """Leva para as camadas o que mudou no trabalho, em edição."""
@@ -1225,6 +1232,7 @@ class Planimetria(Comum):
 
     def carregar_do_destino(self):
         """Modo corretor: traz do banco as feições da área, para corrigir com as mesmas ferramentas. O que você não tocar não muda no banco."""
+        self.est["so_flags"] = True
         if not self.est.get("crs") or not self.est["destino"]:
             return dict(erro="Chame antes definir(imagem=..., area=..., banco=...).")
         self._antes()

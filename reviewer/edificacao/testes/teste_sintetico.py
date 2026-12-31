@@ -53,7 +53,7 @@ r = Revisor(os.path.join(D, "rev_certo"))
 s = r.definir(abre(os.path.join(D, "banco.gpkg")), imagem="imagem", area=area)
 assert s["edificacoes"] == 5 and s["depositos"] == 1 and s["dentro_da_area_edificada"] == 1, s
 v = r.verificar()
-assert v["erros"] == 0 and v["a_confirmar"] == 0, (v, r.est["ap"])
+assert v["erros"] == 0 and v["por_codigo"] == {"Q01 conferir": 1}, (v, r.est["ap"])
 assert fontes(r)["a_confirmar"] == 0, r.est["ap"]
 m = r.medir()
 assert m["a_confirmar"] == 0, (m, r.est["ap"])
@@ -69,6 +69,8 @@ r._osm_contornos = []
 assert "erro" in r.imagem_google() and "erro" in r.conferir_fontes() and "erro" in r.consultar_osm("")
 assert "erro" in r.gravar_flags(), "gravou sem olhar as janelas"
 r.marcar_vista(list(r.janelas()["centros"]))
+assert "erro" in r.gravar_flags(), "gravou sem responder à pergunta do executor"
+r.descartar([x["n"] for x in r.est["ap"] if x["cod"] == "Q01"], "simulado")
 g = r.gravar_flags(salvar=True)
 assert g["total"] == 0 and g["edificacao_intacta"] and not g["mudou_desde_o_inicio"], g
 limpa()

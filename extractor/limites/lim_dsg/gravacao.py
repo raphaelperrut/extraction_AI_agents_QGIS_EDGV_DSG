@@ -309,8 +309,9 @@ class Gravacao:
         self.H = None
         v = self.validar()
         pend = v["erros"]
+        pend, rev = self._divide(dict(erros=pend) if pend else {})
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:10])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:10])
         prod = self._produto()
         por = collections.defaultdict(list)
         for i in prod["itens"]:
@@ -374,6 +375,7 @@ class Gravacao:
             self._escreve_malha(x, M[x], cont)
         self.est["gravados"] = sorted(set(gravados))
         rot = self.rotinas_dsgtools()
+        self._poe_duvidas()
         if salvar:
             for n in dict.fromkeys([p[0] for p in planos] + [self._n(a) for a in FECHA_SD.values()]):
                 c = self._id_camada(n)
@@ -383,7 +385,7 @@ class Gravacao:
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self.H, self._prod = None, None
         self._guardar("gravar", salvo=salvar, pendencias=pend)
-        return dict(**({"aviso": TESTE} if self.est.get("teste") else {}), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, dsgtools=rot, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(**({"aviso": TESTE} if self.est.get("teste") else {}), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=rot, conferencia=self.conferir(), relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]))
 
     def _marcar(self, prod):
         """Divide e marca as feições que levam limite. Só mexe nas que não estão como devem. Devolve (malhas, letras mexidas)."""
@@ -558,6 +560,7 @@ class Gravacao:
     # ============================================================ corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco os limites, territórios e pontos de controle da área, para corrigir com as mesmas ferramentas. O que você não tocar não muda no banco."""
+        self.est["so_flags"] = True
         if self.est["T"] and not self.est["corretor"]:
             return dict(erro="Esta pasta tem um trabalho de extração. Use outra pasta para corrigir.")
         self.H = None

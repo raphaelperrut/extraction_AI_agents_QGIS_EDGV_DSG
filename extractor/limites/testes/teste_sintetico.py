@@ -254,7 +254,9 @@ def roda(pasta, modelo, dsg=False):
     v = t.validar()
     graves = {k: n for k, n in v["erros"].items() if k != "atributo"}
     assert not graves, v
+    assert t.duvida(list(t.est["P"])[0], "simulada, confira") == {"duvidas": 1}
     g = certo(t.gravar(mesmo_com_pendencias=True, salvar=True))
+    assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in t._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
     assert g["conferencia"]["ok"], g
     if dsg:
         d = g["dsgtools"]

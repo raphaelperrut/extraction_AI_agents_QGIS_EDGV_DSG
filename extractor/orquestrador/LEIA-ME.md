@@ -1,6 +1,6 @@
 # Orquestrador de extração
 
-Versão 0.2.0, 27/12/2026. Em teste.
+Versão 0.3.0, 31/12/2026. Em teste.
 
 Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) com perfil próprio. Recebe a tarefa que o SAP distribuir, de qualquer subfase de Extração, escolhe o agente especializado (via de deslocamento, ferrovia, hidrografia, topônimos...), faz a tarefa pelo roteiro dele, finaliza e pergunta se pode iniciar a próxima; no modo autônomo, segue sozinho. A cada tarefa, escolhe de novo: a primeira pode ser correção de via e a segunda, execução de topônimos. As etapas de revisão são do `orquestrador-revisao`.
 
@@ -17,7 +17,7 @@ Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) co
 | Revisão, Revisão final | não é dele: avisa o operador |
 
 - **Confere antes de finalizar** o que o SAP_Operador cobra: camadas salvas, regras de atributação, workflow do DSGTools e flags resolvidas. Exige também o relatório do especializado.
-- **Para e avisa** quando a tarefa não é da fase de Extração, não é em 1:25.000, não tem agente ou não tem imagem.
+- **Para e avisa** quando a tarefa não é da fase de Extração, não é em 1:25.000 nem em 1:50.000, não tem agente ou não tem imagem.
 
 ## Modos de trabalho
 
@@ -36,6 +36,11 @@ O **autônomo** é para adiantar a produção fora do expediente. Antes de sair:
 - confira se os workflows das subfases da fila terminam (veja "Limites conhecidos"). O SAP só entrega outra tarefa quando a atual é finalizada: se uma tiver pendência que o agente não pode resolver, ele a deixa em execução, escreve o motivo e para ali.
 
 Na volta, peça o resumo ou veja o histórico. O modo fica ligado até acabar a fila ou você dizer "volte ao modo padrão".
+
+## Novidades da 0.3.0
+
+- Acompanha os especializados novos: roteiro curto em `SKILL.md`, correção em `CORRETOR.md`. Continua no QGIS aberto, porque o SAP_Operador só existe ali; o modo sem janela dos especializados não se aplica à fila do SAP.
+- Aceita também tarefa em 1:50.000. Testado só com dados simulados.
 
 ## Instalar
 

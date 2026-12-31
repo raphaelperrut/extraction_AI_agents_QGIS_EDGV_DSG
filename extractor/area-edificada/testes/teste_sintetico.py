@@ -181,7 +181,9 @@ print("validar:", v["erros"], "erros,", v["incomuns"], "a confirmar", [x["descri
 e.justificar([x["centro"] for x in v["exemplos"] if x["tipo"] == "imagem"], "simulado") if v["erros"] else None
 assert e.validar()["erros"] == 0
 e.marcar_vista(list(e.janelas()["centros"]))
+assert e.duvida(next(k for k, x in e._faces().items() if x["v"] is True), "simulada, confira") == {"duvidas": 1}
 g = e.gravar(salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in e._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 print("gravar:", g["feicoes"], g["vertices_postos"], g["conferencia"])
 z = g["rotinas_dsgtools"]
 if TEM:

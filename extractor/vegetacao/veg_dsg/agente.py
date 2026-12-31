@@ -19,6 +19,7 @@ from . import imagem as V
 from .base import GEO, caixa_texto, imagem_de, leia, limpo, matriz
 from .comum import ESTRUTURA, NOMES, TIPO, TSI, Comum, cor_tipo, dec, r1
 from .faces import comprimento, contorno, dentro, linha, partes_area, partes_linha, poligono, ponto, ponto_em, recorta, vertices
+from .contrato import Contrato
 
 SIM, NAO = 1, 2
 DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
@@ -27,12 +28,22 @@ BREJO = "Brejo/pântano"           # origem escrita em observacao no terreno suj
 GR = 10.0                        # metros por célula da grade de regiões
 
 
-class Vegetacao(Comum):
+class Vegetacao(Contrato, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Região é um pedaço da imagem de aspecto parecido (R1, R2...); serve para dizer o tipo e tirar dali o delimitador.
     Face é cada pedaço do terreno fechado por via, ferrovia, hidrografia, área edificada, delimitador ou moldura; cada face recebe um centroide, com um tipo só.
     """
+    GUARDA = ("delim",)
+
+    def _onde(self, k):
+        if isinstance(k, int) or str(k).isdigit():
+            f = self._faces().get(int(k))
+            return f and dentro(f["g"])
+        if str(k)[:1] in "Tt":
+            t = next((x for x in self._tsi() if str(k)[1:] in map(str, x["t"])), None)
+            return t and dentro(t["g"])
+        return super()._onde(k)
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
@@ -1129,6 +1140,7 @@ class Vegetacao(Comum):
             if janela not in j["centros"]:
                 return dict(erro="Janela inexistente.", janelas=list(j["centros"]))
             centro, lado = j["centros"][janela], j["lado_m"] * 1.06
+            self._abriu(janela)
         elif not centro:
             b = self._area().boundingBox()
             centro, lado = (b.center().x(), b.center().y()), lado or max(b.width(), b.height()) * 1.04
@@ -1441,8 +1453,9 @@ class Vegetacao(Comum):
         _, tsi_fora = self._tsi_do_banco()
         v, s = self.validar(), self.situacao()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"]).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:8])
         por, cont, novos, aviso = collections.defaultdict(list), {}, {}, None
         self._parte_nos()
         for x in self._saidas():
@@ -1511,6 +1524,7 @@ class Vegetacao(Comum):
             aviso = " ".join(x for x in (aviso, rot["aviso"]) if x)
         elif not rot["ok"]:
             aviso = " ".join(x for x in (aviso, "As rotinas finais do DSGTools ainda apontam defeito: veja rotinas_finais." + ("" if vertices else " Com vertices=False, os vértices que faltam nas outras camadas não foram postos.")) if x)
+        self._poe_duvidas()
         if salvar:
             tocadas = [i for i, c in QgsProject.instance().mapLayers().items() if isinstance(c, QgsVectorLayer) and c.isEditable() and i not in antes]
             for i in dict.fromkeys(list(postos) + [self.est["destino"][n] for n in cont] + tocadas):
@@ -1521,7 +1535,7 @@ class Vegetacao(Comum):
         self._lim = None  # as vias podem ter ganhado vértices
         self._guardar("gravar", feicoes=cont, salvo=salvar, pendencias=pend)
         conf = self.conferir()
-        return dict(feicoes=cont, salvo=salvar, pendencias=pend, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_finais=rot, conferencia=conf, relatorio=self.relatorio()["arquivo"], **(dict(aviso=aviso) if aviso else {}))
+        return dict(feicoes=cont, salvo=salvar, pendencias=pend, para_o_revisor=rev, vertices_postos=vert, pontas_sem_vertice=sem, rotinas_finais=rot, conferencia=conf, relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]), **(dict(aviso=aviso) if aviso else {}))
 
     def _na_area(self, c, crs, valida=False):
         """Cópia em memória das feições da camada que tocam a área de trabalho e {fid da cópia: fid de origem}. valida=True conserta a cópia, porque a rotina de vértices do DSGTools para na primeira geometria inválida."""
@@ -1841,6 +1855,7 @@ class Vegetacao(Comum):
     # ============================================================= corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco delimitadores e centroides da área, para corrigir com as mesmas ferramentas."""
+        self.est["so_flags"] = True
         self._antes()
         area, exc, cent = self._area(), {}, []
         perto = area.buffer(.5, 4)

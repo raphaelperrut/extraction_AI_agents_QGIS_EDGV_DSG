@@ -20,12 +20,13 @@ from .base import FONTES, GEO, NOME_FONTE, caixa_texto, eh_osm, leia, limpo
 from .checagens import Checagens
 from .comum import Comum, dec
 from .faces import comprimento, linha, partes_area, partes_linha, poligono, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "edif_rev"
 DELIM, CENTRO, POLIG = "delimitador_area_edificada_l", "centroide_area_edificada_p", "cobter_area_edificada_a"
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: L e fid para delimitador, C e fid para centroide. Face é o pedaço do terreno fechado pelas linhas.
@@ -246,7 +247,8 @@ class Revisor(Checagens, Comum):
         self._ch_centroides()
         self._ch_atributos()
         self._ch_poligonos()
-        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), curvas_de_nivel=self._curvas()[0] or "nenhuma aberta no projeto", centroide="um por área unida" if self.unidas else "um por quadra", poligono=self._poligono_do_banco(), **r)

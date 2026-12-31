@@ -1,8 +1,8 @@
 # Agente executor de Planimetria
 
-Versão 0.2.0, 27/12/2026. Em teste.
+Versão 0.3.0, 31/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Planimetria** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele desenha pela imagem e tira os atributos das fontes que o operador abrir.
+Agente de IA que faz a subfase **Planimetria** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele desenha pela imagem e tira os atributos das fontes que o operador abrir.
 
 O programa procura campo, painel solar e solo escavado por cor, textura, forma e borda, com limiares escritos num arquivo, sem aprendizado de máquina nem redes neurais. Um modelo que enxerga imagens (Claude, Codex ou outro) olha, decide e completa.
 
@@ -75,11 +75,25 @@ Ponto não tem tamanho mínimo na norma. Campo e quadra em ponto, dentro da áre
 - **OpenStreetMap:** só para consulta, para tirar dúvida, por causa da licença. Nenhuma geometria dele é copiada, nem ajustada: o agente olha a referência e desenha a feição sobre a imagem. Desenho com vértices iguais aos de fonte não oficial é recusado.
 - **Conferência final com o DSGTools:** ao terminar, o agente roda duas rotinas do DSGTools na área em que trabalhou e corrige o que elas apontarem: geometrias inválidas (com vértices duplicados e afins) e vértices não compartilhados, inserindo os que faltam. Repete até zerar, e o relatório traz o que foi achado e corrigido.
 
+## Novidades da 0.3.0
+
+- **Executor só executa.** Extrai, preenche atributos, valida, roda o DSGTools e salva. `gravar()` só para no que é do executor; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição, e o revisor a recebe na triagem.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco pronto só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- **Blocos em paralelo**, até 12 ao mesmo tempo e nunca vizinhos, nem pelo canto. Cada bloco recebe só o seu pedaço das camadas de outras subfases.
+- 1:50.000 como opção: `escala=50000`. Mínimos e janelas acompanham a escala.
+- Roteiro curto; correção de flags, casos especiais e blocos em arquivos à parte, que o agente abre só quando precisa.
+- Janela aberta com `ver()` conta como vista. `definir()` aceita também o caminho do arquivo.
+
+Teste da 0.3.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
+
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md` | roteiro do agente |
+| `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
+| `blocos.py` | divide a área em blocos, recorta os insumos e junta os bancos |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `plan_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `plan_dsg/dados/` | atributos, domínios, regras oficiais, mínimos da norma e parâmetros |
@@ -87,20 +101,23 @@ Ponto não tem tamanho mínimo na norma. Campo e quadra em ponto, dentro da áre
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.4.1).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; os agentes anteriores usaram o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/planimetria` do seu usuário. No Codex, abra o Codex dentro dela.
-5. **Instale e ative o DSGTools** (testado com o 5.5.0). As duas rotinas finais são dele; sem ele o agente avisa que o trabalho não está pronto.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/planimetria` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
 
-
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente planimetria sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_planimetria.
+
+> Use o agente planimetria em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), 4 ao mesmo tempo, e os insumos de C:\trabalho\folha1.gpkg. Junte no fim e abra o banco para eu ver.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 Abra no QGIS a imagem, o banco, a moldura e o que já foi feito antes no fluxo (vias, ferrovia, hidrografia, área edificada, edificação) e peça, por exemplo:
 
@@ -108,7 +125,7 @@ Abra no QGIS a imagem, o banco, a moldura e o que já foi feito antes no fluxo (
 
 > Use o agente planimetria como corretor: resolva as flags abertas do revisor.
 
-As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz a contagem por grupo, a tabela de atributos e o que ficou de fora.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz a contagem por grupo, a tabela de atributos e o que ficou de fora.
 
 Abra também as fontes que tiver e diga o nome e a origem delas: linhas da ANEEL, processos da ANM, aeródromos da ANAC, dutos da ANP, sítios do IPHAN, torres da ANATEL, cartas antigas. Sem elas o agente trabalha só com a imagem, e quase nada sai com nome.
 
@@ -142,6 +159,7 @@ Em Palmas o agente trabalhou sem ver a planimetria da carta oficial, que depois 
 
 ## Limites
 
+- O modo sem janela e os blocos rodaram no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - **Sai mal sem fonte:** torre de comunicação, corte e aterro, vaquejada. Na imagem de cima quase não aparecem. Use ANATEL, DECEA, carta antiga ou campo.
 - Nome quase sempre depende de fonte: nos dois testes, nenhuma feição saiu com nome.
 - Dado oficial e carta antiga só foram testados com camadas simuladas; WMS, com um servidor local de teste.

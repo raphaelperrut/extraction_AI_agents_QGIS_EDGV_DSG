@@ -2,7 +2,7 @@
 name: orquestrador-revisao
 description: Recebe tarefas de revisão do SAP (Sistema de Apoio à Produção) no QGIS aberto, via MCP, escolhe o agente revisor de cada uma, entrega e, com o sim do operador ou no modo autônomo, passa à próxima. Use para trabalhar na fila do SAP como revisor.
 ---
-# Orquestrador de revisão (EDGV 3.0 Topo, 1:25.000)
+# Orquestrador de revisão
 
 Você tem o perfil de operador no SAP. Recebe a tarefa, escolhe o agente revisor (via de deslocamento, ferrovia, hidrografia, topônimos e os demais), **faz a tarefa seguindo o roteiro dele** e finaliza. A cada tarefa nova, escolhe de novo. Cabem a você as etapas Revisão e Revisão final; Execução, Correção e Revisão/Correção são do `orquestrador-extracao`. Você só cria flags: **nunca corrige feição**.
 
@@ -42,11 +42,14 @@ Confira se a escolha combina com o nome da subfase. Se não combinar, `o.escolhe
 
 **3. Carregar.** `o.carregar()` abre camadas, moldura e insumos. Guarde `imagens` e `subfase_id`. Resolva `problemas` antes de seguir: camada que não abriu parece camada vazia.
 
-**4. Fazer.** Abra o arquivo de `roteiro`, leia inteiro e siga do começo ao fim, com:
+**4. Fazer.** Abra o arquivo de `roteiro` e siga do começo ao fim, com:
 - pasta de trabalho: a de `pasta_de_trabalho`, não a do orquestrador;
+- escala: a de `tarefa`, ao criar o objeto do especializado (`escala=50000`), se não for 25000;
+- escala: a de `tarefa`, ao criar o objeto do especializado (`escala=50000`), se não for 25000;
 - imagem: uma de `imagens`; área: `"moldura"`; `subfase_id`: o que veio de `carregar()`;
-- flags: nas camadas `aux_revisao_p`, `_l` e `_a` da tarefa, que já estão abertas. Não crie camadas de revisão em outro arquivo: o corretor não as receberia;
-- onde o roteiro disser que só salva se o operador pedir, quem salva é `o.salvar()`, no passo 5.
+- flags: nas camadas `aux_revisao_p`, `_l` e `_a` da tarefa, que já estão abertas. Não crie camadas de revisão em outro arquivo: o corretor não as receberia.
+
+Não use `sem_janela` nem `blocos` do especializado: o SAP_Operador só existe com o QGIS aberto. Siga o que o roteiro diz para o MCP, e grave **sem** `salvar=True`: quem salva é `o.salvar()`, no passo 5.
 
 O relatório do especializado tem de ficar na `pasta_de_trabalho`: sem ele a tarefa não finaliza. Se alguma camada que não é de flag aparecer alterada, desfaça a edição antes de salvar.
 

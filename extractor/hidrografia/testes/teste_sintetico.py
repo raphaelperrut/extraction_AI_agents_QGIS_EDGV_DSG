@@ -173,7 +173,9 @@ va = h.validar()
 print(va)
 assert "erro" in h.gravar(), "gravar tem de recusar com janela por ver"
 h.marcar_vista(list(h.janelas()["centros"]))
+assert h.duvida(list(h.rede.arestas)[0], "simulada, confira") == {"duvidas": 1}
 g = h.gravar(mesmo_com_pendencias=True, salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in h._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 print(g)
 n = g["feicoes"]
 ro = g["dsgtools"]

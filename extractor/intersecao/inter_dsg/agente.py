@@ -15,6 +15,7 @@ from .base import GEO, leia, limpo
 from .comum import BARRAGENS, BUEIRO, CLASSES, ELE, FER, HID, NIV, NIVEL, NOMES, PONTES, TIPO, VAUS, VIA, Comum, dec, familia, grande, inteiro, r1
 from .geometria import comprimento, corta, emenda, indice, linha, onde, ponto, ponto_em
 from .malha import Malha, numero
+from .contrato import Contrato
 
 FARELO = 5.0  # m²: laço, bico ou sobra de polígono menor que isso não aparece em 1:25.000
 INVALIDAS, REPETIDAS = "dsgtools:identifyandfixinvalidgeometries", "dsgtools:identifyduplicatedgeometries"
@@ -25,11 +26,20 @@ INICIAL = dict(situacao_fisica=3, visivel=1, justificativa_txt=2, config_comprim
 VAZIO_VIA = dict(tipo_elemento_viario=97, nome_elemento_viario=None, posicao_pista_elemento_viario=97, material_construcao_elemento_viario=97, posicao_relativa=2)
 
 
-class Intersecao(Comum):
+class Intersecao(Contrato, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: X é cruzamento achado pelo programa; O é obra (ponte, vau, bueiro, túnel ou passagem em nível); F é obra dada por uma fonte (DNIT, carta antiga...).
     """
+    TRAVA = ("erros", "fontes_nao_consultadas")
+
+    def _onde(self, k):
+        d, n = self.est["cz" if str(k)[:1] in "Xx" else "ob"], re.sub(r"\D", "", str(k))
+        return n in d and (self._meio_de(d[n]["linha"]) if "linha" in d[n] else d[n]["p"]) or None
+
+    def _camadas_gravadas(self):
+        return [self._id_camada(n) for n in (ELE, NIV, VIA, FER, HID)]
+
     TRABALHO = ("ob", "prox", "cz", "fontes", "justificados", "fora", "apaga")
 
     def __init__(self, pasta, escala=None):
@@ -895,8 +905,9 @@ class Intersecao(Comum):
         self._prepara(True)
         v = self.validar()
         pend = {k: x for k, x in dict(erros=v["erros"], fontes_nao_consultadas=not self.est["fontes_lidas"]).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=v["exemplos"][:8])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=v["exemplos"][:8])
         ob = self.est["ob"]
         muda = {k: o for k, o in ob.items() if o["mudou"]}
         precisa = {c for o in muda.values() for c, _ in self._finais(o)}
@@ -1014,6 +1025,7 @@ class Intersecao(Comum):
             o.update(mudou=False, db=o["db"] or dict(novo=1), gravada=dict(tipo=o["tipo"], linha=o["linha"]))
         self.est["apaga"] = []
         fim = self.finalizar()
+        self._poe_duvidas()
         if salvar:
             for n in dict.fromkeys(list(camadas) + [VIA, FER, HID, ELE, self.par["camadas"]["agua"]]):
                 c = self._id_camada(n)
@@ -1021,7 +1033,7 @@ class Intersecao(Comum):
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._prepara(True)
         self._guardar("gravar", obras=len(ob), salvo=salvar, pendencias=pend)
-        return dict(obras=len(ob), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, dsgtools=fim, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(obras=len(ob), o_que_mudou={k: n for k, n in cont.items() if n}, salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=fim, conferencia=self.conferir(), relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]))
 
     def _no_comum(self, M, grupos):
         """Mesmo vértice, bit a bit, nas linhas dos dois grupos [(letra, códigos)] onde elas se cruzam."""
@@ -1285,6 +1297,7 @@ class Intersecao(Comum):
     # ============================================================= corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco as obras da área, para corrigir com as mesmas ferramentas. O que você não tocar não muda no banco."""
+        self.est["so_flags"] = True
         self._antes()
         self.est.update(ob={}, prox=1, apaga=[], justificados=[], fora=[], cz={})
         self._prepara(True)

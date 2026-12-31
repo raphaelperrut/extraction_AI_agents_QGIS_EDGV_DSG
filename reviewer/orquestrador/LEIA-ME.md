@@ -1,6 +1,6 @@
 # Orquestrador de revisão
 
-Versão 0.2.0, 27/12/2026. Em teste.
+Versão 0.3.0, 31/12/2026. Em teste.
 
 Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) com perfil próprio. Recebe a tarefa que o SAP distribuir, de qualquer subfase de Extração, escolhe o agente revisor (via de deslocamento, ferrovia, hidrografia, topônimos...), revisa pelo roteiro dele, finaliza e pergunta se pode iniciar a próxima; no modo autônomo, segue sozinho. A cada tarefa, escolhe de novo. Só cria flags; nunca altera feição. Execução e correção são do `orquestrador-extracao`.
 
@@ -16,7 +16,7 @@ Agente de IA que trabalha na fila do **SAP** (Sistema de Apoio à Produção) co
 
 - **Confere antes de finalizar** o que o SAP_Operador cobra: flags salvas e nenhuma feição alterada. Exige também o relatório do especializado.
 - **Não deixa passar revisão vazia sem olhar.** Sem nenhuma flag, o SAP apaga a etapa de correção, sem volta: ele exige uma confirmação explícita.
-- **Para e avisa** quando a tarefa não é da fase de Extração, não é em 1:25.000, não tem agente ou não tem imagem.
+- **Para e avisa** quando a tarefa não é da fase de Extração, não é em 1:25.000 nem em 1:50.000, não tem agente ou não tem imagem.
 
 ## Modos de trabalho
 
@@ -35,6 +35,11 @@ O **autônomo** é para adiantar a produção fora do expediente. Antes de sair:
 - confira se os workflows das subfases da fila terminam (veja "Limites conhecidos"). O SAP só entrega outra tarefa quando a atual é finalizada: se uma tiver pendência que o agente não pode resolver, ele a deixa em execução, escreve o motivo e para ali.
 
 Na volta, peça o resumo ou veja o histórico. O modo fica ligado até acabar a fila ou você dizer "volte ao modo padrão".
+
+## Novidades da 0.3.0
+
+- Acompanha os especializados novos: roteiro curto em `SKILL.md`. Continua no QGIS aberto, porque o SAP_Operador só existe ali; o modo sem janela dos especializados não se aplica à fila do SAP.
+- Aceita também tarefa em 1:50.000. Testado só com dados simulados.
 
 ## Instalar
 

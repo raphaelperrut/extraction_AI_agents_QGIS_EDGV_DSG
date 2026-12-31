@@ -19,12 +19,13 @@ from .base import GEO, leia, limpo
 from .checagens import Checagens
 from .comum import OFICIAL, OUTRA, e_osm, FECHA_SD, NOME_HOSP, UF, Comum, dec
 from .geometria import comprimento, linha, partes_area, partes_linha, poligono, ponto_em, une
+from .duvidas import Duvidas
 
 MARCA = "lim_rev"
 SIG = dict(DL="delimitador_legal", CL="centroide_legal", DE="delimitador_especial", CE="centroide_especial", DS="delimitador_sem_dados", CS="centroide_sem_dados", LL="linha_legal", AL="area_legal", AE="area_especial", AS="area_sem_dados", PA="pais", UF="uf", PC="ponto_controle")
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: sigla e fid. DL, DE e DS delimitadores legal, especial e de área sem dados; CL, CE e CS centroides; AL, AE e AS polígonos; LL llp_limite_legal_l; PA e UF, na 1.4; PC ponto de controle; H drenagem, M margem, R via, F ferrovia, C cerca, B barragem.
@@ -238,7 +239,8 @@ class Revisor(Checagens, Comum):
         self._ch_sem_dados()
         self._ch_atributos()
         self._ch_pontos()
-        r = self._entra(self._codigos("G", "D", "T", "P", "L", "S", "A", "K"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "D", "T", "P", "L", "S", "A", "K") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return r

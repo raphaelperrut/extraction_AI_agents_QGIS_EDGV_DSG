@@ -22,6 +22,7 @@ from . import relevo as T
 from .base import GEO, SO_CONSULTA, Tarefa, busca, caixa_texto, e_osm, imagem_de, leia, limpo, matriz
 from .insumos import ANA, ANA_MASSAS, CLASSES, COM_FLUXO, TIPO, Insumos, area_de, dec, linha, partes_area, partes_linha, poligono
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
+from .contrato import Contrato
 
 def curva(p, passo=6.0):
     """Curva que passa pelos pontos dados (Catmull-Rom): poucos cliques não deixam o rio com quinas."""
@@ -34,8 +35,11 @@ def curva(p, passo=6.0):
     return simplifica(out, .5)
 
 
-class Hidro(Insumos, Tarefa):
+class Hidro(Contrato, Insumos, Tarefa):
     """Uma tarefa: uma área, uma imagem, um MDT e as camadas de hidrografia do banco. O estado fica na pasta."""
+    def _onde(self, k):
+        x = self._item(int(k) if str(k).isdigit() else k)
+        return x and self._meio_de(self.rede.pts(int(k)) if str(k).isdigit() else x["geom"])
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
@@ -387,7 +391,8 @@ class Hidro(Insumos, Tarefa):
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
-        lado = lado or self.est.get("lado") or 800.0
+            self._abriu(janela)
+        lado = lado or self.est.get("lado") or 0.032 * self.escala
         if base == "mdt":
             q = imagem_de(self.grade.sombra(centro[0], centro[1], lado, px))
         else:
@@ -925,7 +930,7 @@ class Hidro(Insumos, Tarefa):
             dentro = [str(f["id"]) for f in c.getFeatures() if self._toca(f, t, self._area())]
             if dentro and not substituir:
                 return dict(erro=f"O banco já tem {len(dentro)} curvas na área. Para trocá-las, chame com substituir=True.")
-        eq = equidistancia or self.par["equidistancia_m"]["valor"]
+        eq = equidistancia or self.par["equidistancia_m"]["valor"] * max(1, self.escala // 25000)
         minimo_m = 8 * self.escala / 1000 if minimo_m is None else minimo_m
         g, z = self.grade, self.grade.z
         z = T.suaviza(z, 2)
@@ -1548,7 +1553,7 @@ class Hidro(Insumos, Tarefa):
             if f["letra"] == "I" and f["g"] == "a" and "centroide_ilha_p" in dest:
                 out.append(("centroide_ilha_p", self._geo(k).pointOnSurface(), {x: f["at"].get(x) for x in ("nome", "tipo")}, f"{k}/c"))
         if str(self.est["fontes"].get("curvas", "")).startswith("mdt"):
-            eq = self.par["equidistancia_m"]["valor"]
+            eq = self.par["equidistancia_m"]["valor"] * max(1, self.escala // 25000)
             cs = sorted({c["cota"] for c in self.cn})
             eq = min((b - a for a, b in zip(cs, cs[1:])), default=eq)
             for i, c in enumerate(self.cn):
@@ -1562,8 +1567,9 @@ class Hidro(Insumos, Tarefa):
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         v, s, f = self.validar(), self.situacao(), self._faltando()
         pend = {k: x for k, x in dict(erros=v["erros"], janelas_por_ver=s["janelas_por_ver"], por_preencher=len(f)).items() if x}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, por_preencher=dict(list(f.items())[:20]))
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev)
         self._area()
         sai, cont, ids_novos = self._saidas(), collections.Counter(), collections.defaultdict(list)
         ids = self.est.setdefault("ids", {})
@@ -1613,13 +1619,14 @@ class Hidro(Insumos, Tarefa):
             cont[n] = len(fs)
         self.est.update(gravadas=dict(ids_novos), exclui_ids={})
         rot = self.rotinas_dsgtools()
+        self._poe_duvidas()
         if salvar:
             for n in self.est["destino"]:
                 c = self._camada(self.est["destino"][n])
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {n}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes=dict(cont), salvo=salvar, pendencias=pend)
-        return dict(feicoes=dict(cont), salvo=salvar, pendencias=pend, dsgtools=rot, camadas_ausentes=falta, relatorio=self.relatorio()["arquivo"],
+        return dict(feicoes=dict(cont), salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=rot, camadas_ausentes=falta, relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]),
                     **(dict(aviso=self._aviso_teste()) if self._aviso_teste() else {}))
 
     def rotinas_dsgtools(self, corrigir=True):
@@ -1676,6 +1683,7 @@ class Hidro(Insumos, Tarefa):
     # ============================================================= corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco as feições da área, para corrigir com as mesmas ferramentas."""
+        self.est["so_flags"] = True
         area = self._area()
         self.rede, self.fe, self.prox, ids, exc = Rede(), {}, 1, {}, {}
         for n, cid in self.est["destino"].items():
