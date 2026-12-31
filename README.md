@@ -113,6 +113,16 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 ![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
 
+**Gasto.** Desde a 0.5, na área rural o modelo só marca pontos e o programa traça e preenche. Na área urbana o modelo desenha.
+
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5.1) |
+|---|---|---|
+| Rural, tokens | 1,7 a 2 milhões | 56 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
+
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 4 blocos. Urbana: média de US$ 2,04 em 17 quartos de bloco (cerca de 4 km² cada) com a versão 0.3.0, vezes quatro; os tokens não foram medidos.
+
 **Conferência final com o DSGTools.** Nenhuma geometria inválida. Vértices não compartilhados: nenhum em Campo Grande; em Cubatão, 9 antes e nenhum depois da correção.
 
 #### Revisor

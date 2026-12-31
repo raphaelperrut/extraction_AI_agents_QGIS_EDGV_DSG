@@ -142,7 +142,17 @@ Mosaico de satélite de 4,8 m em Campo Grande/MS, 1:50.000, blocos de 16 km², Q
 - em seis deles havia uma extração anterior pelo mesmo método, que ainda aceitava trilhas. A versão nova confirma o que desenhou (91 a 99% a até 25 m) e cobre de 60 a 93% da anterior. A diferença é, em boa parte, trilha de pasto e beira de mata, que agora ficam de fora;
 - as linhas de dois blocos vizinhos se emendaram na divisa.
 
-Gasto medido no protótipo deste método, com o Claude Code no Windows, em 12 blocos com geometria e atributos: 53 mil tokens e US$ 0,21 por bloco. O agente 0.4.1, com o modelo desenhando, gastou US$ 0,53 por bloco em 40 blocos rurais. **O gasto da 0.5 ainda não foi medido.**
+No Windows (QGIS 4.2.3), a 0.5.1 fez outros quatro blocos rurais em 3 minutos, sem erro.
+
+**Gasto**
+
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5.1) |
+|---|---|---|
+| Rural, tokens | 1,7 a 2 milhões | 56 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
+
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 4 blocos. Urbana: média de US$ 2,04 em 17 quartos de bloco (cerca de 4 km² cada) com a versão 0.3.0, vezes quatro; os tokens não foram medidos.
 
 ## Novidades da 0.5.1
 
@@ -224,14 +234,14 @@ Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_bl
 
 ## Limites
 
-- Método rural: testado só em 1:50.000, com um mosaico, em uma região, e ainda não no Windows. Não procura ponte, viaduto, túnel nem os demais transportes, e o relatório avisa. Caminho pela beira da mata e asfalto entre árvores são onde ele mais falha. Em bairro denso o traçado sai ruim, por isso a área mista fica com o modelo.
+- Método rural: testado só em 1:50.000, com um mosaico, em uma região. Não procura ponte, viaduto, túnel nem os demais transportes, e o relatório avisa. Caminho pela beira da mata e asfalto entre árvores são onde ele mais falha. Em bairro denso o traçado sai ruim, por isso a área mista fica com o modelo.
 
 - Duto enterrado depende de fonte oficial, carta ou operador. Os dados da ANP e da ANAC precisam ser baixados e abertos no QGIS; `usar_fonte` só foi testada com camadas simuladas.
 - Carta antiga e DNIT ainda não foram usados como fonte em área real: a ordem de prioridade foi conferida com dados simulados.
 - As Faces de Logradouros do IBGE cobrem bem cidade; em área rural e rodovia quase tudo é desenhado pela imagem. Rua nova pode não ter nome nelas.
 - Balsa, hidrovia, pista de pouso, calçadão e viaduto sobre outra via só foram testados com dados simulados.
 - O traçado dentro do túnel vem de fonte oficial ou é estimado entre os emboques. A diferença entre viaduto sobre vale seco e ponte sobre córrego coberto pela mata pede conferência com a hidrografia.
-- O modo sem janela e os blocos ainda não foram testados no Windows. Falta testar com Codex e com ortoimagem da DSG. Testado só com Claude.
+- Falta testar com Codex e com ortoimagem da DSG. Testado só com Claude.
 - Sem janela, a área "tela" não existe: use uma camada ou as coordenadas.
 - A posição final é tão boa quanto a imagem usada.
 - O ajuste automático ajuda em rua reta e pode piorar alça e curva; por isso o agente confere e redesenha.
