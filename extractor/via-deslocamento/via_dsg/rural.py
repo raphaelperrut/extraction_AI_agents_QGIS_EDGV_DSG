@@ -428,6 +428,7 @@ class Rural:
             sus = [dict(via=v["id"], trechos=f) for v, _, _, f in linhas if f]
             tri = [v["id"] for v, l, _, _ in linhas if self._junto(l, self._pistas["ferrovia"], 30) >= .7]
             fora, longe = self._esquecidas([l for _, l, _, _ in linhas])
+            osm = self._osm_lugares([l for _, l, _, _ in linhas])
             texto = self._roteiro("rural_marcar.md") + f"""
 SEGUNDA PASSADA, a última. Pontos da primeira passada:
 {json.dumps(dict(unidade="pixel", vias=vias), ensure_ascii=False)}
@@ -436,6 +437,7 @@ Trechos suspeitos (custo/controle perto de 1 = sem via visível; desvio alto = d
 Trajetos do IBGE fora da rede [metros, início, fim]: {json.dumps(fora)}
 Endereços a mais de 150 m da rede: {json.dumps(longe)}
 Vias em cima da ferrovia do IBGE (tire se for o trilho): {json.dumps(tri)}
+Consulta ao OpenStreetMap, lugares onde ele tem via e a rede não [metros, classe, x, y]: {json.dumps(osm)}. É só onde olhar: marque a via pelo que a imagem mostra, com as mesmas regras; se a imagem não mostra, ignore.
 Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre talhões que liga duas vias e o acesso curto a cada sede; tire a que não existe na imagem e a trilha de lavoura ou pasto; ponha mais pontos onde a linha saiu da via. Responda com o JSON COMPLETO, incluindo as vias que ficam iguais."""
             return dict(self._pedido("pedido_2", texto, figs), vias=len(linhas), proximo="rural_tracar(resposta) outra vez")
         self._rural_rede(linhas)
@@ -443,12 +445,62 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
             return dict(vias=0, sem_via=True)
         g = self._grupos()
         figs = self._figuras_rurais("atributos", [(int(k), self.rede.pts(e)) for k, l in g.items() for e in l], grade=False, tracejado=True)
-        lin = []
+        lin, diz = [], self._osm_diz([(k, self.rede.pts(max(l, key=lambda e: comprimento(self.rede.pts(e))))) for k, l in g.items()])
         for k, l in sorted(g.items()):
             a, i = self.rede.arestas[l[0]]["at"], r["itens"][str(k)]
             lin.append(f"{k}: {sum(comprimento(self.rede.pts(e)) for e in l) / 1000:.1f} km, {NOME_T.get(a['tipo'], 'via')}" +
-                       (f", {a['sigla'] or 'rodovia sem sigla'}, revestimento {a['revestimento']}" if i["rodovia"] else "") + (f", {a['nome']}" if a["nome"] else ""))
+                       (f", {a['sigla'] or 'rodovia sem sigla'}, revestimento {a['revestimento']}" if i["rodovia"] else "") + (f", {a['nome']}" if a["nome"] else "") + (f" (OpenStreetMap: {diz[k]})" if k in diz else ""))
         return dict(self._pedido("pedido_3", self._roteiro("rural_atributos.md") + "\nProposta do programa:\n" + "\n".join(lin), figs), vias=len(g), proximo="rural_atributos(resposta)")
+
+    # ==================================================== consulta ao OpenStreetMap
+    def _osm_lugares(self, linhas, folga=40.0, minimo=200.0, no_max=20, fora=()):
+        """Lugares em que o OpenStreetMap tem via e a rede não: [metros, classe, x, y], só para olhar na imagem.
+
+        É consulta: a geometria dele não entra na rede, não é desenhada nas figuras nem passada ao modelo. Sem resposta do servidor, segue sem ele.
+        """
+        if not os.path.exists(self._arq("osm.json")):
+            try:
+                self.consultar_osm(mostrar=False)
+            except Exception as x:                         # servidor fora do ar, bloqueio de rede, resposta estranha
+                self.est["osm_erro"] = str(x)[:200]
+                return []
+        nossa = QgsGeometry.unaryUnion([self._geo(l).buffer(folga, 4) for l in linhas]) if linhas else QgsGeometry.fromWkt("Polygon EMPTY")
+        area, out = self._area(), []
+        for _, tg, l in self._osm_linhas():
+            if tg["highway"] in fora or A.das_etiquetas(tg, self.modelo, "OpenStreetMap") is None:
+                continue                                   # calçada, ciclovia, acesso particular
+            x = self._geo(l).intersection(area).difference(nossa)
+            for g in x.asGeometryCollection() if x.isMultipart() else [x]:
+                if g.length() < minimo:
+                    continue
+                n = max(1, round(g.length() / 700))        # trecho longo: um lugar a cada 700 m
+                for k in range(n):
+                    c = g.interpolate(g.length() * (k + .5) / n).asPoint()
+                    if all(math.dist((c.x(), c.y()), z[4]) > minimo for z in out):
+                        out.append([round(g.length()), tg["highway"], *(round(v) for v in self._ao_quadro((c.x(), c.y()))), (c.x(), c.y())])
+        out = sorted(out, key=lambda z: -z[0])[:no_max]
+        self.est["osm_lugares"] = [z[4] for z in out]
+        return [z[:4] for z in out]
+
+    def _osm_viraram(self):
+        """Dos lugares apontados pela consulta, quantos têm via da rede agora."""
+        l = self.est.get("osm_lugares") or []
+        vias = [self.rede.pts(e) for e in self.rede.arestas]
+        return dict(lugares=len(l), viraram_via=sum(any(projeta(p, v)[0] <= 60 for v in vias) for p in l), **(dict(erro=self.est["osm_erro"]) if self.est.get("osm_erro") else {}))
+
+    def _osm_diz(self, linhas, folga=25.0):
+        """O que o OpenStreetMap diz da superfície e da classe da via, para tirar dúvida: {número: texto}."""
+        base = [(tg, l) for _, tg, l in self._osm_linhas() if A.das_etiquetas(tg, self.modelo, "OpenStreetMap") is not None]
+        out = {}
+        for k, l in linhas:
+            n = collections.Counter()
+            for a, b, i in self._casar(l, [x for _, x in base], folga, minimo=100):
+                if i is not None:
+                    tg = base[i][0]
+                    n[", ".join([tg["highway"]] + [f"{z}={tg[z]}" for z in ("surface", "lanes") if z in tg])] += b - a
+            if n and n.most_common(1)[0][1] > .4 * comprimento(l):
+                out[k] = n.most_common(1)[0][0]
+        return out
 
     def _esquecidas(self, linhas):
         """Trajetos e endereços longe da rede, em pixels do quadro."""
@@ -717,7 +769,7 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
         self.est["vistas"] = {n: "rural" for n in self.janelas(self._lado())["centros"]}
         self.est["varrida"] = True                         # aqui a segunda passada faz o papel da varredura
         self._guardar("rural_atributos", sem_resposta=sorted(falta), trilhas_tiradas=fora["tiradas"], trilhas_mantidas=fora["mantidas"])
-        return dict(vias=fim["vias"], km=round(sum(comprimento(self.rede.pts(e)) for e in self.rede.arestas) / 1000, 2), sem_resposta=sorted(falta), trilhas=fora,
+        return dict(vias=fim["vias"], km=round(sum(comprimento(self.rede.pts(e)) for e in self.rede.arestas) / 1000, 2), osm=self._osm_viraram(), sem_resposta=sorted(falta), trilhas=fora,
                     pontas_curtas_tiradas=poda["retiradas"], divisa=dict(casadas=div["casadas"], sem_par=len(div.get("sem_par", []))), proximo="gravar(salvar=True)")
 
     def _diz(self, k, x):

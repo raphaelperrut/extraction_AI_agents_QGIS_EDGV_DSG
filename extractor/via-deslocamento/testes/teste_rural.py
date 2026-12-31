@@ -102,15 +102,36 @@ vias = [dict(id=1, tipo=2, tom="claro", pontos=px(onda[::8] + [onda[-1]])), dict
         dict(id=5, tipo=3, tom="claro", pontos=px([(0, 720), (400, 720), (799, 720)]))]
 assert "erro" in v.rural_tracar("não sei")
 resposta = "Aqui está: " + json.dumps(dict(unidade="pixel", vias=vias))
+
+
+
+def osm(mostrar=True):                                     # o caminho já marcado, uma via que falta e uma calçada
+    ways, nos = [], []
+    for i, (l, tg) in enumerate(((caminho, dict(highway="track", surface="ground")), ([(620, 60), (780, 200)], dict(highway="unclassified")), ([(20, 600), (150, 700)], dict(highway="footway")))):
+        ids = [10 * i + k + 1 for k in range(len(l))]
+        nos += [dict(type="node", id=k, lon=graus(q)[0], lat=graus(q)[1]) for k, q in zip(ids, l)]
+        ways.append(dict(type="way", id=100 + i, nodes=ids, tags=tg))
+    with open(v._arq("osm.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(elements=nos + ways), f)
+
+
+v.consultar_osm = osm
 r = v.rural_tracar(resposta)
 assert "outra vez" in r["proximo"] and r["vias"] == 5, r
+with open(r["pedido"], encoding="utf-8") as f:
+    m = [x for x in f.read().splitlines() if x.startswith("Consulta ao OpenStreetMap")]
+l = json.loads(m[0].split("]: ", 1)[1].split(". É só")[0])
+assert l and all(x[1] == "unclassified" and 100 < x[0] < 1200 and len(x) == 4 for x in l), m
 r = v.rural_tracar(resposta)
 assert "rural_atributos" in r["proximo"], r
+with open(r["pedido"], encoding="utf-8") as f:
+    assert "(OpenStreetMap: track, surface=ground)" in f.read()
 assert "erro" in v.rural_atributos("{}")
 de = {k: i["via"] for k, i in v.est["rural"]["itens"].items()}
 resp = {1: [2, 1, 2, 1, 2, ""], 2: [2, 3, 2, 1, 2, ""], 3: [3, 1, 1, 1, 2, ""], 4: [3, 1, 1, 1, 2, "trilha de pasto"], 5: [3, 1, 1, 1, 2, ""]}
 r = v.rural_atributos(json.dumps({k: resp[x] for k, x in de.items()}))
 print(r)
+assert r["osm"] == dict(lugares=len(l), viraram_via=0), r["osm"]
 assert "erro" not in r and r["trilhas"]["tiradas"] == 1 and not r["sem_resposta"], r
 
 
@@ -133,7 +154,7 @@ print({k: g.get(k) for k in ("erro", "vias", "pendencias", "para_o_revisor")})
 assert "erro" not in g and not g["pendencias"], g
 with open(os.path.join(pasta, "t", "relatorio.md"), encoding="utf-8") as f:
     assert "Método: rural" in f.read()
-assert via_dsg.__version__ == "0.5.2"
+assert via_dsg.__version__ == "0.5.3"
 print("TUDO CERTO")
 sys.stdout.flush()
 os._exit(0)
