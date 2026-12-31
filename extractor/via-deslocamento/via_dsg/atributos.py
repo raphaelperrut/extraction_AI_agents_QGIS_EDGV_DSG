@@ -20,6 +20,7 @@ CALCADO = {"paving_stones", "sett", "cobblestone", "unhewn_cobblestone", "paving
 PRIMARIO = {"gravel", "fine_gravel", "compacted", "pebblestone"}
 LEITO = {"unpaved", "ground", "dirt", "earth", "sand", "grass", "mud", "clay"}
 
+UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split()
 MINUSCULAS = {"da", "de", "do", "das", "dos", "e", "em", "na", "no", "nas", "nos", "a", "o", "à", "ao", "às", "aos", "com", "para", "por"}
 ROMANO = re.compile(r"^(?=[IVXLC]+$)(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$")
 ABREVIADO = {"r": "Rua", "av": "Avenida", "avn": "Avenida", "tv": "Travessa", "trav": "Travessa", "rod": "Rodovia",
@@ -33,11 +34,39 @@ TITULOS = {"dr": "Doutor", "dra": "Doutora", "prof": "Professor", "profa": "Prof
 
 
 # só palavras que, em nome de rua, têm uma única grafia; as demais o agente confere
-ACENTOS = {k: v for k, v in (x.split(":") for x in (
-    "PRACA:PRAÇA SAO:SÃO JOAO:JOÃO JOSE:JOSÉ ANTONIO:ANTÔNIO CAPITAO:CAPITÃO REPUBLICA:REPÚBLICA INDEPENDENCIA:INDEPENDÊNCIA GOIAS:GOIÁS "
-    "PARANA:PARANÁ AMAPA:AMAPÁ CEARA:CEARÁ PIAUI:PIAUÍ MARANHAO:MARANHÃO RONDONIA:RONDÔNIA ESPIRITO:ESPÍRITO CONCEICAO:CONCEIÇÃO ASSUNCAO:ASSUNÇÃO "
-    "AMERICA:AMÉRICA BRASILIA:BRASÍLIA JULIO:JÚLIO GETULIO:GETÚLIO SEBASTIAO:SEBASTIÃO CRISTOVAO:CRISTÓVÃO "
-    "TUNEL:TÚNEL BARAO:BARÃO ESTACAO:ESTAÇÃO AVIACAO:AVIAÇÃO AFRICA:ÁFRICA JAPAO:JAPÃO JERUSALEM:JERUSALÉM").split())}
+ACENTOS = {A_.upper().translate(str.maketrans("ÁÀÂÃÉÊÍÓÔÕÚÜÇ", "AAAAEEIOOOUUC")): A_.upper() for A_ in (
+    "praça Açaí José Antônio república Goiás Paraná Amapá Ceará Piauí Rondônia Espírito América Brasília Júlio Júlia Getúlio túnel África Jerusalém "
+    "aliança esperança lembrança bonança confiança segurança criança Bragança saúde Tatuapé Itaú Macaé Tapajós Tupã Ivaí Cuiabá Corumbá Maringá Porã Jacareí "
+    "Guarujá Paranaguá Iguaçu Araxá Mossoró Macapá Maceió Chapecó Niterói Belém Santarém água águas paraíso três avó século período "
+    "André Fátima Lúcia Mônica Verônica Ângela Ângelo Angélica Cecília Sônia Tânia Patrícia Inês César Hélio Célio Nélio Flávio Flávia Otávio Cláudio Cláudia "
+    "Jânio Eugênio Eugênia Armênio Virgílio Emílio Emília Basílio Dionísio Anísio Aluísio Maurício Fábio Fabrício Inácio Horácio Bonifácio Lúcio Márcio Márcia "
+    "Tarcísio Sérgio Álvaro Álvares Bárbara Félix Moisés Jerônimo Gerônimo Lázaro Leônidas Leôncio Plácido Plínio Tomé Thomé Isaías Nazaré Josué Noé Salomé "
+    "Rogério Silvério Vitória Glória Osório Honório Gregório Vitório Mário Hilário Januário Célia Lídia Amélia Natália Júnior Vinícius Antártica "
+    "petróleo açúcar açaí acácia acácias orquídea orquídeas camélia camélias hortênsia hortênsias magnólia magnólias lírio lírios ipê ipês jatobá jatobás cajá ingá araçá "
+    "Amazônia Amazônica Bolívia Colômbia Itália Argélia Austrália Áustria Bélgica Grécia Índia Rússia Suécia Suíça México Panamá Canadá Líbano Escócia Polônia "
+    "mártires heróis polícia exército aeronáutica médico médicos pública público agrícola indústria comércio príncipe cônego cônsul córrego várzea "
+    "independência Guimarães Magalhães cemitério território rosário ginásio município colônia São João Capitão Maranhão Conceição Assunção Sebastião Cristóvão Barão estação aviação Japão ação nação").split()}
+NAO_AO = {"AO", "CACAO", "MACAO", "BILBAO", "CURACAO", "NICOLAO", "LAO"}
+
+
+def _acento(p):
+    """Acento de uma palavra que veio sem ele, só quando a terminação não deixa dúvida."""
+    u = p.upper()
+    if u in ACENTOS:
+        return ACENTOS[u]
+    if not u.isascii() or not u.isalpha() or len(u) < 4:
+        return p
+    if u.endswith("OPOLIS"):
+        return u[:-6] + "ÓPOLIS"
+    if re.search(r"[AEIOUNRP]COES$", u):
+        return u[:-4] + "ÇÕES"
+    if re.search(r"[AEIOUNRP]CAO$", u) and len(u) > 5 and u not in NAO_AO:
+        return u[:-3] + "ÇÃO"
+    if u.endswith("AO") and u not in NAO_AO:
+        return u[:-2] + "ÃO"
+    if u.endswith(("ENCIA", "ANCIA")):
+        return u[:-5] + ("ÊNCIA" if u.endswith("ENCIA") else "ÂNCIA")
+    return p
 
 
 def nome_proprio(texto):
@@ -46,7 +75,8 @@ def nome_proprio(texto):
     Não corrige ortografia nem inventa acento: isso é do agente (e do corretor do DSGTools).
     """
     t = unicodedata.normalize("NFC", re.sub(r"\s+", " ", str(texto or "").strip()))
-    if not t or t.upper() in {"NULL", "NONE", "SEM NOME", "S/N", "SN", "NÃO IDENTIFICADO"}:
+    t = re.sub(rf"\b(BR|(?:(?<=rodovia )|(?<=estrada )|^)(?:{'|'.join(UFS)}))[ \-]?(\d{{3}})\b", lambda m: f"{m[1]}-{m[2]}".upper(), t, flags=re.I)  # "Rodovia Br 163" -> "Rodovia BR-163"
+    if not t or t.upper() in {"NULL", "NONE", "S/N", "SN", "NÃO IDENTIFICADO"} or re.search(r"\bSEM (DENOMINA|NOME\b)", t.upper()):
         return None
     todo_igual = t == t.upper() or t == t.lower()
     saida = []
@@ -63,16 +93,13 @@ def nome_proprio(texto):
             saida.append(p.lower())
         elif ROMANO.match(p.upper()) and i > 0 and (len(p) > 1 or p == "I" or p.upper() in "VX"):
             saida.append(p.upper())
-        elif re.search(r"\d", p):
-            saida.append(p)
+        elif re.search(r"\d", p) or p.upper() in {"NS", "EW", "NE", "NW", "SE", "SW"} and re.match(r"\d", (partes + [""])[i + 1]):  # "Rua NS 5"
+            saida.append(p.upper() if p.isalpha() or re.match(r"[A-Za-z]{2}-\d{3}$", p) else p)
         elif todo_igual or p == p.lower():
             saida.append("-".join(x[:1].upper() + x[1:].lower() if x.lower() not in MINUSCULAS else x.lower() for x in p.split("-")))
         else:
             saida.append(p)
     return " ".join(saida)
-
-
-UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split()
 
 
 def siglas(texto):
@@ -115,7 +142,7 @@ def sem_acento(texto):
 
 def com_acento(texto):
     """Nome das faces do IBGE, que vem em maiúsculas e sem acento: devolve o acento das palavras em que ele é certo."""
-    return " ".join(ACENTOS.get(p.upper(), p) for p in str(texto or "").split())
+    return " ".join(_acento(p) for p in str(texto or "").split())
 
 
 def das_etiquetas(tags, modelo, fonte):

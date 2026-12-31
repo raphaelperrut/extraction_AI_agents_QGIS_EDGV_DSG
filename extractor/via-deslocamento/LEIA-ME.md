@@ -1,8 +1,21 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.4.1, 29/12/2026. Em teste.
+Versão 0.5.0, 31/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+
+## Dois métodos
+
+| | Área urbana ou mista | Área rural |
+|---|---|---|
+| **Padrão** | o modelo desenha e preenche | o modelo marca pontos e o programa traça, com nome, sigla e jurisdição do IBGE |
+| **Completo** (opcional) | o modelo desenha e preenche | o modelo desenha e preenche |
+
+O padrão gasta menos no rural. O completo gasta mais e serve para a área em que só o desenho do modelo dá a qualidade pedida; peça "método completo" ao agente.
+
+- **Rural ou urbana:** sai dos endereços do Censo 2022 (CNEFE), sem gastar tokens. A área é dividida em quadrículas de uns 500 m; a parte com mais de 200 endereços por km² decide: abaixo de 5% é rural, de 5 a 25% mista, acima urbana. Os limites são escolha nossa.
+- **Traçado rural:** o programa procura na imagem o que tem cara de via e liga os pontos marcados pelo caminho de menor custo. Os trajetos de GPS dos recenseadores do IBGE ajudam. O modelo vê o resultado uma vez e corrige.
+- **Lavoura e pasto:** carreador e trilha ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
 
 ## Imagem e fontes
 
@@ -21,7 +34,7 @@ Como o pacote garante isso:
 - Feição de outra subfase não é alterada: o problema aparece no relatório.
 - Sem o DSGTools instalado, o relatório avisa que a conferência não foi feita.
 
-As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo próprio agente. As faces dizem o nome das ruas, mas são lados de quadra: o eixo é calculado e levado à imagem.
+As Faces de Logradouros 2022 e a BC250 2025, os endereços do Censo 2022 e os trajetos dos recenseadores, do IBGE, são baixados pelo próprio agente. As faces dizem o nome das ruas, mas são lados de quadra: o eixo é calculado e levado à imagem.
 
 ## Conteúdo
 
@@ -31,11 +44,13 @@ As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo própri
 | `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
 | `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `blocos.py` | divide a área em blocos e junta os bancos |
-| `estilos/` | simbologia da EDGV Topo para a cópia de inspeção |
+| `rural.py`, `rural.bat` | classificam os blocos e fazem os rurais, em paralelo |
+| `rural_marcar.md`, `rural_atributos.md` | as perguntas feitas ao modelo no rural |
+| `estilos/` | simbologia da EDGV Topo, usada só com `ver --estilo-dsg` |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas) e `teste_rural.py` (área rural pelos pontos). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
@@ -51,11 +66,21 @@ O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS 
 
 > Use o agente via-deslocamento sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1.
 
-> Use o agente via-deslocamento em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), só os blocos A01-1, A01-3, B02-1 e B02-3, 2 ao mesmo tempo. Junte no fim e abra o banco para eu ver.
+> Use o agente via-deslocamento em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), só os blocos A01-1, A01-3, B02-1 e B02-3, 4 ao mesmo tempo. Junte no fim e abra o banco para eu ver.
 
-Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 4, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
+> Use o agente via-deslocamento, **método completo**, em blocos, com o plano C:\trabalho\plano.
 
-Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a imagem ao fundo, com a simbologia da EDGV; repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
+Os blocos rurais também rodam direto no Prompt de Comando, com a conta do Claude ligada:
+
+```
+sem_janela.bat blocos criar --plano C:\trabalho\plano --grade C:\trabalho\grade.gpkg --campo nome --escala 50000 --simultaneos 4 --imagem C:\trabalho\mosaico.tif
+rural.bat classificar --plano C:\trabalho\plano
+rural.bat rodar --plano C:\trabalho\plano --teto 15
+```
+
+Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 12, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a imagem ao fundo e linhas finas, uma cor por tipo (`--estilo-dsg` usa a simbologia da EDGV); repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
 
 > Use o agente via-deslocamento como corretor: resolva as flags abertas do revisor.
 
@@ -108,6 +133,34 @@ Estes números são das versões 0.1.x e 0.2.0, que **aproveitavam a geometria d
 | Workflow do DSGTools | 0 | 2, no viaduto (falso positivo) | só cruzamentos sobre túneis (falso positivo) |
 
 Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
+
+### Versão 0.5.0, método rural
+
+Mosaico de satélite de 4,8 m em Campo Grande/MS, 1:50.000, blocos de 16 km², QGIS 4.4.1 em Linux. Oito blocos do começo ao fim, com o Claude Sonnet marcando os pontos:
+
+- os oito gravaram sem erro de validação e sem pendência nas rotinas do DSGTools, em cerca de 2 a 3 minutos cada;
+- em seis deles havia uma extração anterior pelo mesmo método, que ainda aceitava trilhas. A versão nova confirma o que desenhou (91 a 99% a até 25 m) e cobre de 60 a 93% da anterior. A diferença é, em boa parte, trilha de pasto e beira de mata, que agora ficam de fora;
+- as linhas de dois blocos vizinhos se emendaram na divisa.
+
+Gasto medido no protótipo deste método, com o Claude Code no Windows, em 12 blocos com geometria e atributos: 53 mil tokens e US$ 0,21 por bloco. O agente 0.4.1, com o modelo desenhando, gastou US$ 0,53 por bloco em 40 blocos rurais. **O gasto da 0.5.0 ainda não foi medido.**
+
+## Novidades da 0.5.0
+
+- **Método por área**, descrito em "Dois métodos": `escolher_metodo()`, `rural_marcar()`, `rural_tracar()`, `rural_atributos()`; `rural.bat` para os blocos.
+- Trilha de lavoura e de pasto fora.
+- Rodovia asfaltada que a BC250 não tem vira dúvida para o revisor, em vez de ficar sem sigla em silêncio.
+- Via com nome de rua que veio como estrada passa a arruamento.
+- Linha em cima de ferrovia da BC250 é apontada.
+- Mais acentos repostos nos nomes, e "Rodovia Br 163" vira "Rodovia BR-163".
+
+## Novidades da 0.4.2
+
+- **Inspeção com traço simples.** `ver` mostra linhas finas, uma cor por tipo. A simbologia da EDGV só entra com `--estilo-dsg`.
+- **Até 12 blocos ao mesmo tempo** (padrão 4), sempre com a conferência da memória livre e nunca vizinhos. `blocos criar --imagem` guarda a imagem no plano, e `--insumo banco.gpkg` recorta para cada bloco as camadas de outras subfases.
+- **Junção.** Avisa quando a mesma rodovia ou rua muda de revestimento, faixas, pistas ou jurisdição de um bloco para outro. Une também áreas iguais cortadas na divisa.
+- **Divisa.** Com vizinho pronto, `casar_divisa()` passa a ser exigido antes de gravar; as pontas sem par vão para o revisor.
+- Concessionária que nenhuma fonte informou não impede mais a gravação: vai para o revisor.
+- Pista de pouso saiu do roteiro: é da planimetria.
 
 ## Novidades da 0.4.1
 
@@ -166,6 +219,8 @@ Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_bl
 - Imagens montadas sem quadros em branco quando a rede falha.
 
 ## Limites
+
+- Método rural: testado só em 1:50.000, com um mosaico, em uma região, e ainda não no Windows. Não procura ponte, viaduto, túnel nem os demais transportes, e o relatório avisa. Caminho pela beira da mata e asfalto entre árvores são onde ele mais falha. Em bairro denso o traçado sai ruim, por isso a área mista fica com o modelo.
 
 - Duto enterrado depende de fonte oficial, carta ou operador. Os dados da ANP e da ANAC precisam ser baixados e abertos no QGIS; `usar_fonte` só foi testada com camadas simuladas.
 - Carta antiga e DNIT ainda não foram usados como fonte em área real: a ordem de prioridade foi conferida com dados simulados.
