@@ -35,7 +35,7 @@ Ids `T1`, `T2`...; `v.lista_transportes()` mostra.
 |---|---|
 | `infra_trecho_duto_l` | água (301), oleoduto (302), gasoduto (308; na 2.0, 311 e 312), esgoto, minério, correia transportadora |
 | `infra_travessia_hidroviaria_*`, `infra_trecho_hidroviario_l` | balsa, bote, hidrovia |
-| `infra_pista_pouso_*` | é da planimetria; aqui só para corrigir flag |
+| `infra_pista_pouso_*` | pista, heliponto |
 | `infra_mobilidade_urbana_l` | calçadão |
 | `infra_elemento_infraestrutura_*` | passarela, teleférico, funicular, atracadouro, eclusa |
 

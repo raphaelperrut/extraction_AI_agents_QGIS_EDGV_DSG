@@ -11,7 +11,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
 | **Orquestrador** (todas, pela fila do SAP) | [0.3.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.3.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
-| Via de deslocamento | [0.4.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.2, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.4.1, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.1, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.4.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.4.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.3.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.3.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.6.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.6.0, em teste](reviewer/area-edificada/LEIA-ME.md) |

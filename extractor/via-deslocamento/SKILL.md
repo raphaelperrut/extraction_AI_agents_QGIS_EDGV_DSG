@@ -56,7 +56,7 @@ Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** car
 - os números roxos são lugares onde o IBGE ou o OpenStreetMap têm via e a rede não. É só um ponto para olhar: se a imagem mostra a via, desenhe pela imagem; se não mostra, siga. `v.osm_perto((px, py), vista="varredura_1")` diz o que o OpenStreetMap sabe dela;
 - no painel `pontas`, use `v.prolongar([nós])` onde a via continua até a outra e `v.ponta_certa([nós])` onde ela acaba mesmo.
 
-**6. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Em caminho carroçável a regra oficial fixa terra, 1 faixa e 1 pista. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
+**6. Atributos.** Nomes: `v.atributos_da_fonte("IBGE faces de logradouros 2022", "oficial: IBGE Faces de Logradouros 2022", {"nome": ["NM_TIP_LOG", "NM_TIT_LOG", "NM_LOG"]})`. `v.ver_faixas()` mostra ampliadas só rodovias, avenidas e vias com canteiro. Grave com `v.atribuir(ids ou "Avenida Tal", nr_faixas="4", nr_pistas="2", canteiro_divisorio=1)`, dividindo antes (`v.dividir`) onde a via muda. No fim, `v.atribuir("resto", revestimento=..., nr_faixas=..., nr_pistas="1", canteiro_divisorio=2)` preenche o que a janela mostrou e ainda está no padrão.
 
 | Atributo | Valores |
 |---|---|
@@ -66,11 +66,11 @@ Entra toda via que se vê e cabe na escala, mesmo sem fonte. **Não entra:** car
 | nr_pistas, canteiro_divisorio | 2 pistas com separação física: canteiro 1; senão 2 |
 | jurisdicao, administracao, trafego, sigla | regra oficial; só mexa em rodovia (veja `referencia.md`) |
 
-**7. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`. Pista de pouso é da planimetria.
+**7. Obras e demais transportes.** Viu viaduto, túnel, duto, balsa, pista de pouso, calçadão, passarela ou teleférico? Siga `referencia.md`. Não viu e a BC250 não tem: `v.transportes_procurados("imagem e BC250")`.
 
-**8. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (obrigatório: em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
+**8. Fechar.** `v.casar_divisa()` se houver blocos vizinhos prontos (em `sem_par`, prolongue a linha se a via continua). `v.podar(manter=[...])` tira ponta solta menor que 10 mm (250 m; 500 m em 1:50.000), menos a que toca a borda; mantenha o único acesso a uma localidade. `v.finalizar_geometria()` une, simplifica e tira ligação curta que forma triângulo ilegível.
 
 **9. Gravar.** `v.gravar(salvar=True)` valida, grava, roda as duas rotinas do DSGTools e corrige. Se vier `erro`, resolva o que está em `pendencias` (janela não aberta, varredura, pontas a decidir, erro de validação) e repita. `dsgtools.sobrou`: `redesenhar` e gravar de novo. `para_o_revisor` é recado, não pendência: não tente zerar.
 
 **10. Responder** em até 8 linhas: vias e quilômetros, erros que ficaram, DSGTools antes e depois, `para_o_revisor`, dúvidas e o caminho do banco. O detalhe está em `relatorio.md`; não o leia nem o resuma.
-Para o operador ver o banco: `sem_janela.bat ver --pasta <trabalho>\sessao` abre no QGIS uma cópia só de leitura, em traço simples (`--estilo-dsg` usa a simbologia da EDGV); repetir atualiza a cópia.
+Para o operador ver o banco: `sem_janela.bat ver --pasta <trabalho>\sessao` abre no QGIS uma cópia só de leitura, com estilo; repetir atualiza a cópia.
