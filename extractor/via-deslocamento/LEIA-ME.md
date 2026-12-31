@@ -1,8 +1,8 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.4.2, 31/12/2026. Em teste.
+Versão 0.4.1, 29/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
+Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, pistas de pouso, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
 ## Imagem e fontes
 
@@ -31,7 +31,7 @@ As Faces de Logradouros 2022 e a BC250 2025, do IBGE, são baixadas pelo própri
 | `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
 | `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `blocos.py` | divide a área em blocos e junta os bancos |
-| `estilos/` | simbologia da EDGV Topo, usada só com `ver --estilo-dsg` |
+| `estilos/` | simbologia da EDGV Topo para a cópia de inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
@@ -51,11 +51,11 @@ O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS 
 
 > Use o agente via-deslocamento sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1.
 
-> Use o agente via-deslocamento em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), só os blocos A01-1, A01-3, B02-1 e B02-3, 4 ao mesmo tempo. Junte no fim e abra o banco para eu ver.
+> Use o agente via-deslocamento em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), só os blocos A01-1, A01-3, B02-1 e B02-3, 2 ao mesmo tempo. Junte no fim e abra o banco para eu ver.
 
-Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 12, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
+Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 4, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
 
-Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a imagem ao fundo e linhas finas, uma cor por tipo (`--estilo-dsg` usa a simbologia da EDGV); repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura, com a imagem ao fundo, com a simbologia da EDGV; repetir o comando atualiza a cópia (F5 no QGIS), sem duplicar camadas. Antes da primeira gravação da sessão em cada banco, uma cópia dele vai para `copias/`, na pasta da sessão.
 
 > Use o agente via-deslocamento como corretor: resolva as flags abertas do revisor.
 
@@ -108,15 +108,6 @@ Estes números são das versões 0.1.x e 0.2.0, que **aproveitavam a geometria d
 | Workflow do DSGTools | 0 | 2, no viaduto (falso positivo) | só cruzamentos sobre túneis (falso positivo) |
 
 Rodaram 16 das 18 etapas de identificação do workflow; as duas de ortografia exigem baixar o dicionário no menu do DSGTools.
-
-## Novidades da 0.4.2
-
-- **Inspeção com traço simples.** `ver` mostra linhas finas, uma cor por tipo. A simbologia da EDGV só entra com `--estilo-dsg`.
-- **Até 12 blocos ao mesmo tempo** (padrão 4), sempre com a conferência da memória livre e nunca vizinhos. `blocos criar --imagem` guarda a imagem no plano, e `--insumo banco.gpkg` recorta para cada bloco as camadas de outras subfases.
-- **Junção.** Avisa quando a mesma rodovia ou rua muda de revestimento, faixas, pistas ou jurisdição de um bloco para outro. Une também áreas iguais cortadas na divisa.
-- **Divisa.** Com vizinho pronto, `casar_divisa()` passa a ser exigido antes de gravar; as pontas sem par vão para o revisor.
-- Concessionária que nenhuma fonte informou não impede mais a gravação: vai para o revisor.
-- Pista de pouso saiu do roteiro: é da planimetria.
 
 ## Novidades da 0.4.1
 
