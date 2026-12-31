@@ -80,7 +80,7 @@ Rodovia (tipo 2) asfaltada sem sigla na BC250 e linha em cima de ferrovia viram 
 
 Você marca pontos; o programa traça, põe nomes e siglas, casa a divisa, valida e corrige. São três perguntas:
 1. `v.rural_marcar()` devolve `leia` (um `pedido_1.txt`) e as figuras. Leia o pedido e abra os quadros de uma vez. Responda com o JSON pedido em `v.rural_tracar(resposta)`.
-2. Volta o traçado (`pedido_2.txt`, quadros `tracado_*`): corrija os pontos uma única vez e chame `v.rural_tracar(resposta)` de novo.
+2. Volta o traçado (`pedido_2.txt`, quadros `tracado_*`), com os lugares onde o OpenStreetMap tem via e a rede não, só para olhar na imagem: corrija os pontos uma única vez e chame `v.rural_tracar(resposta)` de novo.
 3. Voltam as vias numeradas (`pedido_3.txt`, quadros `atributos_*`): responda em `v.rural_atributos(resposta)` e feche com `v.gravar(salvar=True)`.
 
 Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura, pasto, mata ou entre talhões só entra se leva a uma sede, liga duas vias ou tem trajeto de GPS do IBGE. Não abra janelas nem varra. Se o resultado sair visivelmente ruim, diga ao operador que essa área pede o método completo; não refaça por conta própria.

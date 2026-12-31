@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.5.2, 31/12/2026. Em teste.
+Versão 0.5.3, 31/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -148,12 +148,17 @@ No Windows (QGIS 4.2.3), a 0.5.1 fez outros quatro blocos rurais em 3 minutos, s
 
 | Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5) |
 |---|---|---|
-| Rural, tokens | 1,7 a 2 milhões | 56 mil |
-| Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
+| Rural, tokens | 1,7 a 2 milhões | 61 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,25 |
 | Urbana, tokens | cerca de 35 milhões | cerca de 35 milhões |
 | Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
 
-Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 4 blocos. Urbana: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Quase tudo são tokens lidos do cache, mais baratos.
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Quase tudo são tokens lidos do cache, mais baratos.
+
+## Novidades da 0.5.3
+
+- **Área rural com consulta ao OpenStreetMap.** Na segunda olhada, o modelo recebe os lugares onde o OpenStreetMap tem via e a rede não (só o ponto, a extensão e a classe), e nos atributos a classe e a superfície que ele dá, para desempatar dúvida. A linha dele não entra na rede nem nas figuras. Sem resposta do servidor, o trabalho segue sem a consulta.
+- Bloco rural cujo banco não pôde ser criado volta para a fila, e repetir `rural.bat rodar` refaz os que falharam.
 
 ## Novidades da 0.5.2
 

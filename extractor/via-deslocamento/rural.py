@@ -174,7 +174,10 @@ class Bloco:
             raise RuntimeError("a sessão não abriu: " + " ".join(t.split())[-300:])
         feito = False
         try:
-            self.passo("v.criar_banco(%r)" % gpkg, f"from via_dsg import Via\nv = Via({self.tarefa!r}, escala={self.d['escala']})")
+            try:
+                self.passo("v.criar_banco(%r)" % gpkg, f"from via_dsg import Via\nv = Via({self.tarefa!r}, escala={self.d['escala']})")
+            except RuntimeError as x:                      # arquivo preso por um instante, no Windows; ainda não gastou nada
+                raise Depois(f"o banco não foi criado: {x}")
             r = self.passo(f'v.definir(imagem={self.d["imagem"][0]!r}, destino="infra_via_deslocamento_l", area="area_do_bloco")')
             if "erro" in r:
                 raise Pare(r["erro"])                      # imagem que não serve não serve para nenhum bloco
@@ -195,7 +198,7 @@ class Bloco:
         finally:
             _chama("fechar", "--pasta", self.sessao, *([] if feito else ["--descartar"]))
             _grava(os.path.join(self.pasta, "uso.json"), dict(self.resumo(), min=round((time.time() - t0) / 60, 1)))
-        r = dict(vias=g["vias"], km=a["km"], trilhas_tiradas=a["trilhas"]["tiradas"], duvidas=g["para_o_revisor"].get("duvidas", 0), pendencias=g["pendencias"], dsgtools_sobrou=len((g.get("dsgtools") or {}).get("sobrou") or []),
+        r = dict(vias=g["vias"], km=a["km"], trilhas_tiradas=a["trilhas"]["tiradas"], osm=a.get("osm"), duvidas=g["para_o_revisor"].get("duvidas", 0), pendencias=g["pendencias"], dsgtools_sobrou=len((g.get("dsgtools") or {}).get("sobrou") or []),
                  divisa=a["divisa"], **self.resumo(), min=round((time.time() - t0) / 60, 1))
         _grava(os.path.join(self.pasta, "rural.json"), r)
         return r
@@ -231,6 +234,17 @@ def _reserva(plano, so):
     return n, d, len(fila)
 
 
+def _refaz(plano, so):
+    """Bloco rural que falhou volta para a fila quando o comando é repetido. O que não tem nenhuma via fica como está."""
+    with blocos._vez(plano):
+        d = blocos._le(plano)
+        l = [n for n, b in d["blocos"].items() if b["situacao"] == "falhou" and b.get("classe") == "rural" and b.get("motivo") != "sem feição" and (not so or n in so)]
+        for n in l:
+            d["blocos"][n]["situacao"] = "rural"
+        if l:
+            blocos._grava(plano, d)
+
+
 def _situa(plano, nome, situacao, **mais):
     with blocos._vez(plano):
         d = blocos._le(plano)
@@ -251,6 +265,8 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
         return 1
     blocos._qgis()
     so, motivo, seguidos, gasto, feitos, ruins, vivos, t0 = set(so or ()), None, 0, 0.0, 0, [], {}, time.time()
+    if d["metodo"] == "padrao":
+        _refaz(plano, so)
     print(f"{_reserva_conta(plano, so)} blocos rurais a fazer, até {d['simultaneos']} ao mesmo tempo, nunca vizinhos.", flush=True)
     with concurrent.futures.ThreadPoolExecutor(12) as ex:
         while True:
@@ -297,7 +313,7 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
     if motivo:
         print("PAROU:", motivo)
     if ruins or motivo:
-        print("Repita o comando para continuar; os prontos não se refazem. Os que falharam: blocos situacao.")
+        print("Repita o comando para continuar; os prontos não se refazem. Os que falharam entram de novo.")
     resumo(plano)
     return 1 if motivo else 0
 
