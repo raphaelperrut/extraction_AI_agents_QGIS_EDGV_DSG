@@ -37,6 +37,13 @@ class Depois(Exception):
     """O bloco volta para a fila: não foi culpa dele."""
 
 
+def _claude():
+    """(comando claude, PATH de antes do QGIS). No Windows o python-qgis.bat troca o PATH, e rural.bat guarda o original em VIA_PATH."""
+    casa, caminho = os.path.expanduser("~"), os.environ.get("VIA_PATH") or os.environ.get("PATH", "")
+    extra = [os.path.join(casa, ".local", "bin"), os.path.join(os.environ.get("APPDATA") or casa, "npm")]
+    return shutil.which("claude", path=os.pathsep.join([caminho] + extra)), caminho
+
+
 # ============================================================ classificação
 def classificar(plano, metodo="padrao"):
     """Baixa o que é do IBGE uma vez para todos e separa os blocos rurais."""
@@ -91,10 +98,11 @@ def classificar(plano, metodo="padrao"):
 # ============================================================== um bloco
 def perguntar(pedido, pasta, modelo, teto):
     """Uma pergunta ao claude, que só pode ler as figuras. Devolve (resposta, uso)."""
-    exe = shutil.which("claude")
+    exe, caminho = _claude()
     if not exe:
         raise Pare("comando claude não encontrado")
-    t0, amb = time.time(), {k: x for k, x in os.environ.items() if not k.startswith(("CLAUDECODE", "PYTHON", "PROJ_", "GDAL_"))}
+    t0, amb = time.time(), {k: x for k, x in os.environ.items() if not k.startswith(("CLAUDECODE", "PYTHON", "PROJ_", "GDAL_")) and k.upper() != "PATH"}
+    amb["PATH"] = caminho
     with open(pedido, encoding="utf-8") as f:
         texto = f.read()
     try:
@@ -238,7 +246,7 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
     if not d.get("imagem"):
         print("O plano não tem a imagem. Crie com: blocos criar ... --imagem mosaico.tif")
         return 1
-    if not shutil.which("claude"):
+    if not _claude()[0]:
         print("Comando claude não encontrado. Sem ele, o agente faz os blocos rurais pelas etapas do SKILL.md.")
         return 1
     blocos._qgis()

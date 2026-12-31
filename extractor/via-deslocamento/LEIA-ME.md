@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.5.0, 31/12/2026. Em teste.
+Versão 0.5.2, 31/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -15,7 +15,7 @@ O padrão gasta menos no rural. O completo gasta mais e serve para a área em qu
 
 - **Rural ou urbana:** sai dos endereços do Censo 2022 (CNEFE), sem gastar tokens. A área é dividida em quadrículas de uns 500 m; a parte com mais de 200 endereços por km² decide: abaixo de 5% é rural, de 5 a 25% mista, acima urbana. Os limites são escolha nossa.
 - **Traçado rural:** o programa procura na imagem o que tem cara de via e liga os pontos marcados pelo caminho de menor custo. Os trajetos de GPS dos recenseadores do IBGE ajudam. O modelo vê o resultado uma vez e corrige.
-- **Lavoura e pasto:** carreador e trilha ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
+- **Lavoura, pasto e mata:** carreador e trilha ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
 
 ## Imagem e fontes
 
@@ -142,7 +142,26 @@ Mosaico de satélite de 4,8 m em Campo Grande/MS, 1:50.000, blocos de 16 km², Q
 - em seis deles havia uma extração anterior pelo mesmo método, que ainda aceitava trilhas. A versão nova confirma o que desenhou (91 a 99% a até 25 m) e cobre de 60 a 93% da anterior. A diferença é, em boa parte, trilha de pasto e beira de mata, que agora ficam de fora;
 - as linhas de dois blocos vizinhos se emendaram na divisa.
 
-Gasto medido no protótipo deste método, com o Claude Code no Windows, em 12 blocos com geometria e atributos: 53 mil tokens e US$ 0,21 por bloco. O agente 0.4.1, com o modelo desenhando, gastou US$ 0,53 por bloco em 40 blocos rurais. **O gasto da 0.5.0 ainda não foi medido.**
+No Windows (QGIS 4.2.3), a 0.5.1 fez outros quatro blocos rurais em 3 minutos, sem erro.
+
+**Gasto**
+
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5) |
+|---|---|---|
+| Rural, tokens | 1,7 a 2 milhões | 56 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
+| Urbana, tokens | cerca de 35 milhões | cerca de 35 milhões |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
+
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 4 blocos. Urbana: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Quase tudo são tokens lidos do cache, mais baratos.
+
+## Novidades da 0.5.2
+
+- Área rural: faixa clara na mata, na beira dela ou entre talhões entra quando liga duas vias ou leva a uma sede. A 0.5.1 deixava muitas de fora: em três blocos refeitos, um passou de 20,7 para 30,0 km e outro de 5,9 para 9,8 km. Trilha de lavoura e de pasto continua fora.
+
+## Novidades da 0.5.1
+
+- `rural.bat` no Windows: `classificar` parava com "No module named 'processing'", e `rodar` não acharia o comando `claude`, porque o Python do QGIS troca o PATH.
 
 ## Novidades da 0.5.0
 
@@ -220,14 +239,14 @@ Teste da 0.4.0: só com dados simulados, em Linux (QGIS 4.4.1). `testes/teste_bl
 
 ## Limites
 
-- Método rural: testado só em 1:50.000, com um mosaico, em uma região, e ainda não no Windows. Não procura ponte, viaduto, túnel nem os demais transportes, e o relatório avisa. Caminho pela beira da mata e asfalto entre árvores são onde ele mais falha. Em bairro denso o traçado sai ruim, por isso a área mista fica com o modelo.
+- Método rural: testado só em 1:50.000, com um mosaico, em uma região. Não procura ponte, viaduto, túnel nem os demais transportes, e o relatório avisa. Asfalto entre árvores é onde ele mais falha. Em bairro denso o traçado sai ruim, por isso a área mista fica com o modelo.
 
 - Duto enterrado depende de fonte oficial, carta ou operador. Os dados da ANP e da ANAC precisam ser baixados e abertos no QGIS; `usar_fonte` só foi testada com camadas simuladas.
 - Carta antiga e DNIT ainda não foram usados como fonte em área real: a ordem de prioridade foi conferida com dados simulados.
 - As Faces de Logradouros do IBGE cobrem bem cidade; em área rural e rodovia quase tudo é desenhado pela imagem. Rua nova pode não ter nome nelas.
 - Balsa, hidrovia, pista de pouso, calçadão e viaduto sobre outra via só foram testados com dados simulados.
 - O traçado dentro do túnel vem de fonte oficial ou é estimado entre os emboques. A diferença entre viaduto sobre vale seco e ponte sobre córrego coberto pela mata pede conferência com a hidrografia.
-- O modo sem janela e os blocos ainda não foram testados no Windows. Falta testar com Codex e com ortoimagem da DSG. Testado só com Claude.
+- Falta testar com Codex e com ortoimagem da DSG. Testado só com Claude.
 - Sem janela, a área "tela" não existe: use uma camada ou as coordenadas.
 - A posição final é tão boa quanto a imagem usada.
 - O ajuste automático ajuda em rua reta e pode piorar alça e curva; por isso o agente confere e redesenha.

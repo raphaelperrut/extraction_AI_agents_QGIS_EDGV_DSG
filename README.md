@@ -11,7 +11,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
 | **Orquestrador** (todas, pela fila do SAP) | [0.3.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.3.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
-| Via de deslocamento | [0.5.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.1, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.5.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.1, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.4.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.4.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.3.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.3.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.6.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.6.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -112,6 +112,17 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 ![Vias extraídas na Serra do Mar, com túneis em vermelho, viadutos em rosa e pontes em azul](docs/figuras/via_executor_mapa_serra.jpg)
 
 ![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
+
+**Gasto.** Desde a 0.5, na área rural o modelo só marca pontos e o programa traça e preenche. Na área urbana o modelo desenha.
+
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5) |
+|---|---|---|
+| Rural, tokens | 1,7 a 2 milhões | 56 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,23 |
+| Urbana, tokens | cerca de 35 milhões | cerca de 35 milhões |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
+
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 4 blocos. Urbana: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Quase tudo são tokens lidos do cache, mais baratos.
 
 **Conferência final com o DSGTools.** Nenhuma geometria inválida. Vértices não compartilhados: nenhum em Campo Grande; em Cubatão, 9 antes e nenhum depois da correção.
 

@@ -7,5 +7,7 @@ if not defined QGIS_PYTHON (
   exit /b 1
 )
 set PYTHONUTF8=1
+rem o python-qgis.bat troca o PATH; o comando claude esta no PATH de antes
+set "VIA_PATH=%PATH%"
 call "%QGIS_PYTHON%" "%~dp0rural.py" %*
 exit /b %ERRORLEVEL%

@@ -5,7 +5,7 @@ Agentes que extraem feições, uma pasta por subfase da EDGV 3.0 Topo. O mesmo a
 | Pasta | Subfase | Situação |
 |---|---|---|
 | [`orquestrador`](orquestrador/LEIA-ME.md) | Todas: recebe a tarefa do SAP e chama o agente da subfase, 1:25.000 e 1:50.000 | 0.3.0, em teste |
-| [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, com viadutos, túneis, dutos e demais transportes, 1:25.000 e 1:50.000 | 0.5.0, em teste |
+| [`via-deslocamento`](via-deslocamento/LEIA-ME.md) | Via de deslocamento, com viadutos, túneis, dutos e demais transportes, 1:25.000 e 1:50.000 | 0.5.2, em teste |
 | [`ferrovia`](ferrovia/LEIA-ME.md) | Ferrovia, com viadutos e túneis, 1:25.000 e 1:50.000 | 0.4.0, em teste |
 | [`hidrografia`](hidrografia/LEIA-ME.md) | Hidrografia e curvas de nível, 1:25.000 e 1:50.000 | 0.3.0, em teste |
 | [`area-edificada`](area-edificada/LEIA-ME.md) | Área edificada, 1:25.000 e 1:50.000 | 0.6.0, em teste |

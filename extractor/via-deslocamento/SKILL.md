@@ -83,7 +83,7 @@ Você marca pontos; o programa traça, põe nomes e siglas, casa a divisa, valid
 2. Volta o traçado (`pedido_2.txt`, quadros `tracado_*`): corrija os pontos uma única vez e chame `v.rural_tracar(resposta)` de novo.
 3. Voltam as vias numeradas (`pedido_3.txt`, quadros `atributos_*`): responda em `v.rural_atributos(resposta)` e feche com `v.gravar(salvar=True)`.
 
-Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura ou pasto só entra se leva a uma sede, liga duas vias ou tem trajeto de GPS do IBGE. Não abra janelas nem varra. Se o resultado sair visivelmente ruim, diga ao operador que essa área pede o método completo; não refaça por conta própria.
+Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura, pasto, mata ou entre talhões só entra se leva a uma sede, liga duas vias ou tem trajeto de GPS do IBGE. Não abra janelas nem varra. Se o resultado sair visivelmente ruim, diga ao operador que essa área pede o método completo; não refaça por conta própria.
 
 ## Responder
 

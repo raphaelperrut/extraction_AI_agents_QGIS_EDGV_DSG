@@ -8,10 +8,11 @@ Amarelo = endereço do IBGE. Laranja = ferrovia do IBGE. Verde = onde termina a 
 O que marcar:
 - toda rodovia, estrada, rua e caminho carroçável visível com 250 m ou mais, e acessos menores que levam a uma sede;
 - via que chega ao limite vermelho vai até ele e passa um pouco; comece nos círculos verdes a via que continua;
-- caminho nítido que cruza a área de um limite a outro, ou que continua uma via já marcada, entra até o fim, mesmo pela beira da mata ou da divisa;
-- caminho dentro de lavoura ou pasto só entra se leva a uma sede, se liga duas vias ou se tem trajeto de GPS em cima.
+- faixa clara e contínua dentro da mata, na beira dela ou entre talhões (reflorestamento, lavoura, pasto) entra se liga duas vias, direto ou por outra faixa assim, ou se leva a uma sede. Siga-a de ponta a ponta, mesmo reta e estreita: na imagem, aceiro e estrada de talhão são iguais, e o que decide é ligar;
+- caminho nítido que cruza a área de um limite a outro, ou que continua uma via já marcada, entra até o fim;
+- caminho tênue em lavoura ou pasto só entra se leva a uma sede, se liga duas vias ou se tem trajeto de GPS em cima.
 
-Não marque: carreador e trilha de lavoura, trilha de gado, risco no pasto que não leva a lugar nenhum, linha de plantio, cerca, aceiro, divisa de talhão, rio, trilho de ferrovia, pista de pouso, pátio de galpão.
+Não marque: carreador e trilha de lavoura ou faixa que acaba sem chegar a via nem a sede, trilha de gado, risco no pasto que não leva a lugar nenhum, linha de plantio, cerca ou divisa sem faixa clara, rio, trilho de ferrovia, pista de pouso, pátio de galpão.
 
 Como marcar:
 - um ponto em cada curva, em cada cruzamento e nas pontas; em reta longa, um ponto a cada 100 a 150 pixels;

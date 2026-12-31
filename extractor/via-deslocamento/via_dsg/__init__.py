@@ -6,5 +6,12 @@ Uso, dentro do Python do QGIS (pelo execute_code do MCP ou pelo console):
     from via_dsg import Via
     v = Via(r"<pasta de trabalho>")
 """
-__version__ = "0.5.0"
+__version__ = "0.5.2"
+import importlib.util
+import os
+import sys
+
+if importlib.util.find_spec("processing") is None:         # no Windows o Python do QGIS não traz a pasta dos complementos do próprio QGIS
+    from qgis.core import QgsApplication
+    sys.path.append(os.path.join(QgsApplication.pkgDataPath(), "python", "plugins"))
 from .agente import Via  # noqa: E402,F401
