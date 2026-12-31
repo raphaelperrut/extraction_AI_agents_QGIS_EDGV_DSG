@@ -44,10 +44,11 @@ def roda(p, modelo):
     t.criar_camadas()
     t.cruzamentos()
     C.resolve_tudo(t)
+    assert t.duvida("O" + list(t.est["ob"])[0], "simulada, confira") == dict(duvidas=1)
     g = t.gravar(mesmo_com_pendencias=True, salvar=True)
     assert g["conferencia"]["ok"], g
     r, v = revisa(tempfile.mkdtemp(), area)
-    assert not v["erros"] and not v["a_confirmar"], [a for a in r.est["ap"] if a["cod"] != "I01"]
+    assert not v["erros"] and v["por_codigo"] == {"Q01 conferir": 1}, [a for a in r.est["ap"] if a["cod"] != "I01"]
     faltou = []
     for i, so in enumerate(RODADAS):
         cop, gab = os.path.join(p, f"erros_{modelo}_{i}.gpkg"), os.path.join(p, f"gabarito_{modelo}_{i}.json")

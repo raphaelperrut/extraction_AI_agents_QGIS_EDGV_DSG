@@ -46,11 +46,12 @@ def roda(p, modelo):
     C.executa(t, area)
     for k in t.est["C"]:
         t.identificar_ponto(k, "monografia", altitude_geometrica="180")
+    assert t.duvida(list(t.est["P"])[0], "simulada, confira") == dict(duvidas=1)
     g = t.gravar(mesmo_com_pendencias=True, salvar=True)
     assert g["conferencia"]["ok"], g
     r, v = revisa(area)
     sobra = [(a["cod"], a["desc"]) for a in r.est["ap"]]
-    assert not v["erros"], sobra
+    assert not v["erros"] and "Q01" in {c for c, _ in sobra}, sobra
     if sobra:
         print(modelo, "a confirmar no banco certo:", sobra)
     fixas, faltou = {"imagem", *(c for c, _ in FONTES), "marcos"}, []

@@ -9,7 +9,7 @@ import re
 import time
 import uuid
 
-from qgis.core import QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsWkbTypes
+from qgis.core import QgsFeature, QgsFeatureRequest, QgsGeometry, QgsPointXY, QgsProject, QgsWkbTypes
 from qgis.PyQt.QtCore import QMetaType
 
 from . import geometria as G
@@ -871,6 +871,9 @@ class VerificacaoFinal(Dsg, Regras):
             pend.append(f"{v['duvidas']} dúvidas sem decisão")
         if por:
             pend.append(f"{por} janelas sem olhar")
+        dv = sum(1 for n in self.est["camadas"] if self._cam(n).fields().indexOf("observacao") >= 0 for f in self._cam(n).getFeatures(QgsFeatureRequest().setFilterExpression("\"observacao\" like '%duvida: %'")))
+        if dv:
+            pend.append(f"{dv} feições ainda com \"duvida: ...\" em observacao: resolva e limpe com atributo(feicao, \"observacao\", None, motivo)")
         if self._de(CURVA) and not self._de(COTADO):
             pend.append("pontos cotados não inseridos")
         if "erro" in (r["dsgtools"] if isinstance(r["dsgtools"], dict) else dict(erro=1)):

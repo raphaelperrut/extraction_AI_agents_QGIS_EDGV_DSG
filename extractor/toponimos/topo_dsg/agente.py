@@ -16,6 +16,7 @@ from . import nomes as N
 from .base import GEO, leia, limpo
 from .comum import CAMADAS, CLASSE, DE_QUEM, SERRA, TIPO, Comum, dec, r1
 from .geometria import insere_vertice, linha, partes_area, poligono, ponto, une
+from .contrato import Contrato
 
 # valor inicial do que só serve à edição da carta
 INICIAL = dict(visivel=1, justificativa_txt=2)
@@ -28,11 +29,20 @@ ROTINAS = {  # as do DSGTools que rodam no fim, sobre o que ficou no banco
 }
 
 
-class Toponimos(Comum):
+class Toponimos(Contrato, Comum):
     """Uma tarefa: uma área e um banco. O estado fica na pasta de trabalho.
 
     Códigos: F é nome dado por uma fonte (IBGE, carta antiga...); T é topônimo aceito, que vai para o banco.
     """
+    TRAVA = ("erros", "nomes_por_decidir", "quadros_da_carta_por_ler", "nenhuma_fonte_lida")
+    GUARDA = ("topo",)
+
+    def _abriu(self, janela):
+        v = self.est["quadros"]["carta" if janela.startswith("C-") else "imagem"]["vistas"]
+        if janela not in v:
+            v[janela] = "aberta"
+            self._guardar()
+
     TRABALHO = ("topo", "prox", "fontes", "nomear", "justificados", "fora", "apaga")
 
     def __init__(self, pasta, escala=None):
@@ -694,8 +704,9 @@ class Toponimos(Comum):
         if not self.est["destino"]:
             return dict(erro="Diga o banco em definir(banco=...) ou use criar_banco().")
         pend = self.pendencias()
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend, exemplos=self.validar(False)["exemplos"][:10])
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev, exemplos=self.validar(False)["exemplos"][:10])
         por = collections.defaultdict(list)
         for x in self.est["topo"].values():
             por[CAMADAS[x["classe"], x["forma"]]].append(x)
@@ -773,12 +784,14 @@ class Toponimos(Comum):
             fim = self.dsgtools()
         except Exception as x:  # um defeito do complemento não pode perder a gravação
             fim = self.est["dsgtools"] = dict(rodou=False, aviso=f"O DSGTools parou: {(str(x).strip().splitlines() or [type(x).__name__])[-1][:300]}")
+        self._poe_duvidas()
         if salvar:
-            for c in list(tocadas.values()) + list(outras.values()):
+            todas = {**{n: self._camada(i) for n, i in self.est["destino"].items()}, **{v["lid"]: self._camada(v["lid"]) for v in self.est["nomear"].values()}}  # inclui o que uma gravação anterior deixou em edição
+            for c in todas.values():
                 if c.isEditable() and not c.commitChanges():
                     return dict(erro=f"Falha ao salvar {c.name()}.", detalhe=c.commitErrors())
         self._guardar("gravar", feicoes={n: len(l) for n, l in por.items()}, salvo=salvar, pendencias=pend)
-        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), **(dict(nao_nomeadas=ocupadas) if ocupadas else {}), salvo=salvar, pendencias=pend, dsgtools=fim, conferencia=self.conferir(), relatorio=self.relatorio()["arquivo"])
+        return dict(feicoes={n: len(l) for n, l in sorted(por.items())}, o_que_mudou=dict(cont), **(dict(nao_nomeadas=ocupadas) if ocupadas else {}), salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=fim, conferencia=self.conferir(), relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]))
 
     def conferir(self):
         """Relê o banco e compara com o trabalho: quantidade, nome vazio, atributos e regras."""
@@ -933,6 +946,7 @@ class Toponimos(Comum):
     # ============================================================= corretor
     def carregar_do_destino(self):
         """Modo corretor: traz do banco os topônimos da área, para corrigir com as mesmas ferramentas. O que você não tocar não muda no banco."""
+        self.est["so_flags"] = True
         if not self.est["destino"] or not self.est["area"]:
             return dict(erro="Defina a área e o banco antes.")
         self._antes()

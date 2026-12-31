@@ -18,12 +18,13 @@ from .base import GEO, leia, limpo
 from .checagens import Checagens
 from .comum import Comum, dec
 from .geometria import comprimento, linha, poligono, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "topo_rev"
 LETRA = dict(llp_localidade_p="L", llp_localidade_a="LA", elemnat_toponimo_fisiografico_natural_p="R", elemnat_toponimo_fisiografico_natural_l="S")
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: L e fid para localidade em ponto, LA para localidade em polígono, R para topônimo fisiográfico em ponto, S para linha de serra. F é nome de fonte.
@@ -235,7 +236,8 @@ class Revisor(Checagens, Comum):
         self._carrega()
         self._novos = []
         self._ch_regras()
-        r = self._entra(self._codigos("G", "T", "A", "N", "P", "S"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "T", "A", "N", "P", "S") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), **r)

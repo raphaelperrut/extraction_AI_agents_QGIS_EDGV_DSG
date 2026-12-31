@@ -149,7 +149,9 @@ assert "fonte_oficial_nao_consultada" in e.gravar()["pendencias"], "gravou sem p
 e.sem_fonte_oficial("área simulada")
 v = e.validar()
 assert v["erros"] == 0, v
+assert e.duvida(list(e.est["ed"])[0], "simulada, confira") == {"duvidas": 1}
 g = e.gravar(salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in e._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 assert g["conferencia"]["ok"] and g["feicoes"] == dict(constr_deposito_p=1, constr_edificacao_a=3, constr_edificacao_p=2), g
 g = e.gravar(salvar=True)
 assert g["o_que_mudou"] == {"sem mudança": 6}, g
@@ -200,7 +202,9 @@ c.gravar(salvar=True, mesmo_com_pendencias=True)
 assert len({z["id"] for z in cam.getFeatures()}) == cam.featureCount() == 3
 z = next(z for z in cam.getFeatures() if z["id"] == c.est["ed"][k]["uid"])
 assert z.geometry().distance(f.geometry()) > 1e-4, "a posição nova não chegou ao banco"
+assert not sum("duvida:" in str(f["observacao"]) for x in c._camadas_gravadas() if x and x.fields().indexOf("observacao") >= 0 for f in x.getFeatures()), "no modo corretor a dúvida antiga sai do banco"
 c.excluir(k, "cópia posta pelo teste")
+assert c.duvida(next(z for z in c.est["ed"] if z != k), "simulada, confira") == {"duvidas": 1}  # o teste do revisor conta com ela
 c.gravar(salvar=True, mesmo_com_pendencias=True)
 assert cam.featureCount() == 2
 assert os.path.exists(c.ver()["arquivo"]) and os.path.exists(c.ver_edificacoes()["arquivo"]) and c.ficha() and os.path.exists(c.relatorio()["arquivo"])

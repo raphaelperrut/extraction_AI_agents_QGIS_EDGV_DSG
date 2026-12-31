@@ -1,6 +1,6 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.4.1, 29/12/2026. Em teste.
+Versão 0.4.2, 31/12/2026. Em teste.
 
 Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -61,6 +61,11 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - Na Topo 2.0, viaduto e túnel são atributo do trecho de via; na 1.4, também feição em `infra_elemento_viario_l`. Ponte, vau, bueiro e passagem em nível são de outro agente, e obra de ferrovia também.
 - Regras de atributação de `dsgoficial/configuracoes_producao` e ângulo mínimo de 10° do workflow do DSGTools.
 - Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°.
+
+## Novidades da 0.4.2
+
+- `ver` abre a cópia de inspeção com linhas finas, uma cor por tipo, e as flags em magenta. A simbologia da EDGV só entra com `--estilo-dsg`.
+- Até 12 sessões ao mesmo tempo no computador, se houver memória.
 
 ## Novidades da 0.4.1
 

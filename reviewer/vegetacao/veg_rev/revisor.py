@@ -20,12 +20,13 @@ from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
 from .comum import TSI, Comum, dec
 from .faces import comprimento, linha, partes_area, partes_linha, poligono, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "veg_rev"
 DELIM, CENTRO, POLIG = "delimitador_vegetacao_l", "centroide_vegetacao_p", "cobter_vegetacao_a"
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: L e fid para delimitador, C e fid para centroide, T e fid para terreno sujeito a inundação. Face é o pedaço do terreno fechado pelas linhas.
@@ -271,7 +272,8 @@ class Revisor(Checagens, Comum):
         self._ch_atributos()
         self._ch_poligonos()
         self._ch_tsi()
-        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P", "T"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "D", "C", "M", "A", "P", "T") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), faces=sum(not x["agua"] for x in self._faces()), poligonos=len(self._pol), **r)

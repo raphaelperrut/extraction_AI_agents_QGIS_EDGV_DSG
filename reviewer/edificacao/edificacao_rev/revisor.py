@@ -20,12 +20,13 @@ from .base import GEO, caixa_texto, leia, limpo
 from .checagens import Checagens
 from .comum import DE_QUEM, ORIGEM, Comum, dec
 from .geometria import comprimento, linha, poligono, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "edificacao_rev"
 LETRA = dict(constr_edificacao_p="P", constr_edificacao_a="A", constr_deposito_p="DP", constr_deposito_a="DA")
 
 
-class Revisor(Checagens, Comum):
+class Revisor(Duvidas, Checagens, Comum):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta.
 
     Código da feição: P e fid para edificação ponto, A para edificação polígono, DP e DA para depósito.
@@ -226,7 +227,8 @@ class Revisor(Checagens, Comum):
         self._ch_geometria()
         self._ch_topologia()
         self._ch_atributos()
-        r = self._entra(self._codigos("G", "M", "L", "T", "A"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "M", "L", "T", "A") | {"Q01"})
         self._feito("regras")
         self._guardar("verificar", **{k: r[k] for k in ("erros", "a_confirmar")})
         return dict(feicoes=len(self.f), **r)
@@ -410,8 +412,8 @@ class Revisor(Checagens, Comum):
         return dict(arquivo=arq, vista=nome, metros_por_pixel=round(lado / px, 3), feicoes=vis if lado < 1500 else len(vis))
 
     def janelas(self, lado=None):
-        """Quadros de 400 m que cobrem a área. Olhe todos."""
-        return super().janelas(lado or self.est.get("lado") or 400.0)
+        """Quadros de 16 mm na carta (400 m em 1:25.000) que cobrem a área. Olhe todos."""
+        return super().janelas(lado or self.est.get("lado") or 0.016 * self.escala)
 
     # ============================================================ gravação
     def _montar(self):

@@ -9,8 +9,9 @@ import uuid
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from osgeo import gdal, osr
-from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry,
+from qgis.core import (QgsApplication, QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsField, QgsGeometry,
                        QgsPointXY, QgsProject, QgsRasterLayer, QgsVectorLayer)
+from qgis.PyQt.QtCore import QMetaType
 app = QgsApplication([], False)
 app.initQgis()
 from ferrovia_rev import Revisor
@@ -216,6 +217,14 @@ assert {"F09", "F04", "F03", "A03"} <= cods, cods
 monta(obras_trocadas)
 cods, g, r = revisa("obras_trocadas")
 assert {"F08", "A07"} <= cods or {"F08", "F09"} <= cods, cods
+# pergunta que o executor deixou na feição: vai para a triagem
+c = monta(lambda l: None)
+d = c.dataProvider()
+d.addAttributes([QgsField("observacao", QMetaType.Type.QString)])
+c.updateFields()
+d.changeAttributeValues({next(c.getFeatures()).id(): {c.fields().indexOf("observacao"): "duvida: simulada, confira"}})
+cods, g, r = revisa("duvida")
+assert [x["desc"] for x in r.est["ap"] if x["cod"] == "Q01"] == ["Dúvida do executor: simulada, confira"], r.est["ap"]
 print("OK")
 sys.stdout.flush()
 os._exit(0)

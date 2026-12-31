@@ -56,8 +56,8 @@ def revisa(nome, banco):
 r, v, w = revisa("rev_certo", os.path.join(D, "banco.gpkg"))
 print("     ", v, w)
 ok("banco certo sem erro de regra", v["erros"] == 0, r.est["ap"])
-ok("regra a confirmar explicada", v["a_confirmar"] == 0, r.est["ap"])
-ok("fontes: só o que o teste do executor recusou ou mudou", {x["cod"] for x in r.est["ap"]} <= {"F01", "F03", "F04"} and all("cita" in x["desc"] for x in r.est["ap"] if x["cod"] == "F04"), r.est["ap"])
+ok("só a pergunta do executor a confirmar", v["por_codigo"] == {"Q01 conferir": 1}, r.est["ap"])
+ok("fontes: só o que o teste do executor recusou ou mudou", {x["cod"] for x in r.est["ap"]} <= {"F01", "F03", "F04", "Q01"} and all("cita" in x["desc"] for x in r.est["ap"] if x["cod"] == "F04"), r.est["ap"])
 ok("tipo da fonte oficial cobrado", any(x["cod"] == "F03" and "IBGE" in x["desc"] for x in r.est["ap"]), r.est["ap"])
 ok("OpenStreetMap e Google não entram", "erro" in r.fontes() and "erro" in r.imagem_google())
 r._novos, velha = [], r.f["L1"]["at"]["observacao"]

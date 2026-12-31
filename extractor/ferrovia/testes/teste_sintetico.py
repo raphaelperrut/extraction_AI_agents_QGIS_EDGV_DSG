@@ -184,7 +184,9 @@ l_.CreateFeature(g_)
 o_ = l_ = g_ = None
 rua = QgsVectorLayer(os.path.join(D, "b.gpkg") + "|layername=infra_via_deslocamento_l", "infra_via_deslocamento_l", "ogr")
 PROJ.addMapLayer(rua)
+assert v.duvida(list(v.rede.arestas)[0], "simulada, confira") == {"duvidas": 1}
 g = v.gravar(mesmo_com_pendencias=True, salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in v._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 dst = v._camada("infra_ferrovia_l")
 assert g["salvo"] and g["vias"] == len(R) >= 5 and not dst.isEditable(), g
 tipos = {f["tipo_elemento_viario"]: f for f in dst.getFeatures()}

@@ -112,6 +112,13 @@ r, v = revisa(q, os.path.join(D, "revisao_quadra"))
 assert v["erros"] == 0 and v["centroide"] == "um por quadra", v
 print("um centroide por quadra")
 um_por_vez(q, 12)
+# pergunta que o executor deixou na feição: vai para a triagem
+duv = os.path.join(D, "com_duvida.gpkg")
+shutil.copy(os.path.join(D, "banco.gpkg"), duv)
+c = QgsVectorLayer(f"{duv}|layername=delimitador_area_edificada_l", "x", "ogr")
+assert c.startEditing() and c.changeAttributeValue(next(c.getFeatures()).id(), c.fields().indexOf("observacao"), "duvida: simulada, confira") and c.commitChanges()
+r, v = revisa(duv, os.path.join(D, "revisao_duvida"), False)[:2]
+assert [x["desc"].endswith(": simulada, confira") for x in r.est["ap"] if x["cod"] == "Q01"] == [True], r.est["ap"]
 print("Teste concluído sem erro.")
 sys.stdout.flush()
 os._exit(0)

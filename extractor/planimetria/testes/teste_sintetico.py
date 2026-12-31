@@ -211,10 +211,12 @@ if DSG:
 # 5. gravar só com tudo respondido; regravar não mexe
 v = e.validar()
 assert v["erros"] == 0, v
-assert "grupos_sem_resposta" in e.gravar()["pendencias"]
+assert "grupos_sem_resposta" in e.gravar()["para_o_revisor"]
 e.declarar(e._sem_resposta(), "terreno simulado")
 e.marcar_vista(list(e.janelas()["centros"]))
+assert e.duvida(list(e.est["fe"])[0], "simulada, confira") == {"duvidas": 1}
 g = e.gravar(salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in e._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 assert g["conferencia"]["ok"], g
 print("DSGTools:", g["dsgtools"])
 if DSG:

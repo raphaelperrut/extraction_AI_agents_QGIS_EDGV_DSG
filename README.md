@@ -1,6 +1,6 @@
 # Agentes de IA para extração de feições (EDGV 3.0 Topo)
 
-Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA se conecta ao QGIS por MCP (Model Context Protocol), olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS. Não há treinamento de modelo nem segmentação por deep learning.
+Agentes de IA que extraem e revisam feições cartográficas no QGIS, na modelagem EDGV 3.0 Topo. A IA olha a imagem e os vetores e edita as camadas com as ferramentas do QGIS, no Python dele, sem abrir janela, ou no QGIS aberto, por MCP (Model Context Protocol). Não há treinamento de modelo nem segmentação por deep learning.
 
 > **Em desenvolvimento.** Os agentes de via de deslocamento, de ferrovia, de hidrografia, de área edificada, de vegetação, de edificação, de interseção de hidrografia com transporte, de topônimos, de planimetria, de limites e de verificação final e os dois orquestradores estão em teste. Este é um projeto pessoal, não um produto oficial da DSG, e o resultado dos agentes precisa da conferência de um operador.
 
@@ -10,24 +10,26 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
-| **Orquestrador** (todas, pela fila do SAP) | [0.2.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.2.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
-| Via de deslocamento | [0.4.1, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.1, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
-| Ferrovia | [0.3.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.3.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
-| Hidrografia | [0.2.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.2.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
-| Área edificada | [0.5.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.5.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
-| Vegetação | [0.4.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.4.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
-| Edificação | [0.2.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.2.0, em teste](reviewer/edificacao/LEIA-ME.md) |
-| Interseção de hidrografia com transporte | [0.2.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.2.0, em teste](reviewer/intersecao/LEIA-ME.md) |
-| Topônimos | [0.2.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.2.0, em teste](reviewer/toponimos/LEIA-ME.md) |
-| Planimetria | [0.2.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.2.0, em teste](reviewer/planimetria/LEIA-ME.md) |
-| Limite especial e legal, com área sem dados | [0.2.0, em teste](extractor/limites/LEIA-ME.md) | [0.2.0, em teste](reviewer/limites/LEIA-ME.md) |
-| Verificação final, com todas as camadas | [0.1.0, em teste](extractor/verificacao-final/LEIA-ME.md) | [0.1.0, em teste](reviewer/verificacao-final/LEIA-ME.md) |
+| **Orquestrador** (todas, pela fila do SAP) | [0.3.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.3.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
+| Via de deslocamento | [0.4.2, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.2, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Ferrovia | [0.4.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.4.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
+| Hidrografia | [0.3.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.3.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
+| Área edificada | [0.6.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.6.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
+| Vegetação | [0.5.0, em teste](extractor/vegetacao/LEIA-ME.md) | [0.5.0, em teste](reviewer/vegetacao/LEIA-ME.md) |
+| Edificação | [0.3.0, em teste](extractor/edificacao/LEIA-ME.md) | [0.3.0, em teste](reviewer/edificacao/LEIA-ME.md) |
+| Interseção de hidrografia com transporte | [0.3.0, em teste](extractor/intersecao/LEIA-ME.md) | [0.3.0, em teste](reviewer/intersecao/LEIA-ME.md) |
+| Topônimos | [0.3.0, em teste](extractor/toponimos/LEIA-ME.md) | [0.3.0, em teste](reviewer/toponimos/LEIA-ME.md) |
+| Planimetria | [0.3.0, em teste](extractor/planimetria/LEIA-ME.md) | [0.3.0, em teste](reviewer/planimetria/LEIA-ME.md) |
+| Limite especial e legal, com área sem dados | [0.3.0, em teste](extractor/limites/LEIA-ME.md) | [0.3.0, em teste](reviewer/limites/LEIA-ME.md) |
+| Verificação final, com todas as camadas | [0.2.0, em teste](extractor/verificacao-final/LEIA-ME.md) | [0.2.0, em teste](reviewer/verificacao-final/LEIA-ME.md) |
+
+Os agentes trabalham em 1:25.000 ou 1:50.000. Áreas grandes podem ser divididas em blocos, extraídos em paralelo e nunca vizinhos ao mesmo tempo.
 
 As demais subfases entram na tabela quando o trabalho nelas começar.
 
 ## Como os agentes se dividem
 
-1. **Executor** (`extractor`): desenha as feições sobre a imagem, com apoio das fontes disponíveis, e preenche os atributos.
+1. **Executor** (`extractor`): desenha as feições sobre a imagem, com apoio das fontes disponíveis, e preenche os atributos. Não revisa o próprio trabalho: as dúvidas ficam escritas para o revisor.
 2. **Revisor** (`reviewer`): confere o trabalho e marca os erros em uma camada auxiliar, sem corrigir as feições.
 3. **Corretor** (`extractor`): o agente que extraiu volta ao trabalho e corrige os erros marcados.
 
@@ -620,15 +622,15 @@ Baixe o zip do agente na [página de versões](https://github.com/raphaelperrut/
 
 ## Do que você vai precisar
 
-- QGIS com um servidor MCP ativo. Os agentes foram testados no QGIS 4.2.3 em Linux, com Claude; os de edificação e de planimetria, no 4.4.1. Só o executor de via de deslocamento já rodou pelo complemento QGIS MCP. Nenhum foi testado no Windows, com Codex nem com ortoimagem da DSG.
-- Um cliente de IA que aceite MCP e enxergue imagens, como Claude ou Codex.
+- QGIS 4 com o DSGTools. Os agentes rodam no Python do QGIS, sem abrir janela; o servidor MCP é opcional (os orquestradores precisam dele). Testados no QGIS 4.2.3 e no 4.4.1 em Linux, com Claude. No Windows, só o de via de deslocamento já extraiu área real, por MCP e sem janela. Nenhum foi testado com Codex nem com ortoimagem da DSG.
+- Um cliente de IA que rode comandos no computador e enxergue imagens, como Claude ou Codex.
 - Um banco ou arquivo com a estrutura da EDGV 3.0 Topo. As modelagens estão no [GitHub da DSG](https://github.com/dsgoficial).
 - Uma imagem com licença para esse uso, já carregada no projeto do QGIS: arquivo local ou WMS. Não use o Google Satellite em produção.
 - Para a verificação final: o DSGTools e o modelo digital de terreno de onde saíram as curvas.
 - Para os orquestradores: os complementos SAP_Operador e DSGTools e um usuário no SAP com perfil próprio para cada um.
 - As cartas antigas do Exército da área, se houver, também carregadas no projeto.
 
-A versão do QGIS, o servidor MCP e os insumos de cada agente ficam no `LEIA-ME.md` da pasta dele.
+A instalação e os insumos de cada agente ficam no `LEIA-ME.md` da pasta dele.
 
 ## Organização
 

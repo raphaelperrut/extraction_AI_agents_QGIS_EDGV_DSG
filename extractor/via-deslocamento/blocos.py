@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
 """Divide a área em blocos e distribui: no máximo N ao mesmo tempo, nunca vizinhos (encostar pelo canto já é ser vizinho).
 
-    sem_janela.py blocos criar --plano <pasta> --grade grade.gpkg --campo nome [--so A01-1,A01-2] [--fora B03-1] [--escala 50000] [--simultaneos 2]
-    sem_janela.py blocos ajustar --plano <pasta> --simultaneos 4   muda o máximo ao mesmo tempo, de 1 a 4, sem recomeçar
+    sem_janela.py blocos criar --plano <pasta> --grade grade.gpkg --campo nome [--so A01-1,A01-2] [--fora B03-1] [--escala 50000] [--simultaneos 4] [--imagem mosaico.tif] [--insumo banco.gpkg]
+    sem_janela.py blocos ajustar --plano <pasta> --simultaneos 8   muda o máximo ao mesmo tempo, de 1 a 12, sem recomeçar
     sem_janela.py blocos proximo --plano <pasta> [--espera 90]     reserva o próximo bloco livre e diz a área e os vizinhos prontos
     sem_janela.py blocos pronto --plano <pasta> --bloco A01-1      o banco tem de ser <pasta>/A01-1/A01-1.gpkg
     sem_janela.py blocos falhou --plano <pasta> --bloco A01-1 --motivo "..."
     sem_janela.py blocos liberar --plano <pasta> --bloco A01-1     devolve à fila um bloco interrompido
     sem_janela.py blocos situacao --plano <pasta>
-    sem_janela.py blocos juntar --plano <pasta> --saida banco.gpkg  junta os bancos prontos e costura as linhas nas divisas
+    sem_janela.py blocos juntar --plano <pasta> --saida banco.gpkg  junta os bancos prontos e costura linhas e áreas nas divisas
 
+--insumo: banco com o que outras subfases já extraíram (vias, drenagem...). Cada bloco recebe só o pedaço dele, em insumos.gpkg, para
+dois blocos não escreverem no mesmo arquivo. O banco original não é tocado.
 O número de simultâneos é o máximo: se só restarem vizinhos dos que estão rodando, rodam menos.
 Vários terminais podem pedir blocos ao mesmo tempo: a reserva é feita por um só de cada vez. "juntar" refaz o banco de saída
 do zero (guarda cópia do anterior), então edição à mão se faz nos bancos dos blocos ou depois da última junção.
@@ -27,8 +29,10 @@ import sqlite3
 import sys
 import time
 
-SIMULTANEOS = 2          # padrão; vai no plano
-MAXIMO = 4
+AQUI = os.path.dirname(os.path.abspath(__file__))
+SIMULTANEOS = 4          # padrão; vai no plano
+MAXIMO = 12              # a memória livre é conferida a cada sessão que abre
+MOLDE = ("tipo", "revestimento", "nr_faixas", "nr_pistas", "jurisdicao", "administracao", "concessionaria", "canteiro_divisorio", "bitola", "eletrificada", "nr_linhas")
 DIVISA_MM = 0.4          # na carta: pontas de blocos vizinhos mais perto que isso são a mesma feição
 PROPRIOS = {"fid", "ogc_fid", "id", "geocodigo", "observacao", "geom", "length_otf", "area_otf", "data_modificacao", "usuario_criacao", "usuario_atualizacao"}
 
@@ -111,13 +115,16 @@ def _camada_nova(arq, nome, tipo, crs, campos, feicoes, novo=True):
         raise SystemExit(f"Não consegui escrever {arq}: {r[1]}")
 
 
-def criar(pasta, grade, campo, so=None, fora=None, escala=25000, camada=None, simultaneos=SIMULTANEOS):
+def criar(pasta, grade, campo, so=None, fora=None, escala=25000, camada=None, simultaneos=SIMULTANEOS, imagem=(), insumo=()):
     from qgis.core import QgsGeometry, QgsVectorLayer
     if os.path.exists(os.path.join(pasta, "plano.json")):
         raise SystemExit("Já existe um plano nesta pasta. Use outra pasta, ou continue com: blocos proximo")
     c = QgsVectorLayer(grade + (f"|layername={camada}" if camada else ""), "grade", "ogr")
     if not c.isValid() or campo not in c.fields().names():
         raise SystemExit(f"Grade inválida ou sem o campo {campo}. Campos: {c.fields().names() if c.isValid() else 'nenhum'}")
+    falta = [x for x in [*imagem, *insumo] if not os.path.exists(x)]
+    if falta:
+        raise SystemExit("Arquivo não encontrado: " + ", ".join(falta))
     so, fora = [x.strip() for x in (so or "").split(",") if x.strip()], {x.strip() for x in (fora or "").split(",") if x.strip()}
     por = collections.defaultdict(list)
     for f in c.getFeatures():
@@ -145,7 +152,7 @@ def criar(pasta, grade, campo, so=None, fora=None, escala=25000, camada=None, si
         a = os.path.join(pasta, n, "area.gpkg")
         if not os.path.exists(a):
             _camada_nova(a, "area_do_bloco", "Polygon" if not geo[n].isMultipart() else "MultiPolygon", crs, ["nome"], [(geo[n], [n])])
-    _grava(pasta, dict(crs=crs, escala=escala, simultaneos=simultaneos, ordem=nomes,
+    _grava(pasta, dict(crs=crs, escala=escala, simultaneos=simultaneos, imagem=[os.path.abspath(x) for x in imagem], insumo=[os.path.abspath(x) for x in insumo], ordem=nomes,
                        blocos={n: dict(wkt=geo[n].asWkt(9), vizinhos=viz[n], situacao="livre") for n in nomes}))
     print(f"{len(nomes)} blocos em {pasta}. Até {simultaneos} ao mesmo tempo, nunca vizinhos.")
     return 0
@@ -162,6 +169,8 @@ def _pontas_vizinhas(pasta, d, nome):
         if d["blocos"][v]["situacao"] != "pronto":
             continue
         for c in _linhas(banco(pasta, v)):
+            if c.fields().indexOf("tipo") < 0 and c.fields().indexOf("nome") < 0:
+                continue
             t = QgsCoordinateTransform(c.crs(), crs, QgsProject.instance())
             mostra = [k for k in ("nome", "sigla", "tipo", "revestimento", "nr_faixas", "nr_pistas") if k in c.fields().names()]
             for f in c.getFeatures():
@@ -172,6 +181,41 @@ def _pontas_vizinhas(pasta, d, nome):
                         if linha.distance(QgsGeometry.fromPointXY(QgsPointXY(q))) <= 2 * m:
                             out.append((q, v, c.name(), {k: f[k] for k in mostra if f[k] not in (None, "") and str(f[k]) != "NULL"}))
     return out
+
+
+def _da_subfase():
+    """Camadas que este agente mesmo produz: não entram como insumo, para não haver duas de mesmo nome na sessão."""
+    out = {"infra_via_deslocamento_l"} if glob.glob(os.path.join(AQUI, "via_dsg")) else {"infra_ferrovia_l"} if glob.glob(os.path.join(AQUI, "ferrovia_dsg")) else set()
+    for a in glob.glob(os.path.join(glob.escape(AQUI), "*_dsg", "dados", "modelo_*.json")):
+        with open(a, encoding="utf-8") as f:
+            for v in json.load(f).values():
+                if isinstance(v, dict) and isinstance(v.get("camadas"), dict):
+                    out |= set(v["camadas"])
+    return out
+
+
+def _recorta(pasta, d, nome):
+    """O pedaço dos insumos que toca o bloco, com uma folga em volta."""
+    from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsGeometry, QgsProject, QgsVectorFileWriter
+    saida, minhas, feitas = os.path.join(pasta, nome, "insumos.gpkg"), _da_subfase(), []
+    if os.path.exists(saida):                                 # bloco retomado: continua com o que já tinha
+        return saida
+    g, crs = QgsGeometry.fromWkt(d["blocos"][nome]["wkt"]), QgsCoordinateReferenceSystem(d["crs"])
+    cx = g.boundingBox().buffered(d["escala"] * 0.02 / _metros(crs, g))
+    for b in d["insumo"]:
+        for c in _camadas(b):
+            if not c.isSpatial() or c.name().startswith("aux_") or c.name() in minhas or c.name() in feitas or not c.featureCount():
+                continue
+            o = QgsVectorFileWriter.SaveVectorOptions()
+            o.driverName, o.layerName = "GPKG", c.name()
+            o.filterExtent = QgsCoordinateTransform(crs, c.crs(), QgsProject.instance()).transformBoundingBox(cx)
+            if feitas:
+                o.actionOnExistingFile = QgsVectorFileWriter.ActionOnExistingFile.CreateOrOverwriteLayer
+            r = QgsVectorFileWriter.writeAsVectorFormatV3(c, saida, QgsProject.instance().transformContext(), o)
+            if r[0] != 0:
+                raise SystemExit(f"Não consegui recortar {c.name()}: {r[1]}")
+            feitas.append(c.name())
+    return saida if feitas else None
 
 
 def _tipo(n):
@@ -235,10 +279,15 @@ def proximo(pasta, espera=90):
         _camada_nova(a, "divisa_vizinhos", "Point", d["crs"], ["bloco", "camada", "atributos"],
                      [(QgsGeometry.fromPointXY(p), [v, c, json.dumps(at, ensure_ascii=False, default=str)]) for p, v, c, at in pts], novo=False)
     print(f"BLOCO {n}\nÁrea: {a} (camada area_do_bloco)\nBanco a criar: {banco(pasta, n)}\nEscala: 1:{d['escala']}")
+    ins = _recorta(pasta, d, n) if d.get("insumo") else None
+    if ins:
+        print(f"Insumos: {ins}")
+    if d.get("imagem"):
+        print(f'Abrir: abrir --pasta "{os.path.join(pasta, n, "sessao")}"' + "".join(f' --camada "{x}"' for x in [*d["imagem"], a, *([ins] if ins else [])]))
     print(f"Faltam depois deste: {len(livres) - 1}. " + (f"Rodando junto: {', '.join(rodando)}." if rodando else ""))
     if pts:
         c = collections.Counter(v for _, v, _, _ in pts)
-        print("Divisa com blocos prontos: " + ", ".join(f"{v} ({k} linhas chegam)" for v, k in c.items()) + '. Os pontos estão em area.gpkg, camada divisa_vizinhos: termine a linha neles.')
+        print("Divisa com blocos prontos: " + ", ".join(f"{v} ({k} linhas chegam)" for v, k in c.items()) + '. Os pontos estão em area.gpkg, camada divisa_vizinhos: termine a linha ou a área neles.')
     return 0
 
 
@@ -298,7 +347,7 @@ def _copia(de, para):
 
 
 def juntar(pasta, saida):
-    """Junta os bancos prontos, camada a camada. Linha cortada na divisa volta a ser uma, se os atributos forem iguais."""
+    """Junta os bancos prontos, camada a camada. Linha ou área cortada na divisa volta a ser uma, se os atributos forem iguais."""
     from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsFeature, QgsGeometry, QgsPointXY, QgsProject, QgsSpatialIndex, QgsVectorLayer
     d = _le(pasta)
     prontos = [n for n in d["ordem"] if d["blocos"][n]["situacao"] == "pronto"]
@@ -312,7 +361,7 @@ def juntar(pasta, saida):
     _copia(banco(pasta, prontos[0]), tmp)                     # leva a estrutura e os domínios
     cam = {n: {c.name(): c for c in _camadas(banco(pasta, n))} for n in prontos}
     alvo = {c.name(): c for c in _camadas(tmp)}
-    crs, resumo, soltas_t, avisos = QgsCoordinateReferenceSystem(d["crs"]), {}, [], []
+    crs, resumo, soltas_t, avisos, centros = QgsCoordinateReferenceSystem(d["crs"]), {}, [], [], []
     for nome in sorted({x for n in prontos for x in cam[n]} - set(alvo)):
         avisos.append(f"camada {nome} só existe em alguns bancos e não entrou")
     area = {n: QgsGeometry.fromWkt(d["blocos"][n]["wkt"]) for n in prontos}
@@ -350,6 +399,11 @@ def juntar(pasta, saida):
             tol = d["escala"] * DIVISA_MM / 1000 * um
             itens, unidas, soltas = _costura(itens, borda, {n: d["blocos"][n]["vizinhos"] for n in prontos}, um, tol, mm)
             soltas_t += [(nome, *x) for x in soltas]
+            avisos += _mudam(nome, itens, campos)
+        elif c.geometryType() == _tipo("Polygon") and not nome.startswith("aux_") and len(itens) > 1:
+            itens, unidas = _emenda_areas(itens, {n: d["blocos"][n]["vizinhos"] for n in prontos}, 1 / _metros(c.crs(), itens[0][1]), mm)
+        elif nome.startswith("centroide_"):
+            centros.append((nome, len(itens)))
         fs = []
         for n, g, at in itens:
             f = QgsFeature(campos)
@@ -382,11 +436,78 @@ def juntar(pasta, saida):
         f.write("camada;bloco;x;y;sistema\n" + "".join(f"{a};{n};{x:.7f};{y:.7f};{saida_crs}\n" for a, n, x, y in soltas_t))
     print(f"{saida}: {len(prontos)} de {len(d['ordem'])} blocos.\n" + "\n".join(linhas))
     print(f"Pontas soltas nas divisas entre blocos prontos: {len(soltas_t)}" + (f" (lista em {os.path.splitext(saida)[0]}_divisas.csv)" if soltas_t else ""))
-    if any(c for c in resumo if c.endswith("_a")):
-        print("Áreas cortadas na divisa continuam separadas.")
+    if centros and any(u for n, (_, u) in resumo.items() if n.endswith("_a")):
+        print("Área unida na divisa pode ter ficado com um centroide de cada bloco: " + ", ".join(n for n, _ in centros) + ". O agente de verificação final acerta.")
     for a in sorted(set(avisos)):
         print("AVISO:", a)
     return 0
+
+
+def _mudam(nome, itens, campos):
+    """A mesma rodovia ou ferrovia com valores diferentes de um bloco para outro: pode ser engano de um deles."""
+    chave = next((campos.indexOf(x) for x in ("sigla", "nome") if campos.indexOf(x) >= 0), -1)
+    if chave < 0 or not {"revestimento", "bitola"} & set(campos.names()):  # só via e ferrovia
+        return []
+    por = collections.defaultdict(lambda: collections.defaultdict(lambda: collections.defaultdict(set)))
+    for n, _, at in itens:
+        if at[chave] not in (None, "") and str(at[chave]) != "NULL":
+            for x in MOLDE:
+                k = campos.indexOf(x)
+                if k >= 0:
+                    por[str(at[chave])][x][str(at[k])].add(n)
+    out = []
+    for s, l in sorted(por.items()):
+        m = [f"{x} " + " / ".join(f"{v} ({', '.join(sorted(b)[:4])}{'...' if len(b) > 4 else ''})" for v, b in sorted(q.items())) for x, q in l.items() if len(q) > 1 and len({frozenset(b) for b in q.values()}) > 1]
+        if m:
+            out.append(f"{nome}, {s} muda entre blocos, confira: " + "; ".join(m))
+    return out
+
+
+def _emenda_areas(itens, vizinhos, um, mm):
+    """Une as áreas de blocos vizinhos que se encostam na divisa e têm os mesmos atributos."""
+    from qgis.core import QgsGeometry, QgsSpatialIndex, QgsFeature
+    ind, pai = QgsSpatialIndex(), list(range(len(itens)))
+    for i, (_, g, _) in enumerate(itens):
+        f = QgsFeature(i)
+        f.setGeometry(g)
+        ind.addFeature(f)
+
+    def raiz(i):
+        while pai[i] != i:
+            pai[i] = pai[pai[i]]
+            i = pai[i]
+        return i
+    for i, (n, g, at) in enumerate(itens):
+        perto = g.buffer(0.05 * um, 2)
+        for j in ind.intersects(perto.boundingBox()):
+            m, h, bt = itens[j]
+            if j > i and m in vizinhos[n] and all(str(at[k]) == str(bt[k]) for k in mm) and perto.intersection(h).length() > 4 * um:  # encostar num ponto não une
+                pai[raiz(j)] = raiz(i)
+    grupos = collections.defaultdict(list)
+    for i in range(len(itens)):
+        grupos[raiz(i)].append(i)
+    out, unidas = [], 0
+    for r, l in grupos.items():
+        n, g, at = itens[r]
+        if len(l) > 1:
+            u = QgsGeometry.unaryUnion([itens[i][1].buffer(0.05 * um, 1, *_MITRA()) for i in l]).buffer(-0.05 * um, 1, *_MITRA())
+            if u.isEmpty() or not u.isGeosValid() or u.isMultipart() and len(u.asGeometryCollection()) > 1:
+                out += [itens[i] for i in l]
+                continue
+            multi = g.isMultipart()
+            g = u.removeInteriorRings(0.5 * um * um)
+            if multi:
+                g.convertToMultiType()
+            elif g.isMultipart():
+                g.convertToSingleType()
+            unidas += len(l) - 1
+        out.append([n, g, at])
+    return out, unidas
+
+
+def _MITRA():
+    from qgis.core import Qgis
+    return Qgis.EndCapStyle.Flat, Qgis.JoinStyle.Miter, 5.0
 
 
 def _costura(itens, borda, vizinhos, um, tol, mm):
@@ -460,6 +581,8 @@ def main(args=None):
     a.add_argument("--plano", required=True)
     for x in ("grade", "campo", "camada", "so", "fora", "bloco", "motivo", "saida"):
         a.add_argument("--" + x)
+    a.add_argument("--imagem", action="append", default=[])
+    a.add_argument("--insumo", action="append", default=[])
     a.add_argument("--escala", type=int, default=25000)
     a.add_argument("--simultaneos", type=int, choices=range(1, MAXIMO + 1))
     a.add_argument("--espera", type=float, default=90)
@@ -472,7 +595,7 @@ def main(args=None):
     if o.acao in ("criar", "proximo", "pronto", "juntar"):
         _qgis()
     if o.acao == "criar":
-        r = criar(pasta, o.grade, o.campo, o.so, o.fora, o.escala, o.camada, o.simultaneos or SIMULTANEOS)
+        r = criar(pasta, o.grade, o.campo, o.so, o.fora, o.escala, o.camada, o.simultaneos or SIMULTANEOS, o.imagem, o.insumo)
     elif o.acao == "ajustar":
         r = ajustar(pasta, o.simultaneos)
     elif o.acao == "proximo":

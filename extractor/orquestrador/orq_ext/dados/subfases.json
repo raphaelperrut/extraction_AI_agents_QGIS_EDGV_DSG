@@ -1,7 +1,7 @@
 {
   "comentario": "Do nome da subfase no SAP para a pasta do agente. Vale a primeira linha que casar; o texto é comparado sem acento e em minúsculas. Nomes das linhas de produção EDGV 3.0 Topo 1.4, Topo 2.0 e Orto 2.5 de dsgoficial/configuracoes_producao.",
   "fase_de_extracao": 1,
-  "escala": 25000,
+  "escalas": [25000, 50000],
   "regras": [
     ["verificacao final", "verificacao-final"],
     ["interse", "intersecao"],

@@ -42,8 +42,8 @@ def escolher(tarefa, papel, locais, agente=None):
         return dict(erro=f"A tarefa é de {ETAPAS[et]}, que cabe ao {outro}. Não faça nem finalize: avise o operador que o perfil deste agente no SAP recebeu etapa que não é dele.", outro=outro)
     if tarefa["tipo_fase_id"] != REGRAS["fase_de_extracao"]:
         return dict(erro=f"A subfase \"{tarefa['subfase']}\" não é da fase de Extração. Não há agente para ela: avise o operador.")
-    if tarefa["escala"] and int(tarefa["escala"]) != REGRAS["escala"]:
-        return dict(erro=f"A tarefa é na escala 1:{tarefa['escala']} e os agentes usam os mínimos de 1:{REGRAS['escala']}. Avise o operador.")
+    if tarefa["escala"] and int(tarefa["escala"]) not in REGRAS["escalas"]:
+        return dict(erro=f"A tarefa é na escala 1:{tarefa['escala']} e os agentes trabalham em 1:25.000 e 1:50.000. Avise o operador.")
     pastas = sorted({n.removeprefix("revisor-") for n in locais if not n.startswith("orquestrador-")})
     sub = agente or subfase_para_agente(tarefa["subfase"], pastas)
     if not sub:

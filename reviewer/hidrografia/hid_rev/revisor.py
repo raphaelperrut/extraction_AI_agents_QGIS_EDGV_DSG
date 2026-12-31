@@ -20,12 +20,13 @@ from .base import GEO, SO_CONSULTA, Tarefa, busca, caixa_texto, e_osm, imagem_de
 from .checagens import Checagens
 from .insumos import ANA, ANA_MASSAS, Insumos, dec, linha, partes_area, poligono
 from .rede import comprimento, ponto_em
+from .duvidas import Duvidas
 
 MARCA = "hid_rev"
 AUX = ("centroide_massa_dagua_p", "centroide_ilha_p", "delimitador_massa_dagua_l")
 
 
-class Revisor(Checagens, Insumos, Tarefa):
+class Revisor(Duvidas, Checagens, Insumos, Tarefa):
     """Uma revisão: uma área, uma imagem, um banco. O estado fica na pasta."""
     ESTADO = "revisao.json"
 
@@ -35,7 +36,7 @@ class Revisor(Checagens, Insumos, Tarefa):
         self.par, self.modelos = leia("parametros.json"), leia("modelo_hidro.json")
         self.escala = escala or self.par["escala_padrao"]
         self.est = dict(area=None, crs=None, imagem=None, camadas={}, fonte=None, revisao={}, modelo="2.0", moldura=True, subfase=None, impressao=None, mdt=None,
-                        equidistancia=self.par["equidistancia_m"]["valor"], ap=[], prox=1, vistas={}, atributos_vistos=[], registro=[], fontes={}, feitas=[])
+                        equidistancia=self.par["equidistancia_m"]["valor"] * max(1, self.escala // 25000), ap=[], prox=1, vistas={}, atributos_vistos=[], registro=[], fontes={}, feitas=[])
         self.f, self.auxiliares, self.sem_geometria, self._g, self._novos, self._gs = {}, {n: [] for n in AUX}, [], None, [], {}
         self.nos, self.no_de, self.chega, self.segue = [], {}, {}, {}
         if os.path.exists(self._arq(self.ESTADO)):
@@ -283,7 +284,8 @@ class Revisor(Checagens, Insumos, Tarefa):
         self._ch_atributos()
         self._ch_curvas()
         self._ch_relevo()
-        r = self._entra(self._codigos("G", "R", "P", "A", "N", "C"))
+        self._ch_duvidas()
+        r = self._entra(self._codigos("G", "R", "P", "A", "N", "C") | {"Q01"})
         self._feito("regras")
         if self.est["mdt"]:
             self._feito("relevo")
@@ -493,7 +495,7 @@ class Revisor(Checagens, Insumos, Tarefa):
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
-        lado = lado or self.est.get("lado") or 800.0
+        lado = lado or self.est.get("lado") or 0.032 * self.escala
         q = imagem_de(self.grade.sombra(centro[0], centro[1], lado, px)) if base == "mdt" else self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"] if base == "imagem" else base)])
         nome = f"vista_{janela or f'{centro[0]:.0f}_{centro[1]:.0f}_{lado:.0f}'}" + ("" if base == "imagem" else "_" + re.sub(r"\W", "", str(base))[:12])
         if vetor:

@@ -1,8 +1,8 @@
 # Agente executor de Área Edificada
 
-Versão 0.5.0, 27/12/2026. Em teste.
+Versão 0.6.0, 31/12/2026. Em teste.
 
-Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos, une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
+Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele junta as vias, a ferrovia e a hidrografia já extraídas, desenha os delimitadores que faltam para fechar o contorno do conjunto de construções, confere se não há furos, une as quadras vizinhas de mesmos atributos e põe um centroide em cada área unida. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha e mede.
 
 ## O que ele extrai
 
@@ -14,11 +14,25 @@ Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.0
 
 **Atenção a quem usa o workflow de área edificada do DSGTools.** Ele monta os polígonos com toda rua como limite: com um centroide por área unida, fecha só a quadra do centroide e perde o resto (no teste da 0.2.0, 12,6 ha em vez de 158). Use os polígonos que o agente grava, ou peça a gravação com `por_quadra=True`, que põe um centroide em cada quadra.
 
+## Novidades da 0.6.0
+
+- **Executor só executa.** Extrai, preenche atributos, valida, roda o DSGTools e salva. `gravar()` só para no que é do executor; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição, e o revisor a recebe na triagem.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco pronto só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- **Blocos em paralelo**, até 12 ao mesmo tempo e nunca vizinhos, nem pelo canto. Cada bloco recebe só o seu pedaço das camadas de outras subfases.
+- 1:50.000 como opção: `escala=50000`. Mínimos e janelas acompanham a escala.
+- Roteiro curto; correção de flags, casos especiais e blocos em arquivos à parte, que o agente abre só quando precisa.
+- Janela aberta com `ver()` conta como vista. `definir()` aceita também o caminho do arquivo.
+
+Teste da 0.6.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
+
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md` | roteiro do agente |
+| `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
+| `blocos.py` | divide a área em blocos, recorta os insumos e junta os bancos |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `edif_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `edif_dsg/dados/` | atributos, domínios, regras oficiais, mínimos da norma e parâmetros |
@@ -26,18 +40,23 @@ Agente de IA que faz a subfase **Área Edificada** na EDGV 3.0 Topo, para 1:25.0
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; testado o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/area-edificada` do seu usuário. No Codex, abra o Codex dentro dela.
-5. Instale e ative o **DSGTools**: ao gravar, o agente roda duas rotinas dele e corrige o que elas acham. Sem o complemento, o agente grava, mas avisa que o trabalho não terminou.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/area-edificada` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente area-edificada sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_area.
+
+> Use o agente area-edificada em blocos, em 1:50.000, com a grade C:\trabalho\grade.gpkg (campo nome), 4 ao mesmo tempo, e os insumos de C:\trabalho\folha1.gpkg. Junte no fim e abra o banco para eu ver.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 Extraia antes as vias, a ferrovia e a hidrografia. Abra no QGIS o projeto com elas, a imagem (local ou WMS), o banco e a moldura. Se tiver, abra também a carta antiga do Exército e a camada oficial de favelas. Depois peça, por exemplo:
 
@@ -47,7 +66,7 @@ Extraia antes as vias, a ferrovia e a hidrografia. Abra no QGIS o projeto com el
 
 **No fim, o agente roda as duas rotinas do DSGTools na área de trabalho:** geometrias inválidas, com vértices duplicados, e vértices não compartilhados. Ele corrige nas camadas de área edificada e insere o vértice que falta na via, na ferrovia ou no rio. O que é só entre vias, ferrovia e rios fica para o agente daquela subfase, e o relatório diz quantos são.
 
-As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz o que entrou, o que ficou fora e por quê.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, diz o que entrou, o que ficou fora e por quê.
 
 **Atenção:** ao gravar, o agente acrescenta à via, à ferrovia ou ao rio um vértice onde o delimitador ou o polígono encosta. A forma não muda. Para não tocar nessas camadas, peça para gravar com `vertices=False`; aí o fechamento pode falhar no DSGTools.
 
@@ -89,7 +108,7 @@ O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, m
 
 **Tempo.** 15 s de máquina para os 4,16 km², com a imagem já baixada e as rotinas do DSGTools incluídas; 20 s com as curvas de nível também abertas no projeto. Com 174 curvas de 10 em 10 m, tiradas do modelo de elevação Copernicus, o resultado foi o mesmo: nenhuma fechou polígono. O tempo da IA olhando e corrigindo não foi medido.
 
-## Novidades
+## Novidades das versões anteriores
 
 **0.5.0**
 - Curva de nível não fecha polígono. Se um lado só tem a curva, o agente desenha o delimitador ali, pela imagem. Camada de curva é ignorada e recusada como limite; delimitador que corre em cima de uma curva volta para conferência.
@@ -117,6 +136,7 @@ O algoritmo oficial do DSGTools, rodado com o contorno das áreas como limite, m
 
 ## Limites
 
+- O modo sem janela e os blocos rodaram no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude, e numa única área real.
 - O resultado depende das linhas de entrada: rua que falta junta quadras; rua fora do lugar corta casas.
 - Na área de teste o córrego corre dentro da mata e não limita a mancha. O fechamento por rio só foi visto no teste sem internet.

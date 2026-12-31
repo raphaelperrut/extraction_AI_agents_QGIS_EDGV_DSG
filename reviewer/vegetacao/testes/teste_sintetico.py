@@ -80,6 +80,13 @@ assert c.dataProvider().deleteFeatures([f.id()])
 r, v, _ = revisa(ruim, os.path.join(D, "revisao_curva"), False)
 print("fechado pela curva:", v["por_codigo"], [x["desc"] for x in r.est["ap"]])
 assert sum(x["cod"] == "P05" for x in r.est["ap"]) == 1 and any(x["cod"] == "C02" for x in r.est["ap"]) and not any(x["cod"] in ("P03", "P04") for x in r.est["ap"])
+# pergunta que o executor deixou na feição: vai para a triagem
+duv = os.path.join(D, "com_duvida.gpkg")
+shutil.copy(os.path.join(D, "banco.gpkg"), duv)
+c = QgsVectorLayer(f"{duv}|layername=delimitador_vegetacao_l", "x", "ogr")
+assert c.startEditing() and c.changeAttributeValue(next(c.getFeatures()).id(), c.fields().indexOf("observacao"), "duvida: simulada, confira") and c.commitChanges()
+r, v = revisa(duv, os.path.join(D, "revisao_duvida"), False)[:2]
+assert [x["desc"].endswith(": simulada, confira") for x in r.est["ap"] if x["cod"] == "Q01"] == [True], r.est["ap"]
 print("Teste concluído sem erro.")
 sys.stdout.flush()
 os._exit(0)

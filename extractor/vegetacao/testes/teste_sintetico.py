@@ -132,7 +132,9 @@ v.marcar_vista(list(v.janelas()["centros"]))
 r = v.validar()
 print("validação:", r["resumo"])
 assert r["erros"] == 0, r
+assert v.duvida(list(v._faces())[0], "simulada, confira") == {"duvidas": 1}
 r = v.gravar(salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in v._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 assert "erro" not in r and r["conferencia"]["ok"], r
 s = v.resumo()
 print("resumo:", json.dumps(s, ensure_ascii=False))

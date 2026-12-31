@@ -223,10 +223,13 @@ r = t.identificar(id_["Loteamento Sol Nascente"], nome="lot.  sol nascente", fon
 ok("identificar põe por extenso", t.est["topo"][id_["Loteamento Sol Nascente"][1:]]["at"]["nome"] == "Loteamento Sol Nascente", r)
 w = t.ver_toponimos()
 ok("folha de conferência", w["arquivo"] and os.path.exists(w["arquivo"]))
-ok("gravar cobra pendência", "erro" in t.gravar())
+r = t.gravar()
+ok("conferência não impede gravar, vai para o revisor", "erro" not in r and "por_conferir_na_imagem" in r["para_o_revisor"], r)
 t.conferidos([f"T{k}" for k in t.est["topo"]])
 print("     ", t.pendencias(), t.validar()["exemplos"])
+assert t.duvida(list(t.est["topo"])[0], "simulada, confira") == {"duvidas": 1}
 r = t.gravar(salvar=True)
+assert sum("duvida: simulada, confira" in str(f["observacao"]) for c in t._camadas_gravadas() if c and c.fields().indexOf("observacao") >= 0 for f in c.getFeatures()) == 1, "a dúvida tem de ir para a feição"
 ok("gravar", r.get("conferencia", {}).get("ok"), r)
 f = {x["nome"]: x for x in P.mapLayersByName("llp_localidade_p")[0].getFeatures()}
 ok("atributos no banco", f["Vila Esperança"]["tipo"] == 4 and "IBGE" in f["Vila Esperança"]["observacao"] and f["Vila Esperança"]["visivel"] == 1 and comum.limpo(f["Vila Esperança"]["populacao"]) is None, {k: x.attributes() for k, x in f.items()})
@@ -253,6 +256,9 @@ if MODELO == "2.0":
     ok("localidade em polígono", "id" in r and abs(r["hectares"] - 16) < .2, r)
     r = c.gravar(True, salvar=True)
     ok("polígono no banco", r.get("feicoes", {}).get("llp_localidade_a") == 1 and r["conferencia"]["ok"], r)
+ok("no modo corretor a dúvida antiga sai do banco", not sum("duvida:" in str(f["observacao"]) for x in c._camadas_gravadas() if x and x.fields().indexOf("observacao") >= 0 for f in x.getFeatures()))
+c.duvida(next(iter(c.est["topo"])), "simulada, confira")  # o teste do revisor conta com ela
+c.gravar(True, salvar=True)
 # vértice novo a poucos metros de outro, em camada em graus: tem de entrar no segmento certo
 from topo_dsg.geometria import insere_vertice
 certos = 0

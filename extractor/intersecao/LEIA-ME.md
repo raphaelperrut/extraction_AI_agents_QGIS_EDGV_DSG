@@ -1,8 +1,8 @@
 # Agente executor da Interseção de hidrografia com transporte
 
-Versão 0.2.0, 27/12/2026. Em teste.
+Versão 0.3.0, 31/12/2026. Em teste.
 
-Agente de IA que extrai as obras onde a água cruza via e ferrovia, na EDGV 3.0 Topo, para 1:25.000, com o QGIS aberto: **ponte, galeria/bueiro, vau, túnel sob a água, via sobre barragem ou dique** e as **passagens em nível**. Também atua como corretor das flags do revisor.
+Agente de IA que extrai as obras onde a água cruza via e ferrovia, na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: **ponte, galeria/bueiro, vau, túnel sob a água, via sobre barragem ou dique** e as **passagens em nível**. Também atua como corretor das flags do revisor.
 
 O programa acha todos os cruzamentos do banco, mede cor, borda e textura na imagem, sugere a obra, divide as linhas nas duas pontas e preenche os atributos. Não usa aprendizado de máquina nem redes neurais. Um modelo que enxerga imagens (Claude, Codex ou outro) olha cada cruzamento e decide.
 
@@ -34,11 +34,23 @@ Ao gravar, o agente roda duas rotinas do DSGTools sobre o que toca a área de tr
 
 Repete até não sobrar apontamento. O que não se corrige sozinho fica no relatório.
 
+## Novidades da 0.3.0
+
+- **Executor só executa.** Extrai, preenche atributos, valida, roda o DSGTools e salva. `gravar()` só para no que é do executor; o que ninguém conferiu volta em `para_o_revisor` e vai para o relatório. `duvida()` deixa a pergunta escrita na feição, e o revisor a recebe na triagem.
+- Roda no Python do QGIS, **sem janela e sem MCP**, com comando para abrir o banco pronto só para inspeção. Com o QGIS aberto, por MCP, continua funcionando.
+- 1:50.000 como opção: `escala=50000`. Mínimos e janelas acompanham a escala.
+- Roteiro curto; correção de flags, casos especiais em arquivos à parte, que o agente abre só quando precisa.
+- Janela aberta com `ver()` conta como vista. `definir()` aceita também o caminho do arquivo.
+
+Teste da 0.3.0: só com dados simulados, em Linux (QGIS 4.4.1). Nenhuma área real foi refeita; os resultados abaixo são das versões anteriores.
+
 ## Conteúdo
 
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md` | roteiro do agente |
+| `CORRETOR.md` e `referencia.md` | correção de flags e casos especiais; o agente abre só quando precisa |
+| `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `inter_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `inter_dsg/dados/` | atributos, domínios, regras oficiais e parâmetros |
@@ -46,18 +58,21 @@ Repete até não sobrar apontamento. O que não se corrige sozinho fica no relat
 
 ## Instalar
 
-1. QGIS 4 (testado no 4.2.3).
-2. No QGIS: Complementos > Gerenciar e instalar complementos > **QGIS MCP** (de nkarasiak; os agentes anteriores usaram o 0.16.4). Clique em Start Server; a porta padrão é a 9876.
-3. Instale o `uv` (https://docs.astral.sh/uv/). Depois ligue o servidor MCP ao seu cliente:
-   - Claude Code: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Codex: `codex mcp add qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server`
-   - Outros: servidor stdio com o mesmo comando `uvx`.
-4. Copie esta pasta. No Claude Code, para `.claude/skills/intersecao` do seu usuário. No Codex, abra o Codex dentro dela.
-5. Instale e ative o **DSGTools** (testado com o código da versão 5.4.1). As duas rotinas finais são obrigatórias e vêm dele.
+1. QGIS 4 com o complemento **DSGTools** (Complementos > Gerenciar e instalar complementos).
+2. Copie esta pasta. No Claude Code, para `.claude/skills/intersecao` do seu usuário. No Codex, abra o Codex dentro dela.
+3. Confira, no Prompt de Comando, dentro da pasta: `sem_janela.bat testar`. No fim aparece `FUNCIONOU` ou `NÃO FUNCIONOU`, com o que mandar. Em Linux e macOS: `python3 sem_janela.py testar`.
 
-O agente usa só a ferramenta `execute_code`; outro servidor MCP do QGIS que a tenha deve servir. Essa ferramenta executa código no seu QGIS: use-a só com o servidor local. O cliente precisa abrir imagens do disco, no mesmo computador do QGIS.
+O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
+
+**Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
 
 ## Usar
+
+> Use o agente intersecao sem janela, em 1:50.000. Imagem: C:\trabalho\mosaico.tif. Banco: C:\trabalho\folha1.gpkg. Área: C:\trabalho\area.gpkg. Pasta de trabalho: C:\trabalho\folha1_intersecao.
+
+Para ver o banco: `sem_janela.bat ver --pasta <sessão>`. Abre no QGIS uma **cópia** só de leitura; repetir o comando atualiza a cópia (F5 no QGIS).
+
+Com o QGIS aberto, por MCP:
 
 No fluxo de produção, antes desta etapa vêm ferrovia, via de deslocamento e hidrografia. Abra no QGIS o projeto com elas, a imagem e a moldura e peça, por exemplo:
 
@@ -65,7 +80,7 @@ No fluxo de produção, antes desta etapa vêm ferrovia, via de deslocamento e h
 
 > Use o agente intersecao como corretor: resolva as flags abertas do revisor.
 
-As feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz cada obra, a tabela de atributos e o que ficou sem obra, com o motivo.
+Sem janela, o agente salva no banco. Com o QGIS aberto, as feições ficam em edição, para você conferir e salvar. O `relatorio.md`, na pasta de trabalho, traz cada obra, a tabela de atributos e o que ficou sem obra, com o motivo.
 
 Uma camada de pontes do DNIT ou a carta antiga melhora o resultado: abra-a no projeto e diga o nome e a origem. Sem nenhuma, o agente decide pela imagem e escreve isso no relatório.
 
@@ -100,6 +115,7 @@ QGIS 4.2.3 em Linux, com imagem Google Satellite, por ser teste. Nenhuma fonte: 
 
 ## Limites
 
+- O modo sem janela rodou no Windows (QGIS 4.2.3) só com a subfase de via; nesta, só em Linux, com dados simulados. 1:50.000 nesta subfase também não foi testado em área real.
 - Rodou no QGIS 4.2.3 em Linux, com um processo por chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex nem com ortoimagem da DSG. Testado só com Claude.
 - O que a hidrografia e as vias não trazem não vira cruzamento. Em Palmas, 4 bueiros oficiais ficaram de fora por isso.
 - Túnel sob a água não apareceu em área real, só no teste sintético. O agente exige as duas bocas e a fonte.

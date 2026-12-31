@@ -27,6 +27,7 @@ from qgis.PyQt.QtNetwork import QNetworkRequest
 
 from . import atributos as A, dsgtools as T, fontes as F, obras as O
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
+from .contrato import Contrato
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_ferrovia_l"
@@ -100,8 +101,16 @@ def _baixa_quadro(url):
     return None
 
 
-class Ferrovia:
+class Ferrovia(Contrato):
     """Uma tarefa: uma área, uma imagem, uma camada de destino. O estado fica na pasta."""
+    TRAVA = ("erros", "janelas_por_ver", "cruzamentos_por_decidir", "dnit_a_escolher")
+
+    def _onde(self, k):
+        k = int(k)
+        return ponto_em(self.rede.pts(k), comprimento(self.rede.pts(k)) / 2)[0] if k in self.rede.arestas else None
+
+    def _camadas_gravadas(self):
+        return [self._camada(self.est["destino"])]
 
     def __init__(self, pasta, escala=None):
         self.pasta = os.path.abspath(pasta)
@@ -175,9 +184,13 @@ class Ferrovia:
         if c:
             return c
         l = p.mapLayersByName(ref)
+        if not l and os.path.splitext(str(ref))[1]:  # veio o caminho do arquivo em vez do nome da camada
+            alvo = os.path.normcase(os.path.abspath(str(ref)))
+            l = [c for c in p.mapLayers().values() if os.path.normcase(os.path.abspath(c.source().split("|")[0])) == alvo]
+            l = l if len(l) == 1 else []
         if l:
             return l[0]
-        raise ValueError(f"Camada não encontrada no projeto: {ref}")
+        raise ValueError(f"Camada não encontrada no projeto: {ref}. Abertas: " + ", ".join(sorted(c.name() for c in p.mapLayers().values())[:30]))
 
     def _tr(self, de, para):
         return QgsCoordinateTransform(QgsCoordinateReferenceSystem(de) if isinstance(de, str) else de,
@@ -1059,7 +1072,7 @@ class Ferrovia:
 
     def janelas(self, lado=None):
         """Quadros que cobrem a área inteira; o agente precisa olhar todos."""
-        lado = lado or self.est.get("lado", 500.0)
+        lado = lado or self.est.get("lado", 0.02 * self.escala)
         if lado != self.est.get("lado", lado):
             self.est["vistas"] = {}  # os códigos mudam de lugar com o tamanho do quadro
         b = self._area().boundingBox()
@@ -1167,12 +1180,13 @@ class Ferrovia:
         roxo pontilhado, a consulta ao OpenStreetMap, para saber onde olhar; nunca copie, desenhe sobre os trilhos. absorvidas=True mostra em branco as linhas contadas em nr_linhas.
         limpa_ao_lado põe a imagem sem vetor à esquerda.
         """
-        lado = lado or self.est.get("lado", 500.0)
+        lado = lado or self.est.get("lado", 0.02 * self.escala)
         if janela:
-            j = self.janelas(self.est.get("lado", 500.0))["centros"]
+            j = self.janelas(self.est.get("lado", 0.02 * self.escala))["centros"]
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
+            self._abriu(janela)
         elif not centro:  # a área inteira, para ter a visão geral
             b = self._area().boundingBox()
             centro, lado, janela = (b.center().x(), b.center().y()), max(b.width(), b.height()) * 1.04, "area"
@@ -1519,7 +1533,7 @@ class Ferrovia:
         if nos is None:
             nos = [n for n, l in g.items() if len(l) != 2]
             if janela:
-                L = self.est.get("lado", 500.0)
+                L = self.est.get("lado", 0.02 * self.escala)
                 c = self.janelas(L)["centros"][janela]
                 nos = [n for n in nos if abs(self.rede.nos[n][0] - c[0]) <= L / 2 and abs(self.rede.nos[n][1] - c[1]) <= L / 2]
             nos.sort(key=lambda n: (-round(self.rede.nos[n][1] / 60), self.rede.nos[n][0]))
@@ -1633,7 +1647,7 @@ class Ferrovia:
         for j in [janelas] if isinstance(janelas, str) else janelas:
             self.est["vistas"][j] = observacao or "conferida"
         self._guardar()
-        return self.janelas(self.est.get("lado", 500.0)) | dict(centros=None)
+        return self.janelas(self.est.get("lado", 0.02 * self.escala)) | dict(centros=None)
 
     def _perfis(self, ids=None, alcance=10.0, mpp=0.2):
         """Mede, na imagem, onde o lastro da linha está em relação à linha (perfil transversal).
@@ -2304,8 +2318,9 @@ class Ferrovia:
         pend = {k: v for k, v in dict(erros=val["erros"], janelas_por_ver=sit["janelas_por_ver"], atributos_presumidos=val["presumidos"],
                                               sem_prova_na_imagem=sit["sem_prova_na_imagem"], obras_por_olhar=sit["obras_por_olhar"],
                                               cruzamentos_por_decidir=sit["cruzamentos_por_decidir"], divergencias=sit["divergencias"], dnit_a_escolher=sit["dnit_a_escolher"]).items() if v}
+        pend, rev = self._divide(pend)
         if pend and not mesmo_com_pendencias:
-            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e explique no relatório.", pendencias=pend)
+            return dict(erro="Há pendências; resolva ou chame com mesmo_com_pendencias=True e diga por quê.", pendencias=pend, para_o_revisor=rev)
         c = self._camada(self.est["destino"])
         if not c.isEditable() and not c.startEditing():
             return dict(erro="A camada de destino não aceita edição.")
@@ -2351,11 +2366,12 @@ class Ferrovia:
             return dict(erro="O QGIS recusou as feições.", detalhe=c.lastError() if hasattr(c, "lastError") else None)
         c.endEditCommand()
         self.est.update(gravadas=ids, exclui_ids=[])
+        self._poe_duvidas()
         dsg = self.conferir_dsgtools(salvar=salvar)
         if salvar and c.isEditable() and not c.commitChanges():
             return dict(erro="Falha ao salvar na camada.", detalhe=c.commitErrors())
         self._guardar("gravar", vias=len(ids), salvo=salvar, substituidas=len(velhas), pendencias=pend)
-        return dict(vias=len(ids), substituidas=len(velhas), salvo=salvar, pendencias=pend, dsgtools=dsg, aviso="TESTE: imagem de internet, não serve para produção" if self.est.get("teste") else None, relatorio=self.relatorio()["arquivo"])
+        return dict(vias=len(ids), substituidas=len(velhas), salvo=salvar, pendencias=pend, para_o_revisor=rev, dsgtools=dsg, aviso="TESTE: imagem de internet, não serve para produção" if self.est.get("teste") else None, relatorio=self._conta_ao_revisor(self.relatorio()["arquivo"]))
 
     def conferir_dsgtools(self, corrigir=True, camadas=None, salvar=False):
         """Conferência final, na área de trabalho, com as rotinas do DSGTools: geometrias inválidas e vértices não compartilhados.
@@ -2386,6 +2402,7 @@ class Ferrovia:
 
     def carregar_do_destino(self):
         """Modo corretor: traz as vias da camada de destino, na área, para corrigir com as mesmas ferramentas."""
+        self.est["so_flags"] = True
         c = self._camada(self.est["destino"])
         t, area = self._tr(c.crs(), self.est["crs"]), self._area()
         self.rede = Rede()
@@ -2464,7 +2481,7 @@ class Ferrovia:
         for e, a in r.arestas.items():
             km[(a["at"].get("nome") or "sem nome", a["at"].get("concessionaria") or "-", dom["bitola"].get(str(a["at"].get("bitola")), "a preencher"),
                 dom["nr_linhas"].get(str(a["at"].get("nr_linhas")), "-"), dom["situacao_fisica"].get(str(a["at"].get("situacao_fisica")), "-"))] += comprimento(r.pts(e)) / 1000
-        j = self.janelas(self.est.get("lado", 500.0))
+        j = self.janelas(self.est.get("lado", 0.02 * self.escala))
         im = QgsProject.instance().mapLayer(self.est["imagem"] or "")
         t = ["# Relatório da extração de ferrovia", ""]
         if self.est.get("teste"):

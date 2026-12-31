@@ -26,6 +26,7 @@ from . import nomes as N
 from . import obras as O
 from .fonte import Fonte
 from .imagem import Imagem, _texto
+from .duvidas import Duvidas
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_ferrovia_l"
@@ -43,7 +44,7 @@ def _limpo(v):
     return None if v is None or v == NULL else v
 
 
-class Revisor(Imagem, Fonte):
+class Revisor(Duvidas, Imagem, Fonte):
     """Uma revisão: uma área, uma imagem, uma camada de ferrovias. O estado fica na pasta."""
 
     def __init__(self, pasta, escala=None):
@@ -89,8 +90,12 @@ class Revisor(Imagem, Fonte):
             return ref
         p = QgsProject.instance()
         l = [p.mapLayer(ref)] if ref and p.mapLayer(ref) else p.mapLayersByName(ref or "")
+        if not l and ref and os.path.splitext(str(ref))[1]:  # veio o caminho do arquivo em vez do nome da camada
+            alvo = os.path.normcase(os.path.abspath(str(ref)))
+            l = [c for c in p.mapLayers().values() if os.path.normcase(os.path.abspath(c.source().split("|")[0])) == alvo]
+            l = l if len(l) == 1 else []
         if not l:
-            raise ValueError(f"Camada não encontrada no projeto: {ref}")
+            raise ValueError(f"Camada não encontrada no projeto: {ref}. Abertas: " + ", ".join(sorted(c.name() for c in p.mapLayers().values())[:30]))
         return l[0]
 
     def _tr(self, de, para):
@@ -300,6 +305,9 @@ class Revisor(Imagem, Fonte):
                 self.est["prox"] += 1
             self.est["ap"].append(x)
 
+    def _camadas_com_duvida(self):
+        return [("infra_ferrovia_l", self._camada(self.est["vias"]))]
+
     def verificar(self):
         """Todas as checagens que não dependem da imagem: linha, rede, mínimos, regras oficiais e nomes."""
         self._carrega()
@@ -316,7 +324,8 @@ class Revisor(Imagem, Fonte):
         ap += self._atributos() + C.continuidade(self.vias, self._dentro, self.par, self.escala)
         area = set(self._na_area())
         ap = [x for x in ap if not x["vias"] or set(x["vias"]) & area and (x["tipo"] != "p" or self._borda(x["geom"]) < 30 or self._dentro(x["geom"]))]
-        self._entra(ap, "GRA")
+        ap += [dict(cod="Q01", grav="confirmar", tipo="p", geom=p, vias=[f], desc=f"Dúvida do executor: {x}") for _, f, p, x in self._duvidas_do_executor()]
+        self._entra(ap, "GRAQ")
         self._guardar("verificar", apontamentos=len(ap))
         c = collections.Counter((x["cod"], x["grav"]) for x in ap)
         return dict(vias=len(area), erros=sum(x["grav"] == "erro" for x in ap), a_confirmar=sum(x["grav"] != "erro" for x in ap),
@@ -518,7 +527,7 @@ class Revisor(Imagem, Fonte):
     # ============================================================== visão
     def janelas(self, lado=None):
         """Quadros que cobrem a área; olhe todos."""
-        lado = lado or self.est.get("lado", 500.0)
+        lado = lado or self.est.get("lado", 0.02 * self.escala)
         a, eng, _ = self._prepara_area()
         b = a.boundingBox()
         nx, ny = max(1, math.ceil(b.width() / lado)), max(1, math.ceil(b.height() / lado))
@@ -541,7 +550,7 @@ class Revisor(Imagem, Fonte):
             if janela not in j:
                 return dict(erro=f"Janela {janela} não existe.")
             centro = j[janela]
-        lado = lado or self.est.get("lado", 500.0)
+        lado = lado or self.est.get("lado", 0.02 * self.escala)
         tot = self._render(centro[0], centro[1], lado, px, [self._camada(self.est["imagem"])])
         P = QPainter(tot)
         P.setRenderHint(QPainter.RenderHint.Antialiasing)

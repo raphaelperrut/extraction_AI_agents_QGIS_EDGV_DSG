@@ -18,16 +18,27 @@ from .comum import DISPUTADOS, HOSP, NIVEL, NOME_HOSP, NOME_ORIGEM, NOME_T, OFIC
 from .geometria import comprimento, indice, linha, partes_area, partes_linha, poligono, ponto, ponto_em, une
 from .gravacao import Gravacao
 from .rotinas import Rotinas
+from .contrato import Contrato
 
 SEM_OSM = "O OpenStreetMap não é fonte do banco, por causa da licença: a geometria dele não é copiada. Use consultar_osm() para tirar dúvida, peça a fonte oficial ou desenhe pela imagem."
 COPIA = "Os pontos repetem os vértices do OpenStreetMap. Desenhe pelo que a imagem mostra: o OSM é só referência."
 
 
-class Limites(Gravacao, Rotinas, Comum):
+class Limites(Contrato, Gravacao, Rotinas, Comum):
     """Uma tarefa: uma área, uma imagem e um banco. O estado fica na pasta de trabalho.
 
     Códigos: T é território (país, UF, município, terra indígena, unidade de conservação, área militar, área sem dados); P é trecho de limite; X é região fora de todos os territórios legais (outro país ou mar); C é ponto de controle.
     """
+    def _onde(self, k):
+        if k in self.est["T"]:
+            q = self._g(self.est["T"][k]).intersection(self._area()).pointOnSurface().asPoint()
+            return (q.x(), q.y())
+        x = self.est["P"].get(k) or self.est["C"].get(k)
+        return x and self._meio_de(x.get("pts") or x.get("p"))
+
+    def _camadas_gravadas(self):
+        return [self._id_camada(n) for n in self._nossas() + [self._n("ponto_controle")]]
+
     TRABALHO = ("T", "P", "X", "C", "ordens", "prox", "justificados", "editou")
 
     def __init__(self, pasta, escala=None):
