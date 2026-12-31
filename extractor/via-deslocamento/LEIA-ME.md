@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.5.0, 31/12/2026. Em teste.
+Versão 0.5.1, 31/12/2026. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -142,7 +142,11 @@ Mosaico de satélite de 4,8 m em Campo Grande/MS, 1:50.000, blocos de 16 km², Q
 - em seis deles havia uma extração anterior pelo mesmo método, que ainda aceitava trilhas. A versão nova confirma o que desenhou (91 a 99% a até 25 m) e cobre de 60 a 93% da anterior. A diferença é, em boa parte, trilha de pasto e beira de mata, que agora ficam de fora;
 - as linhas de dois blocos vizinhos se emendaram na divisa.
 
-Gasto medido no protótipo deste método, com o Claude Code no Windows, em 12 blocos com geometria e atributos: 53 mil tokens e US$ 0,21 por bloco. O agente 0.4.1, com o modelo desenhando, gastou US$ 0,53 por bloco em 40 blocos rurais. **O gasto da 0.5.0 ainda não foi medido.**
+Gasto medido no protótipo deste método, com o Claude Code no Windows, em 12 blocos com geometria e atributos: 53 mil tokens e US$ 0,21 por bloco. O agente 0.4.1, com o modelo desenhando, gastou US$ 0,53 por bloco em 40 blocos rurais. **O gasto da 0.5 ainda não foi medido.**
+
+## Novidades da 0.5.1
+
+- `rural.bat` no Windows: `classificar` parava com "No module named 'processing'", e `rodar` não acharia o comando `claude`, porque o Python do QGIS troca o PATH.
 
 ## Novidades da 0.5.0
 
