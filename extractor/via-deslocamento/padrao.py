@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Blocos rurais de um plano ("blocos criar"), do começo ao fim, sem agente: três perguntas curtas ao modelo por bloco; o resto é programa.
+"""Método padrão nos blocos de um plano ("blocos criar"), do começo ao fim, sem agente: duas ou três perguntas curtas ao modelo por bloco; o resto é programa.
 
-    python rural.py classificar --plano <pasta> [--metodo padrao|completo]     diz quais blocos são rurais e os separa da fila dos agentes
-    python rural.py rodar --plano <pasta> [--so A01-1,A01-2] [--modelo sonnet] [--teto 15]     faz os rurais, vários ao mesmo tempo, nunca vizinhos
-    python rural.py resumo --plano <pasta>                                     vias, quilômetros, tokens e custo por bloco
+    python padrao.py classificar --plano <pasta> [--metodo padrao|completo]     rural, mista ou urbana; bloco urbano grande vira quatro quartos
+    python padrao.py rodar --plano <pasta> [--so A01-1,A01-2] [--modelo sonnet] [--teto 15]     faz os blocos, vários ao mesmo tempo, nunca vizinhos
+    python padrao.py resumo --plano <pasta>                                     vias, quilômetros, tokens e custo por bloco
 
-Método padrão: urbano com o modelo desenhando (blocos proximo, como sempre), rural por aqui. Método completo: nada é separado, o modelo desenha tudo.
-O bloco rural fica com a situação "rural" no plano. Para o modelo desenhar um deles: blocos liberar --bloco <bloco>.
+Rural: o modelo marca pontos e o programa traça. Urbana e mista: o programa monta as ruas do IBGE e o modelo confere na imagem, corrige e dá os atributos.
+Método completo: nada é feito por aqui, o modelo desenha tudo (blocos proximo).
+O bloco fica com a situação "rural" ou "urbano" no plano até ser feito. Para o modelo desenhar um deles: blocos liberar --bloco <bloco>.
 Precisa do comando claude, já com a conta ligada. Sem ele (Codex, por exemplo), o agente faz as mesmas etapas pelo SKILL.md.
 """
 import argparse
@@ -17,7 +18,6 @@ import re
 import shutil
 import subprocess
 import sys
-import threading
 import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +26,8 @@ import blocos  # noqa: E402
 
 SISTEMA = "Você é fotointérprete de cartas topográficas. Responda exatamente no formato pedido."
 MARCA = "@@"                                               # começo da linha em que a sessão devolve o resultado
-TROCA = threading.Lock()
+FILA = ("rural", "urbano")                                # situação de quem espera por este programa
+MAIOR_AREA = 6e6                                           # m²: bloco com cidade maior que isso vira quatro
 
 
 class Pare(Exception):
@@ -52,7 +53,7 @@ def classificar(plano, metodo="padrao"):
         with blocos._vez(plano):
             d = blocos._le(plano)
             for b in d["blocos"].values():
-                if b["situacao"] == "rural":
+                if b["situacao"] in FILA:
                     b["situacao"] = "livre"
             d["metodo"] = "completo"
             blocos._grava(plano, d)
@@ -76,23 +77,72 @@ def classificar(plano, metodo="padrao"):
     except Exception as x:
         print(f"PARE: os endereços do Censo não vieram, e sem eles não dá para dizer o que é rural: {str(x)[:300]}. Tente de novo, ou use --metodo completo se o operador quiser.")
         return 1
+    para = QgsCoordinateReferenceSystem(d["crs"])
+
+    def classe_de(wkt):
+        g = QgsGeometry.fromWkt(wkt)
+        b = t.transformBoundingBox(g.boundingBox())
+        q = (b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum())
+        m = (e[:, 0] >= q[0]) & (e[:, 0] <= q[2]) & (e[:, 1] >= q[1]) & (e[:, 1] <= q[3])
+        f = fracao_densa(e[m], q, g.boundingBox().width() * g.boundingBox().height() * blocos._metros(para, g) ** 2 / 1e6)
+        return dict(classe=classe(f), parte_densa=round(f, 3))
+
     with blocos._vez(plano):
-        d = blocos._le(plano)
-        for n, b in cx.items():
-            q = (b.xMinimum(), b.yMinimum(), b.xMaximum(), b.yMaximum())
-            m = (e[:, 0] >= q[0]) & (e[:, 0] <= q[2]) & (e[:, 1] >= q[1]) & (e[:, 1] <= q[3])
-            g = QgsGeometry.fromWkt(d["blocos"][n]["wkt"])
-            k = blocos._metros(QgsCoordinateReferenceSystem(d["crs"]), g)
-            f = fracao_densa(e[m], q, g.boundingBox().width() * g.boundingBox().height() * k * k / 1e6)
-            d["blocos"][n].update(classe=classe(f), parte_densa=round(f, 3))
-            if d["blocos"][n]["situacao"] in ("livre", "rural"):
-                d["blocos"][n]["situacao"] = "rural" if classe(f) == "rural" else "livre"
+        d, quartos = blocos._le(plano), 0
+        for n in list(d["ordem"]):
+            b = d["blocos"][n]
+            b.update(classe_de(b["wkt"]))
+            if b["situacao"] not in FILA + ("livre",):
+                continue
+            g = QgsGeometry.fromWkt(b["wkt"])
+            if b["classe"] != "rural" and g.area() * blocos._metros(para, g) ** 2 > MAIOR_AREA and not os.path.exists(blocos.banco(plano, n)):
+                quartos += bool(_em_quartos(plano, d, n))
+        for n in d["ordem"]:
+            b = d["blocos"][n]
+            if "classe" not in b or b.get("pai"):
+                b.update(classe_de(b["wkt"]))
+            if b["situacao"] in FILA + ("livre",):
+                b["situacao"] = "rural" if b["classe"] == "rural" else "urbano"
         d["metodo"] = "padrao"
         blocos._grava(plano, d)
-    for c, x in (("rural", "pelos pontos: rural.py rodar"), ("mista", "o modelo desenha"), ("urbana", "o modelo desenha")):
+    if quartos:
+        print(f"{quartos} blocos com cidade foram divididos em quartos (NO, NE, SO, SE), para as figuras caberem na pergunta.")
+    for c, x in (("rural", "pelos pontos"), ("mista", "ruas do IBGE"), ("urbana", "ruas do IBGE")):
         l = [n for n in d["ordem"] if d["blocos"][n]["classe"] == c]
         print(f"{c} ({len(l)}), {x}: " + (", ".join(l[:40]) or "nenhum") + (f" e mais {len(l) - 40}" if len(l) > 40 else ""))
+    print("Para fazer: padrao rodar")
     return 0
+
+
+def _em_quartos(plano, d, n):
+    """Troca o bloco n por quatro, no mesmo lugar da fila, e refaz os vizinhos. Devolve os nomes."""
+    from qgis.core import QgsGeometry, QgsRectangle
+    b = d["blocos"][n]
+    g = QgsGeometry.fromWkt(b["wkt"])
+    c = g.boundingBox()
+    mx, my, novos = c.center().x(), c.center().y(), {}
+    for s, r in (("NO", (c.xMinimum(), my, mx, c.yMaximum())), ("NE", (mx, my, c.xMaximum(), c.yMaximum())), ("SO", (c.xMinimum(), c.yMinimum(), mx, my)), ("SE", (mx, c.yMinimum(), c.xMaximum(), my))):
+        q = g.intersection(QgsGeometry.fromRect(QgsRectangle(*r)))
+        if not q.isEmpty() and q.area() > 0:
+            novos[f"{n}-{s}"] = q
+    if set(novos) & set(d["blocos"]):
+        return []
+    for k, q in novos.items():
+        os.makedirs(os.path.join(plano, k), exist_ok=True)
+        a = os.path.join(plano, k, "area.gpkg")
+        if not os.path.exists(a):
+            blocos._camada_nova(a, "area_do_bloco", "MultiPolygon" if q.isMultipart() else "Polygon", d["crs"], ["nome"], [(q, [k])])
+    perto = max(c.width(), c.height()) * 1e-4
+    velhos = {v: QgsGeometry.fromWkt(d["blocos"][v]["wkt"]) for v in b["vizinhos"]}
+    for k, q in novos.items():
+        v = [x for x in novos if x != k] + [x for x, h in velhos.items() if q.distance(h) <= perto]
+        d["blocos"][k] = dict(wkt=q.asWkt(9), vizinhos=v, situacao=b["situacao"], pai=n)
+    for v in velhos:
+        d["blocos"][v]["vizinhos"] = [x for x in d["blocos"][v]["vizinhos"] if x != n] + [k for k in novos if v in d["blocos"][k]["vizinhos"]]
+    i = d["ordem"].index(n)
+    d["ordem"][i:i + 1] = list(novos)
+    del d["blocos"][n]
+    return list(novos)
 
 
 # ============================================================== um bloco
@@ -127,6 +177,7 @@ def _chama(*args, codigo=None):
 
 
 class Bloco:
+    """Área rural: o modelo marca pontos, o programa traça. Três perguntas."""
     def __init__(self, plano, nome, d, modelo, teto):
         self.plano, self.nome, self.d, self.modelo, self.teto = plano, nome, d, modelo, teto
         self.pasta = os.path.join(plano, nome)
@@ -158,39 +209,42 @@ class Bloco:
                 return x
         raise RuntimeError(x["erro"])
 
-    def fazer(self):
-        t0 = time.time()
-        gpkg = blocos.banco(self.plano, self.nome)
-        velhos = [x for x in (self.sessao, self.tarefa, gpkg) if os.path.exists(x)]
-        if velhos:                                         # tentativa anterior: guarda, não apaga
+    def _guarda(self):
+        """Tentativa anterior: guarda, não apaga."""
+        b = blocos.banco(self.plano, self.nome)
+        velhos = [x for x in (self.sessao, self.tarefa, b, b + "-wal", b + "-shm") if os.path.exists(x)]
+        if velhos:
             g = os.path.join(self.pasta, "anterior_" + time.strftime("%Y%m%d-%H%M%S"))
-            os.makedirs(g)
+            os.makedirs(g, exist_ok=True)
             for x in velhos:
                 shutil.move(x, g)
-        c, t = _chama("abrir", "--pasta", self.sessao, *[y for x in [*self.d["imagem"], os.path.join(self.pasta, "area.gpkg")] for y in ("--camada", x)])
-        if c == 3:
-            raise Depois("memória: " + t.strip()[:200])
-        if c:
-            raise RuntimeError("a sessão não abriu: " + " ".join(t.split())[-300:])
-        feito = False
-        try:
+
+    def _abre(self):
+        """Abre a sessão e cria o banco. Arquivo preso por um instante, no Windows: tenta de novo; aqui ainda não gastou nada."""
+        for vez in (1, 2, 3):
+            self._guarda()
+            c, t = _chama("abrir", "--pasta", self.sessao, *[y for x in [*self.d["imagem"], os.path.join(self.pasta, "area.gpkg")] for y in ("--camada", x)])
+            if c == 3:
+                raise Depois("memória: " + t.strip()[:200])
             try:
-                self.passo("v.criar_banco(%r)" % gpkg, f"from via_dsg import Via\nv = Via({self.tarefa!r}, escala={self.d['escala']})")
-            except RuntimeError as x:                      # arquivo preso por um instante, no Windows; ainda não gastou nada
-                raise Depois(f"o banco não foi criado: {x}")
+                if c:
+                    raise RuntimeError("a sessão não abriu: " + " ".join(t.split())[-300:])
+                return self.passo("v.criar_banco(%r)" % blocos.banco(self.plano, self.nome), f"from via_dsg import Via\nv = Via({self.tarefa!r}, escala={self.d['escala']})")
+            except RuntimeError as x:
+                _chama("fechar", "--pasta", self.sessao, "--descartar")
+                if vez == 3:
+                    raise Depois(f"o banco não foi criado: {x}")
+                time.sleep(5 * vez)
+
+    def fazer(self):
+        t0, feito = time.time(), False
+        self._abre()
+        try:
             r = self.passo(f'v.definir(imagem={self.d["imagem"][0]!r}, destino="infra_via_deslocamento_l", area="area_do_bloco")')
             if "erro" in r:
                 raise Pare(r["erro"])                      # imagem que não serve não serve para nenhum bloco
             self.passo("v.baixar_ibge()")
-            self.passo("v.escolher_metodo('rural')")
-            r = self.passo("v.rural_marcar()")
-            if "erro" in r:
-                raise RuntimeError(r["erro"])
-            r = self.etapa("rural_tracar", r, 1)
-            r = self.etapa("rural_tracar", r, 2)
-            if r.get("sem_via"):
-                raise RuntimeError("sem feição")
-            a = self.etapa("rural_atributos", r, 3)
+            a = self.perguntas()
             g = self.passo("v.gravar(salvar=True, mesmo_com_pendencias=True)")
             if "erro" in g:
                 raise RuntimeError(g["erro"] + " " + str(g.get("detalhe") or ""))
@@ -198,13 +252,41 @@ class Bloco:
         finally:
             _chama("fechar", "--pasta", self.sessao, *([] if feito else ["--descartar"]))
             _grava(os.path.join(self.pasta, "uso.json"), dict(self.resumo(), min=round((time.time() - t0) / 60, 1)))
-        r = dict(vias=g["vias"], km=a["km"], trilhas_tiradas=a["trilhas"]["tiradas"], osm=a.get("osm"), duvidas=g["para_o_revisor"].get("duvidas", 0), pendencias=g["pendencias"], dsgtools_sobrou=len((g.get("dsgtools") or {}).get("sobrou") or []),
-                 divisa=a["divisa"], **self.resumo(), min=round((time.time() - t0) / 60, 1))
-        _grava(os.path.join(self.pasta, "rural.json"), r)
+        r = dict(metodo=self.metodo, vias=g["vias"], **a, duvidas=g["para_o_revisor"].get("duvidas", 0), pendencias=g["pendencias"], dsgtools_sobrou=len((g.get("dsgtools") or {}).get("sobrou") or []),
+                 **self.resumo(), min=round((time.time() - t0) / 60, 1))
+        _grava(os.path.join(self.pasta, "resultado.json"), r)
         return r
+
+    metodo = "rural"
+
+    def perguntas(self):
+        self.passo("v.escolher_metodo('rural')")
+        r = self.passo("v.rural_marcar()")
+        if "erro" in r:
+            raise RuntimeError(r["erro"])
+        r = self.etapa("rural_tracar", r, 1)
+        r = self.etapa("rural_tracar", r, 2)
+        if r.get("sem_via"):
+            raise RuntimeError("sem feição")
+        a = self.etapa("rural_atributos", r, 3)
+        return dict(km=a["km"], trilhas_tiradas=a["trilhas"]["tiradas"], osm=a.get("osm"), divisa=a["divisa"])
 
     def resumo(self):
         return dict(tokens=sum(u["tokens"] for u in self.uso), usd=round(sum(u["usd"] for u in self.uso), 4), chamadas=len(self.uso))
+
+
+class Urbano(Bloco):
+    """Área urbana ou mista: o programa monta a malha do IBGE; o modelo confere na imagem, corrige e dá os atributos. Duas perguntas."""
+    metodo = "urbano"
+
+    def perguntas(self):
+        self.passo("v.escolher_metodo('urbano')")
+        p = self.passo("v.urbano_partida()")
+        if "erro" in p:
+            raise RuntimeError(p["erro"])
+        c = self.etapa("urbano_corrigir", p, 1)
+        a = self.etapa("urbano_fechar", c, 2)
+        return dict(km=a["km"], km_programa=p["km"], correcoes=[c["feito"], a["feito"]], nao_aplicado=c["nao_aplicado"] + a["nao_aplicado"], osm=a["osm"], divisa=a["divisa"])
 
 
 def _grava(arq, d):
@@ -213,15 +295,20 @@ def _grava(arq, d):
 
 
 # ================================================================ a fila
+def _quer(B, n, so):
+    """O bloco está no pedido --so, pelo nome dele ou pelo do bloco de que é quarto."""
+    return not so or n in so or B[n].get("pai") in so
+
+
 def _reserva(plano, so):
-    """O próximo bloco rural que não é vizinho de nenhum em andamento, ou None. Conta também os que os agentes estão fazendo."""
+    """O próximo bloco da fila que não é vizinho de nenhum em andamento, ou None. Conta também os que os agentes estão fazendo."""
     with blocos._vez(plano):
         d = blocos._le(plano)
         B = d["blocos"]
         rodando = {n for n in B if B[n]["situacao"] == "rodando"}
-        fila = [n for n in d["ordem"] if B[n]["situacao"] == "rural" and (not so or n in so)]
+        fila = [n for n in d["ordem"] if B[n]["situacao"] in FILA and _quer(B, n, so)]
         pode = [n for n in fila if not rodando & set(B[n]["vizinhos"])] if len(rodando) < d["simultaneos"] else []
-        n = max(pode[:12], key=lambda n: sum(B[v]["situacao"] == "rural" for v in B[n]["vizinhos"]), default=None)
+        n = max(pode[:12], key=lambda n: sum(B[v]["situacao"] in FILA for v in B[n]["vizinhos"]), default=None)
         if n:
             B[n].update(situacao="rodando", inicio=time.strftime("%Y-%m-%d %H:%M:%S"))
             blocos._grava(plano, d)
@@ -235,12 +322,12 @@ def _reserva(plano, so):
 
 
 def _refaz(plano, so):
-    """Bloco rural que falhou volta para a fila quando o comando é repetido. O que não tem nenhuma via fica como está."""
+    """Bloco que falhou volta para a fila quando o comando é repetido. O que não tem nenhuma via fica como está."""
     with blocos._vez(plano):
         d = blocos._le(plano)
-        l = [n for n, b in d["blocos"].items() if b["situacao"] == "falhou" and b.get("classe") == "rural" and b.get("motivo") != "sem feição" and (not so or n in so)]
+        l = [n for n, b in d["blocos"].items() if b["situacao"] == "falhou" and b.get("classe") and b.get("motivo") != "sem feição" and _quer(d["blocos"], n, so)]
         for n in l:
-            d["blocos"][n]["situacao"] = "rural"
+            d["blocos"][n]["situacao"] = "rural" if d["blocos"][n]["classe"] == "rural" else "urbano"
         if l:
             blocos._grava(plano, d)
 
@@ -261,20 +348,20 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
         print("O plano não tem a imagem. Crie com: blocos criar ... --imagem mosaico.tif")
         return 1
     if not _claude()[0]:
-        print("Comando claude não encontrado. Sem ele, o agente faz os blocos rurais pelas etapas do SKILL.md.")
+        print("Comando claude não encontrado. Sem ele, o agente faz os blocos pelas etapas do SKILL.md.")
         return 1
     blocos._qgis()
     so, motivo, seguidos, gasto, feitos, ruins, vivos, t0 = set(so or ()), None, 0, 0.0, 0, [], {}, time.time()
     if d["metodo"] == "padrao":
         _refaz(plano, so)
-    print(f"{_reserva_conta(plano, so)} blocos rurais a fazer, até {d['simultaneos']} ao mesmo tempo, nunca vizinhos.", flush=True)
+    print(f"{_reserva_conta(plano, so)} blocos a fazer, até {d['simultaneos']} ao mesmo tempo, nunca vizinhos.", flush=True)
     with concurrent.futures.ThreadPoolExecutor(12) as ex:
         while True:
             n = None
             if not motivo:
                 n, d, falta = _reserva(plano, so)
                 if n:
-                    vivos[ex.submit(Bloco(plano, n, d, modelo, por_pergunta).fazer)] = n
+                    vivos[ex.submit((Bloco if d["blocos"][n]["classe"] == "rural" else Urbano)(plano, n, d, modelo, por_pergunta).fazer)] = n
                     continue
                 if not falta and not vivos:
                     break
@@ -297,7 +384,7 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
                         print(f"{n}: sem nenhuma via", flush=True)
                         continue
                     volta = isinstance(x, (Pare, Depois))
-                    _situa(plano, n, "rural" if volta else "falhou", **({} if volta else dict(motivo=str(x)[:200])))
+                    _situa(plano, n, ("rural" if d["blocos"][n]["classe"] == "rural" else "urbano") if volta else "falhou", **({} if volta else dict(motivo=str(x)[:200])))
                     seguidos += 1
                     ruins.append(n)
                     print(f"ERRO {n}: {x}" + (" (volta para a fila)" if volta else ""), flush=True)
@@ -320,25 +407,27 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
 
 def _reserva_conta(plano, so):
     B = blocos._le(plano)["blocos"]
-    return sum(b["situacao"] == "rural" and (not so or n in so) for n, b in B.items())
+    return sum(b["situacao"] in FILA and _quer(B, n, so) for n, b in B.items())
 
 
 def resumo(plano):
-    d, L, S = blocos._le(plano), ["| Bloco | Vias | km | Dúvidas | Trilhas tiradas | Tokens | US$ | min |", "|---|---|---|---|---|---|---|---|"], [0] * 5
+    d, L, S = blocos._le(plano), ["| Bloco | Método | Vias | km | Dúvidas | Tokens | US$ | min |", "|---|---|---|---|---|---|---|---|"], {}
     for n in d["ordem"]:
-        a = os.path.join(plano, n, "rural.json")
-        if d["blocos"][n]["situacao"] != "pronto" or not os.path.exists(a):
+        a = next((x for x in (os.path.join(plano, n, y) for y in ("resultado.json", "rural.json")) if os.path.exists(x)), "")   # rural.json: até a 0.5.3
+        if d["blocos"][n]["situacao"] != "pronto" or not a:
             continue
         with open(a, encoding="utf-8") as f:
             r = json.load(f)
-        S = [x + y for x, y in zip(S, (1, r["vias"], r["km"], r["tokens"], r["usd"]))]
-        L.append(f"| {n} | {r['vias']} | {r['km']} | {r['duvidas']} | {r['trilhas_tiradas']} | {r['tokens']} | {r['usd']:.3f} | {r['min']} |")
-    if S[0]:
-        L += [f"| Total ({S[0]}) | {S[1]} | {S[2]:.1f} | | | {S[3]} | {S[4]:.2f} | |", f"| Por bloco | {S[1] / S[0]:.0f} | {S[2] / S[0]:.1f} | | | {S[3] / S[0]:.0f} | {S[4] / S[0]:.3f} | |"]
-        with open(os.path.join(plano, "rural.md"), "w", encoding="utf-8") as f:
+        m = r.get("metodo", "rural")
+        S[m] = [x + y for x, y in zip(S.get(m, [0] * 5), (1, r["vias"], r["km"], r["tokens"], r["usd"]))]
+        L.append(f"| {n} | {m} | {r['vias']} | {r['km']} | {r['duvidas']} | {r['tokens']} | {r['usd']:.3f} | {r['min']} |")
+    for m, x in sorted(S.items()):
+        L += [f"| Total {m} ({x[0]}) | | {x[1]} | {x[2]:.1f} | | {x[3]} | {x[4]:.2f} | |", f"| Por bloco {m} | | {x[1] / x[0]:.0f} | {x[2] / x[0]:.1f} | | {x[3] / x[0]:.0f} | {x[4] / x[0]:.3f} | |"]
+    if S:
+        with open(os.path.join(plano, "padrao.md"), "w", encoding="utf-8") as f:
             f.write("\n".join(L) + "\n")
-    print("\n".join(L[-2:]) if len(L) > 45 else "\n".join(L))
-    print(f"Tabela: {os.path.join(plano, 'rural.md')}")
+    print("\n".join(L[-2 * len(S):]) if len(L) > 45 else "\n".join(L))
+    print(f"Tabela: {os.path.join(plano, 'padrao.md')}")
     return 0
 
 

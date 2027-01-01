@@ -42,7 +42,7 @@ v = Via(r"<trabalho>\tarefa", escala=50000)      # 25000 é o padrão; a escala 
 
 **2. Fontes.** `v.baixar_ibge()` (nomes das ruas e BC250). **Se vier `PARE`, pare:** não trace só pela imagem; feche a sessão e passe ao operador o texto do erro. Se houver rodovia, `v.baixar_dnit()` uma vez; sem resposta, siga.
 
-**2b. Método.** `v.escolher_metodo()` classifica a área pelos endereços do Censo, sem gastar tokens. Se responder `metodo: rural`, faça a seção "Área rural" abaixo e pule para o passo 10. Se responder `modelo` (urbana ou mista), siga do passo 3 em diante. Se o operador pediu o **método completo**, chame `v.escolher_metodo("completo")`: você desenha tudo, em qualquer área.
+**2b. Método.** `v.escolher_metodo()` classifica a área pelos endereços do Censo, sem gastar tokens. Se responder `metodo: rural` ou `metodo: urbano`, faça a seção "Área rural" ou "Área urbana ou mista" abaixo e pule para o passo 10. Se o operador pediu o **método completo**, chame `v.escolher_metodo("completo")`: aí você desenha tudo, em qualquer área, do passo 3 em diante.
 
 **3. Partida.** Bairro de quadras regulares: `v.ruas_das_faces()`, depois `v.juntar_pistas()`, `v.medir()` e, se o deslocamento comum passar de 2 m, `v.ajustar_por_pares(...)`; por fim `v.ajuste_fino()`. Área rural, morro ou ocupação irregular: vá direto ao passo 4.
 
@@ -84,6 +84,14 @@ Você marca pontos; o programa traça, põe nomes e siglas, casa a divisa, valid
 3. Voltam as vias numeradas (`pedido_3.txt`, quadros `atributos_*`): responda em `v.rural_atributos(resposta)` e feche com `v.gravar(salvar=True)`.
 
 Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura, pasto, mata ou entre talhões só entra se leva a uma sede, liga duas vias ou tem trajeto de GPS do IBGE. Não abra janelas nem varra. Se o resultado sair visivelmente ruim, diga ao operador que essa área pede o método completo; não refaça por conta própria.
+
+## Área urbana ou mista (método padrão)
+
+O programa monta a malha com as ruas do IBGE, liga e encosta na imagem; você confere, corrige e dá os atributos. São duas perguntas:
+1. `v.urbano_partida()` devolve `leia` (um `pedido_1.txt`) e as figuras, cada quadro limpo e com a malha. Leia o pedido e abra os quadros de uma vez. Responda com o JSON pedido em `v.urbano_corrigir(resposta)`.
+2. Volta a malha corrigida (`pedido_2.txt`, quadros `atributos_*`): responda em `v.urbano_fechar(resposta)` e feche com `v.gravar(salvar=True)`.
+
+Não abra janelas nem varra. Área maior que 7 km² se divide antes: no plano de blocos, `padrao.bat classificar` faz isso sozinho. Se o resultado sair visivelmente ruim (ocupação irregular, morro, loteamento que o IBGE ainda não tem), diga ao operador que essa área pede o método completo.
 
 ## Responder
 

@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.5.3, 31/12/2026. Em teste.
+Versão 0.6.0, 01/01/2027. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -8,12 +8,13 @@ Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:
 
 | | Área urbana ou mista | Área rural |
 |---|---|---|
-| **Padrão** | o modelo desenha e preenche | o modelo marca pontos e o programa traça, com nome, sigla e jurisdição do IBGE |
+| **Padrão** | o programa monta as ruas do IBGE; o modelo confere na imagem, corrige e dá os atributos | o modelo marca pontos e o programa traça, com nome, sigla e jurisdição do IBGE |
 | **Completo** (opcional) | o modelo desenha e preenche | o modelo desenha e preenche |
 
-O padrão gasta menos no rural. O completo gasta mais e serve para a área em que só o desenho do modelo dá a qualidade pedida; peça "método completo" ao agente.
+O completo gasta muito mais e serve para a área em que só o desenho do modelo dá a qualidade pedida; peça "método completo" ao agente.
 
 - **Rural ou urbana:** sai dos endereços do Censo 2022 (CNEFE), sem gastar tokens. A área é dividida em quadrículas de uns 500 m; a parte com mais de 200 endereços por km² decide: abaixo de 5% é rural, de 5 a 25% mista, acima urbana. Os limites são escolha nossa.
+- **Malha urbana:** as Faces de Logradouros do IBGE são lados de quadra; o programa calcula o eixo das ruas, liga e leva à imagem. O modelo olha cada quadro com e sem a malha e corrige rua deslocada, ligação que falta, rua que o IBGE não tem e viaduto. Bloco com cidade maior que 6 km² é dividido em quartos.
 - **Traçado rural:** o programa procura na imagem o que tem cara de via e liga os pontos marcados pelo caminho de menor custo. Os trajetos de GPS dos recenseadores do IBGE ajudam. O modelo vê o resultado uma vez e corrige.
 - **Lavoura, pasto e mata:** carreador e trilha ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
 
@@ -44,13 +45,14 @@ As Faces de Logradouros 2022 e a BC250 2025, os endereços do Censo 2022 e os tr
 | `CORRETOR.md`, `BLOCOS.md`, `referencia.md` | correção de flags, área grande em blocos e casos especiais; o agente abre só quando precisa |
 | `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `blocos.py` | divide a área em blocos e junta os bancos |
-| `rural.py`, `rural.bat` | classificam os blocos e fazem os rurais, em paralelo |
+| `padrao.py`, `padrao.bat` | classificam os blocos e os fazem pelo método padrão, em paralelo |
 | `rural_marcar.md`, `rural_atributos.md` | as perguntas feitas ao modelo no rural |
+| `urbano_conferir.md`, `urbano_atributos.md` | as perguntas feitas ao modelo no urbano |
 | `estilos/` | simbologia da EDGV Topo, usada só com `ver --estilo-dsg` |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas) e `teste_rural.py` (área rural pelos pontos). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas) `teste_rural.py` (área rural pelos pontos) e `teste_urbano.py` (área urbana pelas ruas do IBGE). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
@@ -70,12 +72,12 @@ O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS 
 
 > Use o agente via-deslocamento, **método completo**, em blocos, com o plano C:\trabalho\plano.
 
-Os blocos rurais também rodam direto no Prompt de Comando, com a conta do Claude ligada:
+Pelo método padrão, os blocos também rodam direto no Prompt de Comando, com a conta do Claude ligada:
 
 ```
 sem_janela.bat blocos criar --plano C:\trabalho\plano --grade C:\trabalho\grade.gpkg --campo nome --escala 50000 --simultaneos 4 --imagem C:\trabalho\mosaico.tif
-rural.bat classificar --plano C:\trabalho\plano
-rural.bat rodar --plano C:\trabalho\plano --teto 15
+padrao.bat classificar --plano C:\trabalho\plano
+padrao.bat rodar --plano C:\trabalho\plano --teto 15
 ```
 
 Blocos vizinhos, mesmo só pelo canto, nunca rodam ao mesmo tempo; se só restarem vizinhos, rodam menos. O máximo é 12, e uma sessão nova só abre se sobrar 1 GB de memória depois dela.
@@ -146,14 +148,24 @@ No Windows (QGIS 4.2.3), a 0.5.1 fez outros quatro blocos rurais em 3 minutos, s
 
 **Gasto**
 
-| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.5) |
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Antes | Agora (0.6.0) |
 |---|---|---|
 | Rural, tokens | 1,7 a 2 milhões | 61 mil |
 | Rural, custo | US$ 0,53 a 0,59 | US$ 0,25 |
-| Urbana, tokens | cerca de 35 milhões | cerca de 35 milhões |
-| Urbana, custo | cerca de US$ 8 | cerca de US$ 8 |
+| Urbana, tokens | cerca de 35 milhões | 265 mil |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 1 |
 
-Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Quase tudo são tokens lidos do cache, mais baratos.
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana antes: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Urbana agora: média de 4 quartos (66 mil tokens e US$ 0,24 cada), vezes quatro, medida com o protótipo desta versão. Antes, quase tudo eram tokens lidos do cache, mais baratos.
+
+## Novidades da 0.6.0
+
+- **Área urbana e mista com método próprio**, no lugar do desenho pelo modelo: `urbano_partida()`, `urbano_corrigir()` e `urbano_fechar()`, com duas perguntas. O jeito anterior continua, no método completo.
+- `padrao.bat` substitui `rural.bat` e faz blocos rurais, mistos e urbanos. Bloco grande com cidade é dividido em quartos.
+- Viaduto passa por cima sem nó com a via de baixo, também quando a malha do IBGE o parte em dois.
+- Cortar de novo na moldura não troca mais o número das vias; ruas que entram pela borda sumiam na poda.
+- Se o Windows prender o arquivo do banco ao criar, o programa tenta de novo.
+
+Teste: quatro quartos de bloco em Campo Grande/MS, 1:50.000, mosaico de 4,8 m. No Windows (QGIS 4.2.3), com o protótipo: 4 a 5 minutos por quarto, sem defeito nas rotinas do DSGTools, e cerca de 1,5 km de traçado errado em 124 km nos três últimos. Depois das correções, em Linux (QGIS 4.4.1), os quatro gravaram sem erro de validação e cobrem de 91 a 99% da extração anterior a até 15 m; a anterior partiu das mesmas ruas do IBGE, então isso não é prova independente. Esta versão ainda não rodou no Windows, nem a área urbana em 1:25.000. Ponto fraco: avenida em curva e pistas separadas podem ficar uns 25 m fora.
 
 ## Novidades da 0.5.3
 
