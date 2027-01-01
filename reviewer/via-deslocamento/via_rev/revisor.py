@@ -25,6 +25,7 @@ from . import checagens as C
 from . import nomes as N
 from .fonte import Fonte
 from .imagem import Imagem, _texto
+from .rapido import Rapido
 from .transportes import CAMADAS as OUTRAS, OBRAS, Transportes, ordem
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -46,7 +47,7 @@ def _limpo(v):
     return None if v is None or v == NULL else v
 
 
-class Revisor(Imagem, Fonte, Transportes):
+class Revisor(Rapido, Imagem, Fonte, Transportes):
     """Uma revisão: uma área, uma imagem, uma camada de vias. O estado fica na pasta."""
 
     def __init__(self, pasta, escala=None):
@@ -856,7 +857,8 @@ class Revisor(Imagem, Fonte, Transportes):
         t = ["# Relatório da revisão de via de deslocamento", "",
              f'Modelo: {s["modelo"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}.',
              f'Vias revisadas: {s["vias"]}, {s["km"]:.2f} km'.replace(".", ",") + f'. Janelas olhadas: {s["janelas"] - s["janelas_por_ver"]} de {s["janelas"]}. '
-             f'Trechos com atributos comparados à imagem: {s["vias"] - s["atributos_por_ver"]} de {s["vias"]}.',
+             + ("Método padrão: duas perguntas ao modelo; atributos conferidos por regra, pela fonte, pelo resto da rua e pela cor da via na imagem." if self.est.get("rapido") else
+                f'Trechos com atributos comparados à imagem: {s["vias"] - s["atributos_por_ver"]} de {s["vias"]}.'),
              "A camada de vias não foi alterada pelo revisor.", "", "## Imagem e fontes", "", *self._texto_fontes(), "", "## Flags", "", "| Nº | Camada | Código | Via | O que está errado | Como foi achado |", "|---|---|---|---|---|---|"]
         como = lambda x: "visto na imagem" if x["origem"] == "olho" else "regra" if x["grav"] == "erro" else "indicado por regra, conferido na imagem" if x["sit"] == "flag" else "regra, sem conferência"
         for x in ap:
