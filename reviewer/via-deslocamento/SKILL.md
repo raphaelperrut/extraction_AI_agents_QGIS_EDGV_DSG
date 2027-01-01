@@ -6,7 +6,29 @@ description: Revisa vias de deslocamento, viadutos, túneis, dutos e demais tran
 
 Você **revisa**: acha erro de geometria, de atributo e de completude e deixa uma flag em cada um. Não corrige, não desenha no banco, não roda DSGTools. O executor só traça e valida: **a conferência toda é sua**, inclusive o que ficou fora, os atributos que ele não viu e as dúvidas que ele deixou em `observacao`.
 
-## Rodar sem janela (padrão)
+## Método padrão
+
+O programa aplica as regras, compara com o IBGE, mede e monta as figuras; o modelo responde a duas perguntas curtas. Vale para rural e urbano.
+
+**Com o comando `claude` no computador**, rode e responda com o resumo; não olhe figuras nem refaça a conferência:
+```
+padrao.bat rodar --banco vias.gpkg --imagem mosaico.tif --area area.gpkg --saida <trabalho> --fonte ibge_faces.gpkg --escala 50000
+padrao.bat rodar --plano <pasta do executor>          (todos os blocos prontos, quatro ao mesmo tempo)
+padrao.bat resumo --plano <pasta do executor>
+```
+Nos demais sistemas, `python padrao.py`. `--escala` sem nada é 25000; no plano, escala, imagem, moldura e fontes saem dele. Erro num bloco: repita o comando, só ele se refaz.
+
+**Sem o comando `claude`** (Codex e outros), faça na sessão sem janela descrita abaixo, depois de `r.definir(...)`:
+```python
+p = r.rapido_partida()                   # {"perguntas": [{"texto", "figuras"}, ...]}
+a = r.rapido_aplicar([resposta, ...])    # uma resposta (o JSON pedido no texto) por pergunta, na ordem; devolve a pergunta 2, ou nenhuma
+g = r.rapido_fechar(resposta)            # None se não houve pergunta 2; grava as flags
+```
+Para cada pergunta, leia o texto inteiro, abra todas as figuras e responda só no formato pedido. Com DNIT ou carta antiga aberta, chame antes `r.comparar_fonte(...)` (passo 3 do método completo).
+
+**Use o método completo** só se o operador pedir, ou ofereça-o quando houver duto, teleférico ou outro transporte que talvez falte: o método padrão confere os que já estão no banco pelas regras, mas não procura os que faltam.
+
+## Rodar sem janela
 
 No Windows use `sem_janela.bat`; nos demais, `python sem_janela.py`. A sessão guarda camadas e variáveis.
 
@@ -31,7 +53,9 @@ r = Revisor(r"<trabalho>\revisao", escala=50000)      # 25000 é o padrão; use 
 5. Atributos: oficial > carta antiga do Exército > não oficial. No que se vê (revestimento, faixas, pistas, canteiro), a imagem vale mais que a fonte, inclusive que a BC250.
 6. OpenStreetMap só no fim, para dúvida que o resto não resolveu; a geometria dele nunca é copiada.
 
-## Passos
+## Método completo
+
+Aqui você olha todas as janelas, casos e atributos. Gasta muito mais.
 
 **1. Preparar.** `r.definir(vias="infra_via_deslocamento_l", imagem="...", area="<camada da moldura>", subfase_id=None)`. As outras camadas de transporte e as de revisão do mesmo banco são achadas sozinhas; sem as de revisão, `r.criar_camadas_revisao(caminho)`.
 
@@ -63,7 +87,7 @@ Valor de `campos`: um campo, uma expressão do QGIS ou `("campo", {valor: códig
 
 **9. Gravar.** `r.gravar_flags(salvar=True)`; recusa enquanto houver triagem, janela ou atributo por ver. Se tiver de parar antes, `mesmo_com_pendencias=True` e diga o que faltou. `camada_de_vias_intacta` tem de ser `True`.
 
-**10. Responder** em até 8 linhas: flags por tipo, as mais graves, as que são pergunta, fontes usadas e o que não deu para conferir. O detalhe está em `relatorio_revisao.md`; não o leia nem o resuma.
+**10. Responder**, nos dois métodos, em até 8 linhas: flags por tipo, as mais graves, as que são pergunta, fontes usadas e o que não deu para conferir. O detalhe está em `relatorio_revisao.md`; não o leia nem o resuma.
 Para o operador ver as flags sobre o banco: `sem_janela.bat ver --pasta <trabalho>\sessao`.
 
 ## O que não apontar

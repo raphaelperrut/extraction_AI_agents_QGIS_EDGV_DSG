@@ -11,7 +11,7 @@ Cada agente especializado cuida de uma subfase da extração. Para quem trabalha
 | Subfase | Extração ([`extractor`](extractor)) | Revisão ([`reviewer`](reviewer)) |
 |---|---|---|
 | **Orquestrador** (todas, pela fila do SAP) | [0.3.0, em teste](extractor/orquestrador/LEIA-ME.md) | [0.3.0, em teste](reviewer/orquestrador/LEIA-ME.md) |
-| Via de deslocamento | [0.6.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.4.1, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
+| Via de deslocamento | [0.6.0, em teste](extractor/via-deslocamento/LEIA-ME.md) | [0.5.0, em teste](reviewer/via-deslocamento/LEIA-ME.md) |
 | Ferrovia | [0.4.0, em teste](extractor/ferrovia/LEIA-ME.md) | [0.4.0, em teste](reviewer/ferrovia/LEIA-ME.md) |
 | Hidrografia | [0.3.0, em teste](extractor/hidrografia/LEIA-ME.md) | [0.3.0, em teste](reviewer/hidrografia/LEIA-ME.md) |
 | Área edificada | [0.6.0, em teste](extractor/area-edificada/LEIA-ME.md) | [0.6.0, em teste](reviewer/area-edificada/LEIA-ME.md) |
@@ -113,16 +113,16 @@ Cada via recebe os atributos da EDGV 3.0 Topo, como tipo e número de faixas.
 
 ![Tabela de atributos das vias da Serra do Mar aberta no QGIS](docs/figuras/via_executor_tabela_serra.png)
 
-**Gasto.** Desde a 0.5, na área rural o modelo só marca pontos e o programa traça e preenche. Desde a 0.6, na área urbana o programa monta as ruas do IBGE e o modelo confere na imagem e corrige. O método em que o modelo desenha tudo continua, como opção.
+**Gasto.** Desde a 0.5, na área rural o modelo só marca pontos e o programa traça e preenche. Desde a 0.6, na área urbana o programa monta as ruas do IBGE e o modelo confere na imagem e corrige. O método em que o modelo desenha tudo continua, como opção. Desde a 0.5 do revisor, o programa confere as regras e o IBGE, e o modelo só responde a duas perguntas sobre as figuras.
 
-| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Executor, antes | Executor, agora (0.6.0) | Revisor, agora (0.4.1) |
-|---|---|---|---|
-| Rural, tokens | 1,7 a 2 milhões | 61 mil | 1,2 milhão |
-| Rural, custo | US$ 0,53 a 0,59 | US$ 0,25 | US$ 0,67 |
-| Urbana, tokens | cerca de 35 milhões | 265 mil | 10,7 milhões |
-| Urbana, custo | cerca de US$ 8 | cerca de US$ 1 | US$ 4,33 |
+| Bloco de cerca de 16 km², em 1:50.000, com o Claude Sonnet | Executor, antes | Executor, agora (0.6.0) | Revisor, antes (0.4.1) | Revisor, agora (0.5.0) |
+|---|---|---|---|---|
+| Rural, tokens | 1,7 a 2 milhões | 61 mil | 1,2 milhão | cerca de 125 mil |
+| Rural, custo | US$ 0,53 a 0,59 | US$ 0,25 | US$ 0,67 | cerca de US$ 0,48 |
+| Urbana, tokens | cerca de 35 milhões | 265 mil | 10,7 milhões | 185 mil |
+| Urbana, custo | cerca de US$ 8 | cerca de US$ 1 | US$ 4,33 | US$ 0,79 |
 
-Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana antes: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Urbana agora: média de 4 quartos (66 mil tokens e US$ 0,24 cada), vezes quatro, medida com o protótipo desta versão. Revisor: 4 blocos rurais e 4 quartos urbanos (média de 2,7 milhões de tokens e US$ 1,08 por quarto, vezes quatro). No executor de antes, quase tudo eram tokens lidos do cache, mais baratos.
+Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana antes: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Urbana agora: média de 4 quartos (66 mil tokens e US$ 0,24 cada), vezes quatro, medida com o protótipo desta versão. Revisor antes: 4 blocos rurais e 4 quartos urbanos (média de 2,7 milhões de tokens e US$ 1,08 por quarto, vezes quatro). Revisor agora: média de 4 quartos urbanos (46 mil tokens e US$ 0,20 cada) e de 4 quartos rurais (31 mil tokens e US$ 0,12 cada), vezes quatro; nos mesmos quartos rurais, a versão anterior gastou 680 mil tokens e US$ 0,40. No executor de antes, quase tudo eram tokens lidos do cache, mais baratos.
 
 **Conferência final com o DSGTools.** Nenhuma geometria inválida. Vértices não compartilhados: nenhum em Campo Grande; em Cubatão, 9 antes e nenhum depois da correção.
 

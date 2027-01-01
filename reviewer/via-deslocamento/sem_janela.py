@@ -8,15 +8,15 @@
     python sem_janela.py esperar                                  espera o que ainda está rodando
     python sem_janela.py ver                                      abre no QGIS uma cópia do banco, só para inspecionar
     python sem_janela.py fechar                                   encerra (--descartar joga fora o que não foi salvo; --forcar mata)
-    python sem_janela.py blocos ...                               divide a área em blocos e roda 2 a 4 ao mesmo tempo, nunca vizinhos (blocos.py)
+    python sem_janela.py blocos ...                               divide a área em blocos e roda vários ao mesmo tempo, nunca vizinhos (blocos.py)
 
-Opções: --pasta <sessão> (padrão: ./sessao_qgis), --espera <segundos> (padrão: 100), --banco <gpkg> e --so-atualizar (em ver).
+Opções: --pasta <sessão> (padrão: ./sessao_qgis), --espera <segundos> (padrão: 100), --banco <gpkg>, --so-atualizar e --estilo-dsg (em ver).
 Variáveis de ambiente, se a busca automática falhar: QGIS_PYTHON (python-qgis.bat), DSGTOOLS_DIR (pasta que contém DsgTools).
 
 A sessão é um processo só: camadas e variáveis continuam de uma chamada para a outra. A conversa é por arquivos na pasta,
 sem porta de rede. Este arquivo é igual em todos os agentes; qualquer Python 3.8 ou mais novo serve para chamá-lo. No Windows,
 sem_janela.bat acha o Python do QGIS sozinho e aceita os mesmos comandos.
-No máximo 4 sessões ao mesmo tempo no computador; da segunda em diante, só abre se sobrar memória (--forcar passa por cima).
+No máximo 12 sessões ao mesmo tempo no computador; da segunda em diante, só abre se sobrar memória (--forcar passa por cima).
 """
 import argparse
 import ast
@@ -35,8 +35,9 @@ import traceback
 AQUI = os.path.dirname(os.path.abspath(__file__))
 WIN = os.name == "nt"
 LIMITE = 6000            # caracteres que a chamada devolve; o resto fica no arquivo
+CORES = ("#ff2d2d", "#ffd400", "#00e5ff", "#ff8c00", "#7cff00", "#c77dff", "#ffffff", "#ff9ecb", "#3d8bff", "#00c48c", "#c8a26b", "#b0b0b0")
 OCIOSA = 2 * 3600        # sessão parada e sem nada por salvar se encerra sozinha
-SESSOES = 4              # quantas podem ficar abertas ao mesmo tempo
+SESSOES = 12             # quantas podem ficar abertas ao mesmo tempo
 SOBRA_MB = 1024          # memória que tem de restar no computador depois de abrir mais uma
 TIPICA_MB = 1000         # quanto se espera de uma sessão, antes de haver medida
 REGISTRO = os.path.join(tempfile.gettempdir(), "sem_janela_sessoes")
@@ -150,9 +151,10 @@ def _sessoes(menos=None):
         if _vivo(d.get("pid")):
             if d.get("pasta") != menos and d.get("uso_mb", 0) >= out.get(d["pasta"], {}).get("uso_mb", 0):
                 out[d["pasta"]] = d
-        elif d or time.time() - os.path.getmtime(a) > 60:
-            try:
-                os.remove(a)
+        else:
+            try:                                           # outra abertura pode apagar o mesmo registro neste instante
+                if d or time.time() - os.path.getmtime(a) > 60:
+                    os.remove(a)
             except OSError:
                 pass
     return list(out.values())
@@ -296,12 +298,12 @@ def _imagens_dos_blocos(banco):
     return im
 
 
-def ver(pasta, banco=None, so_atualizar=False, espera=100, camadas=()):
+def ver(pasta, banco=None, so_atualizar=False, espera=100, camadas=(), dsg=False):
     aberta = _vivo(_le(os.path.join(pasta, "sessao.json"), {}).get("pid"))
     if aberta and camadas:
         print("Com a sessão aberta, --camada não vale: a imagem é a da sessão.")
     r = 0 if aberta else abrir(pasta, None, camadas or (_imagens_dos_blocos(banco) if banco else []))
-    r = r or _pede(pasta, f"__inspecao__({(banco and os.path.abspath(banco))!r})", espera)
+    r = r or _pede(pasta, f"__inspecao__({(banco and os.path.abspath(banco))!r}, {dsg})", espera)
     qgz = os.path.join(pasta, "inspecao", "inspecao.qgz")
     if not aberta and not r:                               # abriu só para isto: não deixa sessão ocupando memória
         fechar(pasta)
@@ -515,7 +517,7 @@ def servir(pasta):
         fim.append(1)
         print("Sessão encerrada.")
 
-    espaco = {"__name__": "__sessao__", "__fechar__": fecha, "__inspecao__": lambda banco=None: _inspecao(pasta, [banco] if banco else gravados)}
+    espaco = {"__name__": "__sessao__", "__fechar__": fecha, "__inspecao__": lambda banco=None, dsg=False: _inspecao(pasta, [banco] if banco else gravados, dsg)}
     sys.path.insert(0, AQUI)
     s = dict(pid=os.getpid(), pronta=True, qgis=Qgis.QGIS_VERSION, dsgtools=dsg, camadas=[c.name() for c in P.mapLayers().values()],
              invalidas=[c.name() for c in P.mapLayers().values() if not c.isValid()])
@@ -568,8 +570,34 @@ def servir(pasta):
     os._exit(0)                                            # o fim do QGIS sem janela às vezes trava; aqui já não há nada aberto
 
 
-def _inspecao(pasta, bancos):
-    """Copia os bancos e monta inspecao.qgz, com estilo e só para leitura. Chamar de novo atualiza a cópia, sem duplicar."""
+def _simples(c):
+    """Traço fino e liso, uma cor por tipo, para comparar com a imagem. Área só com contorno."""
+    from qgis.core import QgsCategorizedSymbolRenderer, QgsFillSymbol, QgsLineSymbol, QgsMarkerSymbol, QgsRendererCategory, QgsSingleSymbolRenderer
+    g = c.geometryType()
+    g = getattr(g, "value", g)
+
+    def s(cor, larg="0.5"):
+        if g == 1:
+            return QgsLineSymbol.createSimple(dict(line_color=cor, line_width=larg, capstyle="round", joinstyle="round"))
+        if g == 2:
+            return QgsFillSymbol.createSimple(dict(style="no", outline_color=cor, outline_width=larg))
+        return QgsMarkerSymbol.createSimple(dict(name="circle", color=cor, size="2.4", outline_color="#000000", outline_width="0.2"))
+    if c.name().startswith("aux_revisao"):
+        return c.setRenderer(QgsSingleSymbolRenderer(s("#ff00ff", "0.7")))
+    if c.name().startswith("aux_"):
+        return c.setRenderer(QgsSingleSymbolRenderer(s("#ffffff", "0.3")))
+    k = c.fields().indexOf("tipo")
+    v = sorted((x for x in c.uniqueValues(k) if x is not None and str(x) != "NULL"), key=str) if k >= 0 else []
+    if not 1 < len(v) <= 24:
+        return c.setRenderer(QgsSingleSymbolRenderer(s(CORES[sum(map(ord, c.name())) % len(CORES)])))
+    m = c.editorWidgetSetup(k).config().get("map") or {}
+    nomes = {str(b): a for q in (m if isinstance(m, list) else [m]) for a, b in q.items()}
+    l = [QgsRendererCategory(x, s(CORES[i % len(CORES)]), nomes.get(str(x)) or f"tipo {x}") for i, x in enumerate(v)]
+    c.setRenderer(QgsCategorizedSymbolRenderer("tipo", l + [QgsRendererCategory(None, s("#ffffff"), "sem tipo")]))
+
+
+def _inspecao(pasta, bancos, dsg=False):
+    """Copia os bancos e monta inspecao.qgz, só para leitura, com traço simples ou, com dsg=True, a simbologia da EDGV. Chamar de novo atualiza a cópia, sem duplicar."""
     from qgis.core import QgsProject, QgsRasterLayer, QgsVectorLayer, QgsWkbTypes
     from qgis.PyQt.QtXml import QDomDocument
     P = QgsProject.instance()
@@ -589,7 +617,9 @@ def _inspecao(pasta, bancos):
             if not isinstance(c, QgsVectorLayer) or not c.isSpatial() or not c.featureCount():
                 continue
             q = os.path.join(AQUI, "estilos", c.name() + ".qml")
-            if os.path.exists(q):
+            if not dsg:
+                _simples(c)
+            elif os.path.exists(q):
                 doc = QDomDocument()                       # loadNamedStyle usaria antes o estilo guardado no banco
                 with open(q, encoding="utf-8") as f:
                     doc.setContent(f.read())
@@ -654,7 +684,7 @@ def main():
     a.add_argument("--camada", action="append", default=[])
     a.add_argument("--espera", type=float, default=100)
     a.add_argument("--banco")
-    for x in ("so-atualizar", "descartar", "forcar"):
+    for x in ("so-atualizar", "estilo-dsg", "descartar", "forcar"):
         a.add_argument("--" + x, action="store_true")
     o = a.parse_args()
     pasta = os.path.abspath(o.pasta)
@@ -676,7 +706,7 @@ def main():
         l = sorted(glob.glob(os.path.join(pasta, "pedido_*.py")))
         return _mostra(pasta, int(re.findall(r"\d+", os.path.basename(l[-1]))[0]), o.espera) if l else 0
     if o.acao == "ver":
-        return ver(pasta, o.banco, o.so_atualizar, o.espera, o.camada)
+        return ver(pasta, o.banco, o.so_atualizar, o.espera, o.camada, o.estilo_dsg)
     return fechar(pasta, o.descartar, o.forcar)
 
 

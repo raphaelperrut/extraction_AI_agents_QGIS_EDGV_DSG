@@ -42,6 +42,7 @@ VETOR = {
     "E15": ("Laço na linha", False, {"G04"}),
     "E16": ("Via não chega à moldura", False, {"R04"}),
     "E17": ("Vértice duplicado", False, {"G02"}),
+    "E18": ("Via que não existe na imagem", True, {"V01", "F02"}),
 }
 
 
@@ -89,7 +90,7 @@ def _abre(caminho, nome):
     return c
 
 
-def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
+def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None, escala=25000, rural=False):
     """Copia o banco e planta 'cada' erros de cada tipo, em vias sorteadas. Devolve só a contagem, para não estragar o teste."""
     if os.path.exists(copia) or os.path.abspath(origem) == os.path.abspath(copia):
         raise ValueError("A cópia já existe.")
@@ -199,7 +200,7 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
             usados.update(z for z, _ in M.liga[M.de[s]])
             nota(cod, [p], [v], "ponta no cruzamento", f"ponta a {abs(d):.1f} m " + ("depois" if d > 0 else "antes") + " do cruzamento")
         elif cod in ("E04", "E05", "E13", "E15", "E17", "E10"):
-            v = sorteia([v for v in V if comp(v) > 90 and reta(v) and borda(C.meio(V[v]["pts"])) > 30])
+            v = sorteia([v for v in V if comp(v) > 90 and (reta(v) or rural and cod == "E13" and comp(v) > 200) and borda(C.meio(V[v]["pts"])) > 30])
             if v is None:
                 return
             p, L = V[v]["pts"], comp(v)
@@ -221,8 +222,8 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
                 mete(s - .5, s + .5, [lado(s, h)])
                 nota(cod, [lado(s, h)], [v], "trecho reto", f"vértice a {abs(h):.0f} m da linha")
             elif cod == "E13":
-                h = R.uniform(10, 14) * R.choice((1, -1))
-                mete(18, L - 18, [lado(30, h), lado(L - 30, h)])
+                h = R.uniform(10, 14) * max(1, escala / 25000) * R.choice((1, -1))
+                mete(18, L - 18, [lado(30 + (L - 60) * k / max(1, L // 40), h) for k in range(int(max(1, L // 40)) + 1)])
                 nota(cod, [lado(s, h)], [v], "linha no meio da via", f"linha {abs(h):.0f} m ao lado da via")
             elif cod == "E15":
                 mete(s - 1, s + 1, [lado(s + 6, 5), lado(s, 9), lado(s - 6, 5)])
@@ -279,7 +280,7 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
             nota(cod, [M.nos[n]], [a for a, _ in r], "vias divididas no nó do cruzamento", "vias passam direto, sem nó" if cod == "E08" else "a via principal passa direto, sem divisão")
             usados.update(vs)
         elif cod == "E11":
-            v = sorteia([v for v in V if 60 < comp(v) < 300 and grau[M.de[(v, 0)]] >= 3 and grau[M.de[(v, 1)]] >= 3 and V[v]["at"]["tipo"] == 5
+            v = sorteia([v for v in V if 60 < comp(v) < (2000 if rural else 300) and grau[M.de[(v, 0)]] >= 3 and grau[M.de[(v, 1)]] >= 3 and (rural or V[v]["at"]["tipo"] == 5)
                          and borda(C.meio(V[v]["pts"])) > 60 and livre(*[z for k in (0, 1) for z, _ in M.liga[M.de[(v, k)]]])])
             if v is not None:
                 antes_nome[0] = V[v]["at"]["nome"]
@@ -299,6 +300,28 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
                 for z in vs:
                     del V[z]
                 nota(cod, pts, [], f"4 vias, {L:.0f} m", "vias ausentes em volta do cruzamento")
+        elif cod == "E18":
+            a, b_ = (400, 1100) if rural else (150, 400)
+            l = sorted(v for v in V if v not in usados and comp(v) > 60 and borda(C.meio(V[v]["pts"])) > 60)
+            R.shuffle(l)
+            for v in l[:60]:
+                for w in l[:60]:
+                    p, q = C.ponto_em(V[v]["pts"], comp(v) * .4)[0], C.ponto_em(V[w]["pts"], comp(w) * .6)[0]
+                    if v == w or not a < math.dist(p, q) < b_:
+                        continue
+                    n = [(p[0] + (q[0] - p[0]) * k / 4, p[1] + (q[1] - p[1]) * k / 4) for k in range(5)]
+                    ix = C.Indice([(k, z["pts"]) for k, z in V.items() if k not in (v, w)])
+                    if any(ix.perto(C.ponto_em(n, math.dist(p, q) * k / 40)[0], 30) for k in range(1, 40)):
+                        continue
+                    for z, x in ((v, .4), (w, .6)):
+                        g_, L = V[z]["pts"], comp(z)
+                        m_ = C.ponto_em(g_, L * x)[0]
+                        V[z]["pts"] = C.recorta(g_, 0, L * x)[:-1] + [m_]
+                        usados.update((z, novo([m_] + C.recorta(g_, L * x, L)[1:], V[z]["at"])))
+                    antes_nome[0] = None
+                    k = novo(n, dict(V[v]["at"], nome=None, sigla=None))
+                    nota(cod, n, [k], "não havia via", f"via inventada de {math.dist(p, q):.0f} m")
+                    return
         elif cod == "E14":
             v = sorteia([v for v in V if V[v]["at"]["canteiro_divisorio"] == 1 and comp(v) > 80 and borda(C.meio(V[v]["pts"])) > 30])
             if v is not None:
@@ -332,7 +355,7 @@ def plantar(origem, copia, gabarito, area, semente=None, cada=1, so=None):
                 antes_nome[0] = a["nome"] or a["sigla"]
                 nota(cod, [C.meio(V[v]["pts"])], [v], a[campo], n, campo)
                 a[campo] = n
-    ordem = [k for k in ("E12", "E14", "E08", "E09", "E11", "E03", "E01", "E02", "E16", "E06", "E07", "E04", "E05", "E13", "E15", "E17", "E10") + tuple(ATRIB) if not so or k in so]
+    ordem = [k for k in ("E12", "E14", "E08", "E09", "E11", "E03", "E01", "E02", "E16", "E06", "E07", "E18", "E04", "E05", "E13", "E15", "E17", "E10") + tuple(ATRIB) if not so or k in so]
     for cod in ordem:
         for _ in range(cada):
             um(cod)

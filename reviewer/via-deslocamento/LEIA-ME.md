@@ -1,6 +1,6 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.4.1, 29/12/2026. Em teste.
+Versão 0.5.0, 01/01/2027. Em teste.
 
 Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -9,12 +9,14 @@ Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para
 | Arquivo | Para quê |
 |---|---|
 | `SKILL.md`, `CODIGOS.md` | roteiro do agente e lista dos códigos |
+| `padrao.py`, `padrao.bat` | método padrão, do banco às flags, com duas perguntas curtas ao modelo |
 | `sem_janela.py`, `sem_janela.bat` | rodam o agente no Python do QGIS, sem janela, e abrem o banco pronto para inspeção |
 | `estilos/` | simbologia da EDGV Topo para a cópia de inspeção |
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_rev/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
 | `testes/teste_sintetico.py`, `testes/teste_do_que_vem_do_executor.py` | testes sem internet |
+| `testes/teste_padrao.py` | método padrão com um modelo de mentira, sem internet e sem gasto |
 | `testes/erros_de_teste.py` | insere 37 tipos de erro nas vias de uma cópia de um banco e confere as flags com o gabarito |
 | `testes/erros_de_transportes.py` | insere outros 20 tipos, em viadutos, dutos e demais transportes |
 
@@ -27,6 +29,32 @@ Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para
 O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS não for achado, defina a variável `QGIS_PYTHON` com o caminho do `python-qgis.bat` (pasta `bin` do QGIS). O cliente precisa abrir imagens do disco, no mesmo computador.
 
 **Com o QGIS aberto, por MCP** (opcional): instale o complemento **QGIS MCP** (de nkarasiak, testado o 0.16.4) e clique em Start Server; instale o `uv` (https://docs.astral.sh/uv/) e ligue o servidor ao cliente: `claude mcp add -s user qgis -- uvx --from https://github.com/nkarasiak/qgis-mcp/archive/refs/heads/main.zip qgis-mcp-server` (no Codex, `codex mcp add qgis -- ...`). A ferramenta `execute_code` executa código no seu QGIS: use-a só com o servidor local.
+
+## Dois métodos
+
+| | Padrão | Completo |
+|---|---|---|
+| Como é | o programa aplica as regras, compara com o IBGE, mede e monta as figuras; o modelo responde a duas perguntas | o modelo olha cada janela, cada caso e cada atributo |
+| Quando usar | sempre, rural ou urbano | quando você pedir; para procurar dutos, teleféricos e outros transportes que faltam |
+| Gasto por quarto urbano (cerca de 4 km²) | 46 mil tokens, US$ 0,20 | 2,7 milhões de tokens, US$ 1,08 |
+| Gasto por quarto rural | 31 mil tokens, US$ 0,12 | 680 mil tokens, US$ 0,40 |
+
+Medido no Windows, em Campo Grande/MS, 1:50.000, com o Claude Sonnet, a preço de lista.
+
+O método padrão usa o comando `claude`, com a conta já ligada. Para um banco:
+
+```
+padrao.bat rodar --banco C:\trabalho\folha1.gpkg --imagem C:\trabalho\mosaico.tif --area C:\trabalho\area.gpkg --saida C:\trabalho\folha1_revisao --fonte C:\trabalho\ibge_faces.gpkg --escala 50000
+```
+
+Para todos os blocos prontos do agente executor, quatro ao mesmo tempo:
+
+```
+padrao.bat rodar --plano C:\trabalho\plano
+padrao.bat resumo --plano C:\trabalho\plano
+```
+
+O comando grava só as flags, no próprio banco. O gasto total para em US$ 15 (`--teto` muda). Sem o comando `claude`, o agente faz as mesmas etapas pelo `SKILL.md`. Sem as ruas do IBGE o método roda, mas acha menos ruas que faltam e menos linhas fora da via.
 
 ## Usar
 
@@ -62,6 +90,14 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - Regras de atributação de `dsgoficial/configuracoes_producao` e ângulo mínimo de 10° do workflow do DSGTools.
 - Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°.
 
+## Novidades da 0.5.0
+
+- Método padrão novo, com duas perguntas curtas por área. O de antes continua, como método completo.
+- As ruas do IBGE têm os dois lados da quadra: o programa usa isso para achar linha fora da rua e rua que falta, sem gastar tokens.
+- Aponta revestimento e número de faixas que destoam do resto da mesma rua.
+- `ver` abre o banco com linha simples; `--estilo-dsg` mostra a simbologia. Até 12 sessões ao mesmo tempo.
+- Corrigida a falha que às vezes impedia abrir duas sessões no mesmo instante.
+
 ## Novidades da 0.4.1
 
 - A cópia de inspeção (`ver`) sai no sistema de coordenadas da imagem e já com ela ao fundo. O resto não mudou.
@@ -78,6 +114,22 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 A 0.4.0 foi testada só com dados simulados, em Linux (QGIS 4.4.1). Os resultados abaixo são das versões anteriores. No Windows, só o comando `testar`.
 
 ## Resultado do teste
+
+### Versão 0.5.0: método padrão
+
+Oito quartos de bloco de Campo Grande/MS em 1:50.000, com vias do executor 0.6.0 e erros inseridos em lugares sorteados. Rodado no Windows, com o mosaico do operador e o Claude Sonnet.
+
+| | 4 quartos urbanos | 4 quartos rurais |
+|---|---|---|
+| Erros inseridos | 275 | 33 |
+| Achados, método padrão | 267 | 33 |
+| Achados, versão 0.4.1 | não rodada nestes quatro | 33 |
+| Camada de vias alterada | não | não |
+
+- Em dois dos quartos urbanos, a 0.4.1 foi rodada à parte, em Linux: achou 128 de 131 erros. O método padrão achou 128 de 131 nos mesmos dois.
+- Não achou, nos urbanos: três números de faixas errados, duas ruas curtas que faltavam, duas vias inventadas e uma pista dupla.
+- Além dos erros inseridos, fez 100 flags: 36 eram erros reais do banco, 22 diferenças de nome ou atributo com o IBGE, 22 efeito dos erros inseridos e 20 não deu para confirmar na imagem.
+- O teste foi feito com o protótipo. Depois dele, o programa passou a juntar flags repetidas da mesma rua; com as mesmas respostas do modelo, os acertos não mudaram.
 
 ### Versão 0.3.0: imagem, ordem das fontes e OpenStreetMap só como consulta
 
@@ -150,6 +202,8 @@ Vias extraídas pelo agente executor em Campo Grande/MS, com erros inseridos em 
 
 ## Limites
 
+- O método padrão foi testado só em Campo Grande/MS, em 1:50.000, com o Claude Sonnet. Falta testar em 1:25.000, com imagem de alta resolução, com o Codex e com a carta antiga do Exército.
+- Ele não procura duto, teleférico nem outro transporte que falte. Use o método completo.
 - As ferramentas rodaram no QGIS 4.2.3 em Linux, com um processo novo a cada chamada, como faz o MCP. Ainda não testado pelo complemento MCP, no Windows, com Codex, com ortoimagem da DSG, nem em área rural de lavoura. Testado só com Claude.
 - Pista de pouso, hidrovia, balsa em uso, calçadão, oleoduto e a EDGV Topo 1.4 foram conferidos só com dados simulados.
 - Duto enterrado não aparece na imagem: sem fonte, o agente não tem como dizer que falta.
