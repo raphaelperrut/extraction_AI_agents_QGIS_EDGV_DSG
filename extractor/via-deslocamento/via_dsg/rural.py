@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Escolha do método pela área e o método rural: o modelo marca pontos, o programa traça e traz do IBGE o que é oficial.
 
-Método padrão: área urbana, o modelo desenha em janelas; área rural, este arquivo. Método completo: o modelo desenha em toda parte.
+Método padrão: área urbana ou mista, urbano.py; área rural, este arquivo. Método completo: o modelo desenha em toda parte.
 """
 import collections
 import csv
@@ -172,12 +172,12 @@ class Rural:
         return out
 
     def escolher_metodo(self, metodo="padrao"):
-        """Diz como a área se faz. "padrao": rural pelos pontos, urbana e mista com o modelo desenhando. "completo": o modelo desenha tudo.
+        """Diz como a área se faz. "padrao": rural pelos pontos, urbana e mista pelas ruas do IBGE conferidas na imagem. "completo": o modelo desenha tudo.
 
-        A classe sai dos endereços do Censo 2022, sem gastar o modelo. Chame depois de baixar_ibge(). "rural" força o método dos pontos.
+        A classe sai dos endereços do Censo 2022, sem gastar o modelo. Chame depois de baixar_ibge(). "rural" e "urbano" forçam o método.
         """
-        if metodo not in ("padrao", "completo", "rural"):
-            return dict(erro='metodo é "padrao", "completo" ou "rural".')
+        if metodo not in ("padrao", "completo", "rural", "urbano"):
+            return dict(erro='metodo é "padrao", "completo", "rural" ou "urbano".')
         r = {}
         if metodo == "padrao":
             if not self.est.get("municipios"):
@@ -189,10 +189,10 @@ class Rural:
             except (RuntimeError, OSError, ValueError, zipfile.BadZipFile) as x:
                 return dict(erro=f"Os endereços do Censo não vieram, e sem eles não dá para dizer se a área é rural: {str(x)[:200]}. Tente de novo, ou pergunte ao operador se usa o método completo.")
             r = dict(classe=classe(f), parte_densa=round(f, 3))
-        self.est["metodo"] = "rural" if metodo == "rural" or r.get("classe") == "rural" else "modelo"
+        self.est["metodo"] = "modelo" if metodo == "completo" else metodo if metodo != "padrao" else "rural" if r["classe"] == "rural" else "urbano"
         self.est["classe"] = r.get("classe") or "escolhida pelo operador"
         self._guardar("escolher_metodo", pedido=metodo, metodo=self.est["metodo"], **r)
-        return dict(metodo=self.est["metodo"], **r, proximo="rural_marcar()" if self.est["metodo"] == "rural" else "passo 3 do roteiro: o modelo desenha")
+        return dict(metodo=self.est["metodo"], **r, proximo=dict(rural="rural_marcar()", urbano="urbano_partida()", modelo="passo 3 do roteiro: o modelo desenha")[self.est["metodo"]])
 
     # ============================================================== figuras
     def _imagem_lisa(self):
@@ -662,7 +662,8 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
                 r["a" if r["a"] == n else "b"] = m
         for n, q in list(rede.nos.items()):                # nó em cima do meio de outra via, sem dividi-la
             for e in list(rede.arestas):
-                if n in rede.nos and e in rede.arestas and n not in (rede.arestas[e]["a"], rede.arestas[e]["b"]) and projeta(q, rede.pts(e))[0] <= 1:
+                if n in rede.nos and e in rede.arestas and n not in (rede.arestas[e]["a"], rede.arestas[e]["b"]) \
+                        and rede.arestas[e]["at"].get("tipo_elemento_viario") in (None, A.NAO_APLICA) and projeta(q, rede.pts(e))[0] <= 1:  # viaduto passa por cima: sem nó
                     m, _ = rede.divide(e, q)
                     if m != n:
                         rede.funde_nos(n, m)

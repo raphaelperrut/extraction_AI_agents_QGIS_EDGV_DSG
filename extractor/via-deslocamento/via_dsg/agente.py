@@ -32,6 +32,7 @@ from .conferencia import Conferencia
 from .fontes import OSM_REF, VISUAIS, Fontes, e_google, e_osm, fonte_invalida, nivel, OFICIAL, CARTA
 from .rural import Rural
 from .transportes import OBRAS, Transportes
+from .urbano import Urbano
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CAMADA = "infra_via_deslocamento_l"
@@ -123,7 +124,7 @@ def _snv(f):
         superficie=sup, trecho=v("Codigo_SNV"))
 
 
-class Via(Fontes, Rural, Transportes, Conferencia):
+class Via(Fontes, Rural, Urbano, Transportes, Conferencia):
     """Uma tarefa: uma área, uma imagem, uma camada de destino. O estado fica na pasta."""
 
     _busca = staticmethod(_busca)
@@ -573,8 +574,10 @@ class Via(Fontes, Rural, Transportes, Conferencia):
             g = QgsGeometry.fromPolylineXY([QgsPointXY(*p) for p in r.pts(e)])
             if area.contains(g):
                 continue
-            a = r.arestas.pop(e)
             c = g.intersection(area)
+            if g.length() - c.length() < .01:              # só encosta na moldura: cortar de novo trocaria o número da via
+                continue
+            a = r.arestas.pop(e)
             if c.isEmpty() or c.type() != QgsWkbTypes.GeometryType.LineGeometry:
                 continue
             for parte in (c.asMultiPolyline() if c.isMultipart() else [c.asPolyline()]):
@@ -1917,7 +1920,7 @@ class Via(Fontes, Rural, Transportes, Conferencia):
         pend = {k: v for k, v in dict(erros=val["erros"] - len(sem_nome), divisa=divisa and "há vizinho pronto: chame v.casar_divisa()", janelas_nao_abertas=novo and sit["janelas_por_ver"],
                                       varredura=novo and not self.est.get("varrida") and "chame v.varrer() e resolva o que ele mostrar",
                                       **(self._recado_pontas() if novo else {})).items() if v}
-        rev = {k: v for k, v in dict(metodo=self.est.get("metodo") == "rural" and "rural: o modelo marcou pontos e o programa traçou", concessionaria_sem_fonte=sem_nome, pontas_soltas=len(soltas), sem_par_na_divisa=(self.est.get("divisa") or {}).get("sem_par"), vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
+        rev = {k: v for k, v in dict(metodo=dict(rural="rural: o modelo marcou pontos e o programa traçou", urbano="urbano: o programa montou as ruas do IBGE e o modelo conferiu na imagem").get(self.est.get("metodo")), concessionaria_sem_fonte=sem_nome, pontas_soltas=len(soltas), sem_par_na_divisa=(self.est.get("divisa") or {}).get("sem_par"), vias_com_atributo_padrao=val["presumidos"], transportes_por_ver=sit["transportes_por_ver"],
                                      demais_transportes="" if sit["transportes_procurados"] else "não foram procurados",
                                      duvidas=sum(1 for r in self.rede.arestas.values() if str(r.get("observacao") or "").startswith("duvida:"))).items() if v}
         self.est["para_o_revisor"] = rev
@@ -2064,7 +2067,7 @@ class Via(Fontes, Rural, Transportes, Conferencia):
         t += [
              f'Modelo: {self.modelo["modelo"]} {self.modelo["versao"]}. Escala: 1:{self.escala:,}'.replace(",", ".") + f'. Sistema de trabalho: {self.est["crs"]}.',
              f'Imagem: {im.name() if im else "nenhuma"}. A geometria é a dela.',
-             f'Método: {"rural, pontos do modelo e traçado por programa" if self.est.get("metodo") == "rural" else "o modelo desenha"}. Classe da área: {self.est.get("classe") or "não calculada"}.',
+             f'Método: {dict(rural="rural, pontos do modelo e traçado por programa", urbano="urbano, ruas do IBGE montadas por programa e conferidas pelo modelo").get(self.est.get("metodo"), "o modelo desenha")}. Classe da área: {self.est.get("classe") or "não calculada"}.',
              f'Vias: {len(r.arestas)}, {_dec(sum(km.values()))} km. Janelas abertas: {j["total"] - j["por_ver"]} de {j["total"]}.', "",
              "## Para o revisor", ""] + [f"- {k}: {x}" for k, x in (self.est.get("para_o_revisor") or {}).items()] + [
              f'- DNIT: {self.est.get("dnit") or "não consultado"}.', "",

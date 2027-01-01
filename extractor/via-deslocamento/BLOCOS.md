@@ -10,21 +10,21 @@ sem_janela.bat blocos juntar --plano <pasta> --saida <pasta>\tudo.gpkg
 sem_janela.bat ver --pasta <pasta>\ver --banco <pasta>\tudo.gpkg   abre no QGIS, com a imagem dos blocos ao fundo; repetir atualiza (F5 no QGIS)
 ```
 
-## Método por bloco (padrão)
+## Método padrão
 
-Depois de criar o plano, separe os blocos rurais e faça-os por programa, com três perguntas curtas ao Claude por bloco:
+Depois de criar o plano, faça os blocos por programa, com duas ou três perguntas curtas ao Claude por bloco:
 
 ```
-rural.bat classificar --plano <pasta>                    rural, mista ou urbana, pelos endereços do Censo 2022; não gasta tokens
-rural.bat rodar --plano <pasta> [--so A01-1] [--teto 15]      faz os rurais, em paralelo, nunca vizinhos; para no teto em dólares
-rural.bat resumo --plano <pasta>                         vias, quilômetros, dúvidas, tokens e custo por bloco
+padrao.bat classificar --plano <pasta>                    rural, mista ou urbana, pelos endereços do Censo 2022; não gasta tokens
+padrao.bat rodar --plano <pasta> [--so A01-1] [--teto 15]      faz os blocos, em paralelo, nunca vizinhos; para no teto em dólares
+padrao.bat resumo --plano <pasta>                         vias, quilômetros, dúvidas, tokens e custo por bloco
 ```
 
-Urbanos e mistos ficam na fila de `blocos proximo`, para os trabalhadores abaixo. Pode-se rodar `rural.bat rodar` antes, depois ou ao mesmo tempo: a regra dos vizinhos vale para todos.
+`classificar` divide em quatro (A01-1-NO, -NE, -SO, -SE) o bloco com cidade maior que 6 km², para as figuras caberem nas perguntas, e classifica cada quarto. `--so A01-1` vale para os quartos dele, e `juntar` emenda tudo.
 
-**Método completo** (o modelo desenha e preenche tudo; gasta mais): `rural.bat classificar --plano <pasta> --metodo completo`, ou não classifique. Para um bloco só: `sem_janela.bat blocos liberar --plano <pasta> --bloco A01-1`, e o trabalhador chama `v.escolher_metodo("completo")`.
+**Método completo** (o modelo desenha e preenche tudo; gasta muito mais): `padrao.bat classificar --plano <pasta> --metodo completo`, ou não classifique; siga a seção abaixo. Para um bloco só: `sem_janela.bat blocos liberar --plano <pasta> --bloco A01-1`, e o trabalhador chama `v.escolher_metodo("completo")`.
 
-`rural.bat rodar` precisa do comando `claude` com a conta ligada. Sem ele (Codex, por exemplo), libere os blocos rurais e cada trabalhador segue a seção "Área rural" do `SKILL.md`.
+`padrao.bat rodar` precisa do comando `claude` com a conta ligada. Sem ele (Codex, por exemplo), libere os blocos e cada trabalhador segue a seção "Área rural" ou "Área urbana ou mista" do `SKILL.md`.
 
 ## Blocos com o modelo desenhando
 
