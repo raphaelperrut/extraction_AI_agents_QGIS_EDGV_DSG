@@ -12,10 +12,13 @@ O que marcar:
 - caminho nítido que cruza a área de um limite a outro, ou que continua uma via já marcada, entra até o fim;
 - caminho tênue em lavoura ou pasto só entra se leva a uma sede, se liga duas vias ou se tem trajeto de GPS em cima.
 
-Não marque: carreador e trilha de lavoura ou faixa que acaba sem chegar a via nem a sede, trilha de gado, risco no pasto que não leva a lugar nenhum, linha de plantio, cerca ou divisa sem faixa clara, rio, trilho de ferrovia, pista de pouso, pátio de galpão.
+- confinamento de gado, granja e sede grande: só o acesso e as vias principais, não os corredores entre currais, galpões ou silos;
+- toda via se liga a outra ou sai da área: siga o acesso até a estrada de onde ele vem e até a casa a que ele chega.
+
+Não marque: contorno de talhão ou de mata (faixa que sai de uma via, dá a volta na lavoura ou na mata e volta à mesma via sem passar por casa), carreador e trilha de lavoura ou faixa que acaba sem chegar a via nem a sede, trilha de gado, risco no pasto que não leva a lugar nenhum, linha de plantio, cerca ou divisa sem faixa clara, rio, trilho de ferrovia, pista de pouso, pátio de galpão.
 
 Como marcar:
-- um ponto em cada curva, em cada cruzamento e nas pontas; em reta longa, um ponto a cada 100 a 150 pixels;
+- os pontos dizem por onde a via passa, e o programa acha o lugar exato na imagem: um ponto em cada curva, em cada cruzamento e nas pontas; em reta longa, um ponto a cada 100 a 150 pixels;
 - no cruzamento, as duas vias usam o MESMO ponto;
 - uma via contínua é uma linha só, mesmo atravessando cruzamentos. Não marque o mesmo trecho duas vezes;
 - tipo: 2 = estrada ou rodovia, 3 = caminho carroçável, 4 = rua de loteamento ou bairro;

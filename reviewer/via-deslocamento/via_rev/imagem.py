@@ -124,6 +124,30 @@ class Imagem:
             self.imagem_incompleta = True
         return q
 
+    def _leitor(self, T=600.0):
+        """Devolve le(x, y) -> (brilho do vermelho de 0 a 1, verdor) para vetores de pontos, lendo a imagem em quadros só onde é preciso."""
+        im, quadros = self._imagem(), {}
+
+        def quadro(x, y, lado, px):
+            q = self._render(x, y, lado, px, [im])
+            a = np.frombuffer(q.constBits().asstring(q.sizeInBytes()), np.uint8).reshape(px, q.bytesPerLine() // 4, 4)[:, :px, :3].astype(np.float32)
+            return a[:, :, 2], a[:, :, 1]
+        b = self._area().boundingBox()
+        lo, hi = np.percentile(quadro(b.center().x(), b.center().y(), max(b.width(), b.height()), 800)[0], (2, 98))
+
+        def le(x, y):
+            z, w = np.zeros(x.shape), np.zeros(x.shape)
+            i, j = np.floor(x / T).astype(int), np.floor(y / T).astype(int)
+            for a, c in set(zip(i.ravel().tolist(), j.ravel().tolist())):
+                if (a, c) not in quadros:
+                    quadros[a, c] = quadro((a + .5) * T, (c + .5) * T, T, 300)   # 2 m por pixel
+                r, g = quadros[a, c]
+                m = (i == a) & (j == c)
+                k, n = np.clip(((x[m] - a * T) / 2).astype(int), 0, 299), np.clip(299 - ((y[m] - c * T) / 2).astype(int), 0, 299)
+                z[m], w[m] = np.clip((r[n, k] - lo) / max(hi - lo, 1), 0, 1), (g[n, k] - r[n, k]) / (g[n, k] + r[n, k] + 1)
+            return z, w
+        return le
+
     def _perfis(self, ids=None, alcance=14.0, mpp=0.3):
         """Mede, na imagem, onde a faixa de rolamento está em relação à linha (perfil transversal).
 

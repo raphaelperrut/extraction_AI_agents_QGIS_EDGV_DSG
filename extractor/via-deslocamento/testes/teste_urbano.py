@@ -117,7 +117,7 @@ assert padrao._em_quartos(plano, d, "B") == ["B-NO", "B-NE", "B-SO", "B-SE"] and
 B = d["blocos"]
 assert set(B["A"]["vizinhos"]) == {"B-NO", "B-SO"} and set(B["C"]["vizinhos"]) == {"B-NE", "B-SE"} and set(B["B-NO"]["vizinhos"]) == {"A", "B-NE", "B-SO", "B-SE"}, B
 assert padrao._quer(B, "B-NO", {"B"}) and not padrao._quer(B, "A", {"B"}) and blocos._camadas(os.path.join(plano, "B-SE", "area.gpkg"))[0].featureCount() == 1
-assert via_dsg.__version__ == "0.6.0"
+assert via_dsg.__version__ == "0.6.1"
 print("TUDO CERTO")
 sys.stdout.flush()
 os._exit(0)

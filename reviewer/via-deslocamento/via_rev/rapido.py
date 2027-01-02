@@ -440,8 +440,10 @@ class Rapido:
             if sum(votos.values()) >= 8:
                 return None                                # já há via ali, a menos de 30 m e na mesma direção
             ligadas = sum(bool(iv.perto(q, 40)) or self._borda(q) <= 40 for q in (g[0], g[-1]))
-            if ligadas < 2 and L < self.minimo("ponta_solta_min_mm"):
-                return None                                # sem saída menor que o mínimo: não extrair está certo
+            pontas = collections.Counter((round(q[0]), round(q[1])) for v in self.vias.values() for q in (v["pts"][0], v["pts"][-1]))
+            completa = any(n == 1 and min(math.dist(e, q) for q in (g[0], g[-1])) <= 40 for e, n in pontas.items()) and L >= .0008 * self.escala
+            if ligadas < 2 and L < self.minimo("ponta_solta_min_mm") and not completa:
+                return None                                # sem saída menor que o mínimo: não extrair está certo; completar via já traçada, não
             return dict(que=que, geom=g, vias=[], desc=f"Falta via, cerca de {L:.0f} m" + (f": {texto}" if texto else ""))
         vias = [f for f, n in votos.most_common(4) if n >= 2 or len(am) == 1]
         if not vias:

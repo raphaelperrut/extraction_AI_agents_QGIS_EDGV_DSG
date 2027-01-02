@@ -30,6 +30,7 @@ from . import atributos as A
 from .rede import Rede, comprimento, ponto_em, projeta, recorta, simplifica
 from .conferencia import Conferencia
 from .fontes import OSM_REF, VISUAIS, Fontes, e_google, e_osm, fonte_invalida, nivel, OFICIAL, CARTA
+from .malha import Malha
 from .rural import Rural
 from .transportes import OBRAS, Transportes
 from .urbano import Urbano
@@ -124,7 +125,7 @@ def _snv(f):
         superficie=sup, trecho=v("Codigo_SNV"))
 
 
-class Via(Fontes, Rural, Urbano, Transportes, Conferencia):
+class Via(Fontes, Rural, Urbano, Malha, Transportes, Conferencia):
     """Uma tarefa: uma área, uma imagem, uma camada de destino. O estado fica na pasta."""
 
     _busca = staticmethod(_busca)

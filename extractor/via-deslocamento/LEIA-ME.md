@@ -1,6 +1,6 @@
 # Agente executor de Via de Deslocamento
 
-Versão 0.6.0, 01/01/2027. Em teste.
+Versão 0.6.1, 02/01/2027. Em teste.
 
 Agente de IA que faz a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto. Também atua como corretor das flags do revisor. Ele olha a imagem do projeto e põe cada linha em cima da via, com apoio de dados oficiais (IBGE, DNIT) para nomes, siglas e completude. Percorre a área inteira na imagem e desenha também as vias que nenhuma fonte tem, desde que atendam à EDGV 3.0 Topo e aos mínimos da ET-ADGV 3.0. Depois preenche os atributos, valida pelas regras oficiais, passa duas rotinas do DSGTools e grava na camada `infra_via_deslocamento_l`. Extrai também viadutos e túneis rodoviários, aquedutos, oleodutos, gasodutos e outros dutos, balsas e hidrovias, calçadões, passarelas, teleféricos e funiculares, cada um na sua classe. Não usa segmentação nem treina modelo: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS desenha.
 
@@ -15,8 +15,9 @@ O completo gasta muito mais e serve para a área em que só o desenho do modelo 
 
 - **Rural ou urbana:** sai dos endereços do Censo 2022 (CNEFE), sem gastar tokens. A área é dividida em quadrículas de uns 500 m; a parte com mais de 200 endereços por km² decide: abaixo de 5% é rural, de 5 a 25% mista, acima urbana. Os limites são escolha nossa.
 - **Malha urbana:** as Faces de Logradouros do IBGE são lados de quadra; o programa calcula o eixo das ruas, liga e leva à imagem. O modelo olha cada quadro com e sem a malha e corrige rua deslocada, ligação que falta, rua que o IBGE não tem e viaduto. Bloco com cidade maior que 6 km² é dividido em quartos.
-- **Traçado rural:** o programa procura na imagem o que tem cara de via e liga os pontos marcados pelo caminho de menor custo. Os trajetos de GPS dos recenseadores do IBGE ajudam. O modelo vê o resultado uma vez e corrige.
-- **Lavoura, pasto e mata:** carreador e trilha ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
+- **Traçado rural:** o programa procura na imagem o que tem cara de via e liga os pontos marcados pelo caminho de menor custo. Os pontos são só guia: a linha fica no meio da faixa, com as curvas que a via tem. Os trajetos de GPS dos recenseadores do IBGE ajudam. O modelo vê o resultado uma vez e corrige.
+- **Quarto urbano com muita terra rural:** se 20% ou mais da área não tem rua, o método rural completa essa parte, sem mexer nas ruas já feitas. São mais três perguntas.
+- **Lavoura, pasto e mata:** carreador, trilha e contorno de talhão ficam de fora. Um caminho ali só entra se leva a uma sede, liga duas vias ou tem trajeto do IBGE.
 
 ## Imagem e fontes
 
@@ -52,7 +53,7 @@ As Faces de Logradouros 2022 e a BC250 2025, os endereços do Censo 2022 e os tr
 | `AGENTS.md` | entrada para o Codex e outros |
 | `via_dsg/` | ferramentas (Python do QGIS, sem instalar nada) |
 | `via_dsg/dados/` | atributos, domínios e regras oficiais da via e dos demais transportes; mínimos da norma |
-| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas) `teste_rural.py` (área rural pelos pontos) e `teste_urbano.py` (área urbana pelas ruas do IBGE). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
+| `testes/` | testes sem internet: `teste_sintetico.py` (vias) e `teste_transportes.py` (obras, dutos e demais, na Topo 2.0 e na 1.4) `teste_blocos.py` (blocos em paralelo) e `teste_fontes_e_varredura.py` (IBGE fora do ar, varredura e pontas) `teste_rural.py` (área rural pelos pontos) , `teste_urbano.py` (área urbana pelas ruas do IBGE) e `teste_malha.py` (rotatória, linha repetida, contorno, avenida em duas pistas e grupo isolado). Com `DSGTOOLS_DIR` apontando para a pasta do DSGTools, testam também a conferência final |
 
 ## Instalar
 
@@ -156,6 +157,18 @@ No Windows (QGIS 4.2.3), a 0.5.1 fez outros quatro blocos rurais em 3 minutos, s
 | Urbana, custo | cerca de US$ 8 | cerca de US$ 1 |
 
 Custo a preço de lista, com geometria e atributos, medido no Windows em Campo Grande/MS. Rural antes: versão 0.4.1, 140 blocos em dois lotes. Rural agora: 3 blocos, já com a consulta ao OpenStreetMap (sem ela, 56 mil tokens e US$ 0,23). Urbana antes: média de 17 quartos de bloco (cerca de 4 km², 9 milhões de tokens e US$ 2,04 cada) com a versão 0.3.0, vezes quatro. Urbana agora: média de 4 quartos (66 mil tokens e US$ 0,24 cada), vezes quatro, medida com o protótipo desta versão. Antes, quase tudo eram tokens lidos do cache, mais baratos.
+
+## Novidades da 0.6.1
+
+- **Linha menos tortuosa.** Os pontos do modelo são só guia, e cada curva da linha tem um custo.
+- **Avenida com córrego no meio** ganha uma linha em cada pista. A rua liga só na pista do seu lado e atravessa só onde há ponte.
+- **Quarto urbano com 20% ou mais de terra sem rua** passa também pelo método rural, só no que falta.
+- **Grupo de vias isolado:** o programa propõe a ligação, e o modelo diz se ela existe na imagem. O que continuar solto sai no relatório.
+- **Ficam de fora:** contorno de talhão que volta à mesma via sem chegar a casa, corredor entre currais de confinamento e a segunda linha da mesma via.
+- **Rotatória com menos de 100 m** vira cruzamento simples. A maior fica como anel, sem os triângulos das entradas. O limite é escolha nossa: as normas não tratam disso.
+- Pontas de blocos vizinhos se juntam até 0,6 mm na carta (era 0,4 mm). Falta momentânea de memória não conta mais como erro do bloco.
+
+Teste: em Linux (QGIS 4.4.1), refazendo blocos reais de Campo Grande/MS com as respostas que o modelo já tinha dado. Em dois deles, as curvas por quilômetro caíram de 301 para 93 graus e de 190 para 62, com quase a mesma extensão. As perguntas novas não foram feitas ao modelo de verdade, o gasto não foi medido de novo, e esta versão ainda não rodou no Windows.
 
 ## Novidades da 0.6.0
 

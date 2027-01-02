@@ -11,7 +11,9 @@ Para cada via, decida pela imagem:
 - c (canteiro divisório): 1 = sim, 2 = não.
 - d (dúvida): só quando houver, até 8 palavras. Use exatamente "trilha de lavoura ou pasto" para carreador, risco no meio do talhão ou do pasto e trilha de gado: o programa tira essas da carta, então só marque quando a imagem mostra isso. Use "trilho de ferrovia" se a linha é o trilho, não uma via.
 
+Verde tracejado L1, L2... = ligação possível, achada por programa, de um grupo de vias que ficou solto até o resto da malha. Ponha em "ligar" só as que têm faixa de via por baixo na imagem de ponta a ponta; na dúvida, deixe fora.
+
 A proposta do programa vem do IBGE (escala 1:250.000) e da marcação anterior. Entre parênteses, quando há, o que o OpenStreetMap diz da via: é fonte não oficial, só para desempatar dúvida (track = caminho; unclassified, tertiary = estrada; residential = rua). Onde a imagem discordar, vale a imagem. Se a via com sigla for só um caminho ao lado da rodovia de verdade, responda t = 3 nela.
 
 Resposta: SOMENTE o JSON, em uma linha, com TODAS as vias, na ordem [t,r,f,p,c] ou [t,r,f,p,c,"d"]:
-{"1":[2,3,2,1,2],"2":[3,1,1,1,2,"trilha de lavoura ou pasto"]}
+{"1":[2,3,2,1,2],"2":[3,1,1,1,2,"trilha de lavoura ou pasto"],"ligar":["L1"]}

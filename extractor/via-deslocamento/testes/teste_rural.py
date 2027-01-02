@@ -154,7 +154,7 @@ print({k: g.get(k) for k in ("erro", "vias", "pendencias", "para_o_revisor")})
 assert "erro" not in g and not g["pendencias"], g
 with open(os.path.join(pasta, "t", "relatorio.md"), encoding="utf-8") as f:
     assert "Método: rural" in f.read()
-assert via_dsg.__version__ == "0.6.0"
+assert via_dsg.__version__ == "0.6.1"
 print("TUDO CERTO")
 sys.stdout.flush()
 os._exit(0)

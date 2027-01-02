@@ -27,6 +27,7 @@ import blocos  # noqa: E402
 SISTEMA = "Você é fotointérprete de cartas topográficas. Responda exatamente no formato pedido."
 MARCA = "@@"                                               # começo da linha em que a sessão devolve o resultado
 FILA = ("rural", "urbano")                                # situação de quem espera por este programa
+TERRA = .20                                                # parte da área a mais de 150 m de rua: daí em diante o quarto recebe também o método rural
 MAIOR_AREA = 6e6                                           # m²: bloco com cidade maior que isso vira quatro
 
 
@@ -276,7 +277,9 @@ class Bloco:
 
 
 class Urbano(Bloco):
-    """Área urbana ou mista: o programa monta a malha do IBGE; o modelo confere na imagem, corrige e dá os atributos. Duas perguntas."""
+    """Área urbana ou mista: o programa monta a malha do IBGE; o modelo confere na imagem, corrige e dá os atributos.
+
+    Duas perguntas, e mais três do método rural se 20% ou mais do quarto não tem rua por perto."""
     metodo = "urbano"
 
     def perguntas(self):
@@ -286,7 +289,18 @@ class Urbano(Bloco):
             raise RuntimeError(p["erro"])
         c = self.etapa("urbano_corrigir", p, 1)
         a = self.etapa("urbano_fechar", c, 2)
-        return dict(km=a["km"], km_programa=p["km"], correcoes=[c["feito"], a["feito"]], nao_aplicado=c["nao_aplicado"] + a["nao_aplicado"], osm=a["osm"], divisa=a["divisa"])
+        fora = self.passo("v.sem_rua()")
+        if fora >= TERRA:                                  # sobrou muita terra rural: o método rural completa, sem mexer nas ruas
+            m = self.passo("v.rural_marcar(complemento=True)")
+            if "erro" in m:
+                raise RuntimeError(m["erro"])
+            m = self.etapa("rural_tracar", m, 3)
+            if not m.get("sem_via"):
+                m = self.etapa("rural_tracar", m, 4)
+            if not m.get("sem_via"):
+                b = self.etapa("rural_atributos", m, 5)
+                a.update(km=b["km"], divisa=b["divisa"], osm=b["osm"])
+        return dict(sem_rua=fora, km=a["km"], km_programa=p["km"], correcoes=[c["feito"], a["feito"]], nao_aplicado=c["nao_aplicado"] + a["nao_aplicado"], osm=a["osm"], divisa=a["divisa"])
 
 
 def _grava(arq, d):
@@ -385,9 +399,10 @@ def rodar(plano, so=None, modelo="sonnet", teto=15.0, por_pergunta=1.5):
                         continue
                     volta = isinstance(x, (Pare, Depois))
                     _situa(plano, n, ("rural" if d["blocos"][n]["classe"] == "rural" else "urbano") if volta else "falhou", **({} if volta else dict(motivo=str(x)[:200])))
-                    seguidos += 1
-                    ruins.append(n)
-                    print(f"ERRO {n}: {x}" + (" (volta para a fila)" if volta else ""), flush=True)
+                    sem_vaga = isinstance(x, Depois) and str(x).startswith("memória")
+                    seguidos += not sem_vaga               # falta de memória é espera, não erro
+                    ruins += [] if sem_vaga else [n]
+                    print(("ESPERA " if sem_vaga else "ERRO ") + f"{n}: {x}" + (" (volta para a fila)" if volta else ""), flush=True)
                     if isinstance(x, Pare):
                         motivo = str(x)
                     elif seguidos >= 3:
