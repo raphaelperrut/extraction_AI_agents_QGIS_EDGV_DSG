@@ -87,9 +87,13 @@ Carreador de lavoura e trilha de pasto ficam de fora; caminho em lavoura, pasto,
 
 ## Área urbana ou mista (método padrão)
 
-O programa monta a malha com as ruas do IBGE, liga e encosta na imagem; você confere, corrige e dá os atributos. São duas perguntas:
+O programa monta a malha com as ruas do IBGE, liga e encosta na imagem; você confere, corrige e dá os atributos. São duas perguntas, e mais três se houver muita terra rural:
 1. `v.urbano_partida()` devolve `leia` (um `pedido_1.txt`) e as figuras, cada quadro limpo e com a malha. Leia o pedido e abra os quadros de uma vez. Responda com o JSON pedido em `v.urbano_corrigir(resposta)`.
-2. Volta a malha corrigida (`pedido_2.txt`, quadros `atributos_*`): responda em `v.urbano_fechar(resposta)` e feche com `v.gravar(salvar=True)`.
+2. Volta a malha corrigida (`pedido_2.txt`, quadros `atributos_*`): responda em `v.urbano_fechar(resposta)`.
+3. Se `v.sem_rua()` der 0.20 ou mais, sobrou terra rural: chame `v.rural_marcar(complemento=True)` e siga os três passos da área rural. As ruas prontas aparecem em azul e não mudam; marque só o que falta.
+4. Feche com `v.gravar(salvar=True)`.
+
+Avenida com córrego no meio leva uma linha em cada pista: peça pelo campo `duas_pistas` da resposta, com os pontos das pontes.
 
 Não abra janelas nem varra. Área maior que 7 km² se divide antes: no plano de blocos, `padrao.bat classificar` faz isso sozinho. Se o resultado sair visivelmente ruim (ocupação irregular, morro, loteamento que o IBGE ainda não tem), diga ao operador que essa área pede o método completo.
 

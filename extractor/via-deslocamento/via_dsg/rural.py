@@ -234,7 +234,7 @@ class Rural:
         r = self.est["rural"]
         return r["x0"] + (p[0] + .5) * r["p"], r["y1"] - (p[1] + .5) * r["p"]
 
-    def _figuras_rurais(self, nome, vias=(), grade=True, tracejado=False):
+    def _figuras_rurais(self, nome, vias=(), grade=True, tracejado=False, ligacoes=None):
         """Quadros ampliados com as pistas do IBGE e, se houver, as vias numeradas: [(número, pontos em metros)]."""
         r, (lo, hi), out = self.est["rural"], self._base_rural()["corte"], []
         p, W, H = r["p"], r["W"], r["H"]
@@ -268,6 +268,8 @@ class Rural:
                         linha(l, (0, 230, 255), 1)
                     for l in self._pistas["ferrovia"]:
                         linha(l, (255, 140, 0), 1)
+                    for l in self._prontas():
+                        linha(l, (70, 130, 255), 3)
                     for cor, l, raio in (((255, 255, 0), self._pistas["enderecos"], 3), ((0, 255, 60), self._pistas["vizinhos"], 7)):
                         P.setPen(QPen(QColor(*cor), 2))
                         for q in l:
@@ -289,6 +291,15 @@ class Rural:
                             for dx, dy, cor in [(a_, b_, (255, 255, 255)) for a_ in (-2, 0, 2) for b_ in (-2, 0, 2) if a_ or b_] + [(0, 0, (220, 0, 220))]:
                                 P.setPen(QColor(*cor))
                                 P.drawText(QPointF(q.x() + 7 + dx, q.y() + 8 + dy), str(v))
+                    for nome_l, l in (ligacoes or {}).items():
+                        d = QPen(QColor(60, 255, 60), 2)
+                        d.setDashPattern([3, 6])
+                        P.setPen(d)
+                        P.drawPolyline(QPolygonF([tela(q) for q in l]))
+                        q = tela(ponto_em(l, comprimento(l) / 2)[0])
+                        for dx, dy, cor in [(a_, b_, (0, 0, 0)) for a_ in (-2, 0, 2) for b_ in (-2, 0, 2) if a_ or b_] + [(0, 0, (60, 255, 60))]:
+                            P.setPen(QColor(*cor))
+                            P.drawText(QPointF(q.x() + 9 + dx, q.y() + 9 + dy), nome_l)
                     if grade:
                         d = QPen(QColor(255, 255, 255), 1)
                         d.setDashPattern([3, 22])
@@ -363,8 +374,13 @@ class Rural:
         return out
 
     # ======================================================= 1: marcar e traçar
-    def rural_marcar(self):
-        """Começo do método rural: figuras com grade de coordenadas e as pistas do IBGE. Siga o texto de "pedido" e passe a resposta a rural_tracar()."""
+    def rural_marcar(self, complemento=False):
+        """Começo do método rural: figuras com grade de coordenadas e as pistas do IBGE. Siga o texto de "pedido" e passe a resposta a rural_tracar().
+
+        complemento=True: depois de urbano_fechar(), no quarto de cidade que ainda tem muita terra rural (sem_rua()). As ruas prontas ficam como estão.
+        """
+        if complemento and not self.rede.arestas:
+            return dict(erro="complemento=True é para a área que já tem as ruas prontas. Chame rural_marcar().")
         if self._sem_fonte():
             return self._sem_fonte()
         im = self._imagem()
@@ -378,13 +394,24 @@ class Rural:
         W, H = math.ceil(b.width() / p), math.ceil(b.height() / p)
         if max(W, H) > 3 * MEIO:
             return dict(erro=f"Área de {b.width() / 1000:.0f} x {b.height() / 1000:.0f} km: grande demais para uma vez. Divida em blocos de até {3 * MEIO * p / 1000 // 1:.0f} km de lado (BLOCOS.md).")
-        self.est["rural"] = dict(x0=b.xMinimum(), y1=b.yMaximum(), p=p, W=W, H=H, passada=0, itens={})
+        self.est["rural"] = dict(x0=b.xMinimum(), y1=b.yMaximum(), p=p, W=W, H=H, passada=0, itens={}, **(dict(complemento=True) if complemento else {}))
+        if complemento:
+            for x in self.rede.arestas.values():
+                x["fixa"] = True
         self._rural = self._pistas = None
         self._abre_rural()
         if not self._base_rural()["val"].any() or self._base_rural()["val"].mean() < .5:
             return dict(erro="A imagem não cobre a área.")
         self._guardar("rural_marcar", pixel_m=p, enderecos=len(self._pistas["enderecos"]), trajetos=len(self._pistas["gps"]))
-        return self._pedido("pedido_1", self._roteiro("rural_marcar.md"), self._figuras_rurais("marcar"))
+        return self._pedido("pedido_3" if complemento else "pedido_1", self._roteiro("rural_marcar.md") + self._so_o_que_falta(), self._figuras_rurais("marcar"))
+
+    def _prontas(self):
+        """Linhas que já estavam na rede quando o método rural foi chamado só para completar."""
+        return [self.rede.pts(e) for e, x in self.rede.arestas.items() if x.get("fixa")] if self.est["rural"].get("complemento") else []
+
+    def _so_o_que_falta(self):
+        return ("\nNESTA ÁREA as ruas da cidade já estão prontas, em azul. Não marque de novo nenhuma via azul. Marque só o que falta fora da cidade: estradas, acessos, caminhos e ruas de chácara "
+                "que a imagem mostra sem linha azul. Comece e termine em cima da via azul a que cada uma se liga. Se não falta nada, responda {\"unidade\":\"pixel\",\"vias\":[]}." if self.est["rural"].get("complemento") else "")
 
     @staticmethod
     def _json_da(texto):
@@ -419,7 +446,8 @@ class Rural:
         if "campos" not in q:
             q["campos"] = T.respostas(q["a"], q["val"], r["p"])
         gps = [[self._ao_quadro(p) for p in l] for l in self._pistas["gps"]]
-        tr = T.tracar(q["campos"], r["p"], vias, gps, [self._ao_quadro(p) for p in self._pistas["vizinhos"]])
+        prontas = self._prontas()
+        tr = T.tracar(q["campos"], r["p"], vias, gps, [self._ao_quadro(p) for p in self._pistas["vizinhos"]], prontas=[[self._ao_quadro(p) for p in l] for l in prontas])
         linhas = [(vias[i], simplifica([self._do_quadro(p) for p in l], .35 * r["p"]), ap, fr) for i, l, ap, fr in tr]
         r["passada"] += 1
         self._guardar("rural_tracar", passada=r["passada"], vias=len(linhas), km=round(sum(comprimento(l) for _, l, _, _ in linhas) / 1000, 2))
@@ -427,9 +455,10 @@ class Rural:
             figs = self._figuras_rurais("tracado", [(v["id"], l) for v, l, _, _ in linhas])
             sus = [dict(via=v["id"], trechos=f) for v, _, _, f in linhas if f]
             tri = [v["id"] for v, l, _, _ in linhas if self._junto(l, self._pistas["ferrovia"], 30) >= .7]
-            fora, longe = self._esquecidas([l for _, l, _, _ in linhas])
-            osm = self._osm_lugares([l for _, l, _, _ in linhas])
-            texto = self._roteiro("rural_marcar.md") + f"""
+            fora, longe = self._esquecidas([l for _, l, _, _ in linhas] + prontas)
+            osm = self._osm_lugares([l for _, l, _, _ in linhas] + prontas)
+            sos = self._sem_ligacao([(v["id"], l) for v, l, _, _ in linhas] + [(0, l) for l in prontas])
+            texto = self._roteiro("rural_marcar.md") + self._so_o_que_falta() + f"""
 SEGUNDA PASSADA, a última. Pontos da primeira passada:
 {json.dumps(dict(unidade="pixel", vias=vias), ensure_ascii=False)}
 O traçado deles está em magenta, com o número da via, nos quadros abaixo.
@@ -437,20 +466,23 @@ Trechos suspeitos (custo/controle perto de 1 = sem via visível; desvio alto = d
 Trajetos do IBGE fora da rede [metros, início, fim]: {json.dumps(fora)}
 Endereços a mais de 150 m da rede: {json.dumps(longe)}
 Vias em cima da ferrovia do IBGE (tire se for o trilho): {json.dumps(tri)}
+Grupos de vias sem ligação com as outras nem com a borda [números]: {json.dumps(sos)}. Siga cada um na imagem até a via em que ele chega e marque o que falta; só deixe solto se a imagem não mostra por onde se entra.
 Consulta ao OpenStreetMap, lugares onde ele tem via e a rede não [metros, classe, x, y]: {json.dumps(osm)}. É só onde olhar: marque a via pelo que a imagem mostra, com as mesmas regras; se a imagem não mostra, ignore.
 Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre talhões que liga duas vias e o acesso curto a cada sede; tire a que não existe na imagem e a trilha de lavoura ou pasto; ponha mais pontos onde a linha saiu da via. Responda com o JSON COMPLETO, incluindo as vias que ficam iguais."""
-            return dict(self._pedido("pedido_2", texto, figs), vias=len(linhas), proximo="rural_tracar(resposta) outra vez")
+            return dict(self._pedido("pedido_4" if prontas else "pedido_2", texto, figs), vias=len(linhas), proximo="rural_tracar(resposta) outra vez")
         self._rural_rede(linhas)
-        if not self.rede.arestas:
+        g = self._do_rural()
+        if not g:
             return dict(vias=0, sem_via=True)
-        g = self._grupos()
-        figs = self._figuras_rurais("atributos", [(int(k), self.rede.pts(e)) for k, l in g.items() for e in l], grade=False, tracejado=True)
+        cand = self._candidatas(q["campos"])
+        r["candidatas"] = cand
+        figs = self._figuras_rurais("atributos", [(int(k), self.rede.pts(e)) for k, l in g.items() for e in l], grade=False, tracejado=True, ligacoes=cand)
         lin, diz = [], self._osm_diz([(k, self.rede.pts(max(l, key=lambda e: comprimento(self.rede.pts(e))))) for k, l in g.items()])
         for k, l in sorted(g.items()):
             a, i = self.rede.arestas[l[0]]["at"], r["itens"][str(k)]
             lin.append(f"{k}: {sum(comprimento(self.rede.pts(e)) for e in l) / 1000:.1f} km, {NOME_T.get(a['tipo'], 'via')}" +
                        (f", {a['sigla'] or 'rodovia sem sigla'}, revestimento {a['revestimento']}" if i["rodovia"] else "") + (f", {a['nome']}" if a["nome"] else "") + (f" (OpenStreetMap: {diz[k]})" if k in diz else ""))
-        return dict(self._pedido("pedido_3", self._roteiro("rural_atributos.md") + "\nProposta do programa:\n" + "\n".join(lin), figs), vias=len(g), proximo="rural_atributos(resposta)")
+        return dict(self._pedido("pedido_5" if prontas else "pedido_3", self._roteiro("rural_atributos.md") + "\nProposta do programa:\n" + "\n".join(lin) + ("\nLigações a decidir, em verde: " + ", ".join(cand) if cand else ""), figs), vias=len(g), proximo="rural_atributos(resposta)")
 
     # ==================================================== consulta ao OpenStreetMap
     def _osm_lugares(self, linhas, folga=40.0, minimo=200.0, no_max=20, fora=()):
@@ -501,6 +533,24 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
             if n and n.most_common(1)[0][1] > .4 * comprimento(l):
                 out[k] = n.most_common(1)[0][0]
         return out
+
+    def _sem_ligacao(self, linhas, perto=45.0):
+        """Números das vias que não se ligam às outras nem chegam à borda, em grupos."""
+        g, dono = [self._geo(l) for _, l in linhas], list(range(len(linhas)))
+
+        def raiz(i):
+            while dono[i] != i:
+                i = dono[i]
+            return i
+        for i in range(len(g)):
+            for k in range(i):
+                if g[i].boundingBox().buffered(perto).intersects(g[k].boundingBox()) and g[i].distance(g[k]) <= perto:
+                    dono[raiz(i)] = raiz(k)
+        dentro, grupos = self._area().buffer(-20, 2), collections.defaultdict(list)
+        for i in range(len(g)):
+            grupos[raiz(i)].append(i)
+        l = sorted(grupos.values(), key=lambda z: -sum(g[i].length() for i in z))
+        return [[linhas[i][0] for i in z] for z in l[1:] if all(dentro.contains(g[i]) for i in z) and any(linhas[i][0] for i in z)]
 
     def _esquecidas(self, linhas):
         """Trajetos e endereços longe da rede, em pixels do quadro."""
@@ -621,10 +671,13 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
                 del partes[j]
         faces = self._linhas_ibge("IBGE faces de logradouros 2022")
         fl, rede = [l for _, l in faces], self.rede
-        rede.arestas.clear()
-        rede.nos.clear()
         r["itens"] = {}
-        for k, (v, l, a, b, i) in enumerate(partes, 1):
+        if r.get("complemento"):                           # as ruas prontas ficam; da via nova entra só o que elas não cobrem
+            partes = [[v, c, 0, comprimento(c), i] for v, l, a, b, i in partes for c in self._fora_da_rede(recorta(l, a, b) if (a, b) != (0, comprimento(l)) else l)]
+        else:
+            rede.arestas.clear()
+            rede.nos.clear()
+        for k, (v, l, a, b, i) in enumerate(partes, 1 + max([x.get("grupo") or 0 for x in rede.arestas.values()] + [0])):
             g = recorta(l, a, b) if (a, b) != (0, comprimento(l)) else l
             tipo = 2 if i is not None else {4: 5, 2: 2}.get(v["tipo"], 3)
             at = A.padrao(self.modelo, tipo)
@@ -700,6 +753,11 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
             novos.update(canteiro_divisorio=1, nr_pistas="2", nr_faixas="4")
         self._atribui(e, novos, BC)
 
+    def _do_rural(self):
+        """Grupos que o método rural desenhou: no complemento, as ruas prontas ficam de fora."""
+        i = self.est["rural"]["itens"]
+        return {k: l for k, l in self._grupos().items() if str(k) in i}
+
     def _grupos(self):
         g = collections.defaultdict(list)
         for e, r in self.rede.arestas.items():
@@ -711,14 +769,14 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
     def rural_atributos(self, resposta):
         """Grava na rede o que o modelo leu na imagem, tira as trilhas de lavoura e pasto e fecha a geometria. Depois é só gravar(salvar=True)."""
         r = self.est.get("rural")
-        if not r or not self._grupos():
+        if not r or not self._do_rural():
             return dict(erro="Chame antes rural_tracar().")
         try:
             j = self._json_da(resposta)
         except ValueError as x:
             return dict(erro=f"Resposta fora do formato: {x}. Mande só o JSON.")
         self._abre_rural()
-        g, falta, trilhas = self._grupos(), [], []
+        g, falta, trilhas = self._do_rural(), [], []
         for k, l in g.items():
             x = j.get(str(k))
             try:
@@ -753,16 +811,23 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
                     self._anota(e, d)
             if t == 3 and "trilha" in d.lower():
                 trilhas.append(k)
+        ligadas = self._liga_candidatas([l for k, l in (r.get("candidatas") or {}).items() if k in (j.get("ligar") or [])])
         fora = self._tira_trilhas(trilhas)
         div = self.casar_divisa()
         ends = [QgsPointXY(*p) for p in self._pistas["enderecos"]]
         poda = dict(retiradas=0)
         for _ in range(2):                                 # juntar e consertar pode deixar outra ponta curta
             self._conserta()
-            manter = [e for n, e, _, b in self._pontas() if not b and any(p.distance(QgsPointXY(*self.rede.nos[n])) <= SEDE for p in ends)]
+            manter = [e for e, x in self.rede.arestas.items() if x.get("fixa")]
+            manter += [e for n, e, _, b in self._pontas() if not b and any(p.distance(QgsPointXY(*self.rede.nos[n])) <= SEDE for p in ends)]
             poda["retiradas"] += self.podar(manter=manter)["retiradas"]
             self._conserta()
             fim = self.finalizar_geometria()
+        aneis, rep = self._tira_contornos(), self._linhas_repetidas()
+        if aneis or rep:
+            self._conserta()
+            fim = self.finalizar_geometria()
+        soltos = self._avisa_isolados()
         for n, e, dist, _ in self._encontros():
             self._anota(e, f"para a {dist:.0f} m de outra via: conferir se liga")
             self.rede.arestas[e]["manter"] = True           # vai como dúvida ao revisor, não como erro
@@ -770,7 +835,7 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
         self.est["vistas"] = {n: "rural" for n in self.janelas(self._lado())["centros"]}
         self.est["varrida"] = True                         # aqui a segunda passada faz o papel da varredura
         self._guardar("rural_atributos", sem_resposta=sorted(falta), trilhas_tiradas=fora["tiradas"], trilhas_mantidas=fora["mantidas"])
-        return dict(vias=fim["vias"], km=round(sum(comprimento(self.rede.pts(e)) for e in self.rede.arestas) / 1000, 2), osm=self._osm_viraram(), sem_resposta=sorted(falta), trilhas=fora,
+        return dict(vias=fim["vias"], km=round(sum(comprimento(self.rede.pts(e)) for e in self.rede.arestas) / 1000, 2), osm=self._osm_viraram(), sem_resposta=sorted(falta), trilhas=fora, contornos_tirados=aneis, repetidas_tiradas=rep, ligacoes_feitas=ligadas, grupos_isolados=soltos,
                     pontas_curtas_tiradas=poda["retiradas"], divisa=dict(casadas=div["casadas"], sem_par=len(div.get("sem_par", []))), proximo="gravar(salvar=True)")
 
     def _diz(self, k, x):
@@ -783,8 +848,8 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
             self.rede.arestas[e]["observacao"] = (f"{o}; {texto}" if o.startswith("duvida:") else f"duvida: {texto}")[:255]
 
     def _tira_trilhas(self, grupos):
-        """Trilha de lavoura ou pasto só fica se leva a uma sede, se liga duas vias ou se tem GPS do IBGE em cima."""
-        g = self._grupos()
+        """Trilha de lavoura ou pasto só fica se leva a uma sede, se liga duas vias diferentes ou se tem GPS do IBGE em cima."""
+        g, itens = self._grupos(), self.est["rural"]["itens"]
         susp = {e for k in grupos for e in g[k]}
         firmes = [self._geo(self.rede.pts(e)) for e in self.rede.arestas if e not in susp]
         firme = QgsGeometry.unaryUnion(firmes) if firmes else None
@@ -794,7 +859,7 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
         for e0 in sorted(susp):
             if e0 in vistos:
                 continue
-            comp, fila, pes = set(), [e0], set()
+            comp, fila, pes, donas = set(), [e0], set(), set()
             while fila:                                    # trilhas emendadas valem como uma
                 e = fila.pop()
                 if e in comp:
@@ -806,10 +871,12 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
                             fila.append(k)
                         else:
                             pes.add(n)
+                            donas.add(itens.get(str(self.rede.arestas[k].get("grupo")), {}).get("via", -k))
             vistos |= comp
             l = [self.rede.pts(e) for e in comp]
             u, L = QgsGeometry.unaryUnion([self._geo(x) for x in l]), sum(map(comprimento, l))
-            motivo = ("leva a uma sede" if any(p.distance(u) <= SEDE for p in sedes) else "liga duas vias" if len(pes) > 1 else
+            motivo = ("leva a uma sede" if any(p.distance(u) <= SEDE for p in sedes) else "liga duas vias" if len(pes) > 1 and len(donas) > 1 else    # volta à mesma via: contorno de talhão
+                     
                       "tem GPS do IBGE" if sum(self._junto(x, self._pistas["gps"], 25) * comprimento(x) for x in l) >= .5 * L else None)
             for e in sorted(comp):
                 if motivo:
@@ -838,7 +905,10 @@ Corrija: acrescente a via que faltou, inclusive a faixa clara na mata ou entre t
                     dela = self.rede.arestas[la[comum[0]]]["at"]
                     self._atribui(e, {k: dela.get(k) for k in ("sigla", "jurisdicao", "administracao", "concessionaria") if dela.get(k) is not None}, BC)
         for e, r in self.rede.arestas.items():
-            at = r["at"]
+            at, m = r["at"], re.fullmatch(r"Rodovia ([A-Z]{2})-(\d{3})", str(r["at"].get("nome") or ""))
+            if m and at.get("tipo") == 2 and not at.get("sigla"):   # as faces do IBGE trazem a sigla no nome da rodovia
+                self._atribui(e, dict(sigla=f"{m[1]}-{m[2]}", jurisdicao=1 if m[1] == "BR" else 2), FACES)
+                at = r["at"]
             if at.get("tipo") == 2 and not at.get("sigla"):
                 if RUA.match(at.get("nome") or ""):        # rua com nome de rua não é estrada
                     at["tipo"], r["fonte"]["tipo"] = 5, FACES + "+imagem" if "Faces" in str(r["fonte"].get("nome")) else r["fonte"].get("tipo", "regra")

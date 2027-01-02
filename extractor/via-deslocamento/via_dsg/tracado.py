@@ -3,11 +3,12 @@
 
 Tudo aqui é em pixels do quadro de traçado, na ordem (coluna, linha), com centro do pixel em número inteiro.
 """
+import collections
 import math
 
 import numpy as np
 
-from .rede import comprimento, projeta
+from .rede import comprimento, projeta, simplifica
 
 
 def _gauss(sigma, n):
@@ -145,31 +146,112 @@ def caminho(C, p, q, R, traz=True):
     return [(i + r0, j + c0) for i, j in _volta(D, K, a, b)] if traz else None, float(D[b]) / max(math.dist(p, q), 1)
 
 
-def _centrar(cam, fl, pix, alcance=18):
-    """Leva a linha ao eixo que se vê no brilho: a cor acha a estrada de terra, mas costuma vir borrada e deslocada. As pontas ficam."""
-    if len(cam) < 15:
-        return cam.astype(float)
-    p = _suave(cam, 3)
-    t = np.gradient(p, axis=0)
+def _ganho(g, A, B):
+    """Apoio de cada segmento A[i]-B[j] na imagem, vezes o comprimento, menos o que fica sem apoio. Pontos (coluna, linha)."""
+    L = np.hypot(A[:, None, 0] - B[None, :, 0], A[:, None, 1] - B[None, :, 1])
+    n = max(4, int(np.median(L) / 1.5))
+    t = ((np.arange(n) + .5) / n).astype(np.float32)
+    x = A[:, None, 0, None] * (1 - t) + B[None, :, 0, None] * t
+    y = A[:, None, 1, None] * (1 - t) + B[None, :, 1, None] * t
+    return (np.sqrt(np.clip(_le(g, y, x), 0, 1.2)).mean(2) - 1.25) * L
+
+
+def _vertices(g, pix, P, cand, raio=52, passo=9.0):
+    """Cada vértice escolhe o lugar num disco em volta do ponto dado, que é só guia: vale o conjunto de retas com mais via por baixo.
+
+    cand: {índice: lugares permitidos}, para os nós que já pertencem a outra via.
+    """
+    k = np.arange(-raio, raio + .1, passo) / pix
+    X, Y = np.meshgrid(k, k)
+    m = np.hypot(X, Y) * pix <= raio + 1
+    D, V, pen = np.column_stack([X[m], Y[m]]), [], []
+    for i, p in enumerate(P):
+        V.append(np.asarray(cand[i], float) if i in cand else np.asarray(p) + D)
+        pen.append((np.hypot(*(V[-1] - p).T) * pix / raio) ** 2 * (25 / pix) * (1.2 if i in (0, len(P) - 1) else .35))
+    G, de = -pen[0], []
+    for k in range(1, len(V)):
+        S = G[:, None] + _ganho(g, V[k - 1], V[k]) - pen[k][None]
+        de.append(S.argmax(0))
+        G = S.max(0)
+    o = [int(G.argmax())]
+    for z in de[::-1]:
+        o.append(int(z[o[-1]]))
+    return [tuple(V[k][i]) for k, i in enumerate(o[::-1])]
+
+
+def _sem_dobra(g, pix, P, fixos, compr=45, alcance=14, passo=2.0, rigidez=2.2):
+    """Vértices a cada 45 m que só andam para o lado e pagam para dobrar: a linha acompanha a curva de verdade e não o ruído. A quina tem preço limitado."""
+    Q, fx = [], []
+    for i, (a, b) in enumerate(zip(P, P[1:])):
+        n = max(1, round(math.dist(a, b) * pix / compr))
+        for k in range(n):
+            Q.append(np.add(a, np.subtract(b, a) * k / n))
+            fx.append(k == 0 and i in fixos)
+    Q.append(np.asarray(P[-1], float))
+    fx.append(len(P) - 1 in fixos)
+    Q, N = np.array(Q), len(Q)
+    if N < 3:
+        return [tuple(q) for q in Q]
+    t = np.gradient(Q, axis=0)
     t /= np.hypot(*t.T)[:, None] + 1e-9
-    n = np.column_stack([-t[:, 1], t[:, 0]])
-    k = np.arange(-alcance / pix, alcance / pix + .01, .5)
-    z = p[:, None] + k[None, :, None] * n[:, None]
-    am = _suave(_le(fl, z[..., 0], z[..., 1]), 60 / pix) * (1 - .03 * np.abs(k))
-    d = _suave(k[am.argmax(1)], 40 / pix)
-    i = np.arange(len(p))
-    d *= np.clip(np.minimum(i, i[::-1]) / 8, 0, 1)
-    s = p + d[:, None] * n
-    s[0], s[-1] = cam[0], cam[-1]
-    return s
+    n, k = np.column_stack([-t[:, 1], t[:, 0]]), np.arange(-alcance, alcance + .1, passo) / pix
+    V = [Q[i][None] + (np.zeros(1) if fx[i] else k)[:, None] * n[i] for i in range(N)]
+    S, de = _ganho(g, V[0], V[1]), []
+    for i in range(2, N):
+        u, w = V[i - 1][None] - V[i - 2][:, None], V[i][None] - V[i - 1][:, None]
+        d = np.abs((np.arctan2(w[..., 1], w[..., 0])[None] - np.arctan2(u[..., 1], u[..., 0])[:, :, None] + np.pi) % (2 * np.pi) - np.pi)
+        W = S[:, :, None] + _ganho(g, V[i - 1], V[i])[None] - rigidez * compr / pix * .35 * np.minimum(d / .35, 1.6)
+        de.append(W.argmax(0))
+        S = W.max(0)
+    a, b = np.unravel_index(S.argmax(), S.shape)
+    o = [int(b), int(a)]
+    for z in de[::-1]:
+        o.append(int(z[o[-1], o[-2]]))
+    return [tuple(V[i][j]) for i, j in enumerate(o[::-1])]
 
 
-def _alisa(p, s=2.0):
-    if len(p) < 5:
-        return p
-    q = _suave(p, s)
-    q[0], q[-1] = p[0], p[-1]
-    return q
+def _densa(P, maior):
+    o = [tuple(P[0])]
+    for a, b in zip(P, P[1:]):
+        n = max(1, math.ceil(math.dist(a, b) / maior))
+        o += [tuple(np.add(a, np.subtract(b, a) * k / n)) for k in range(1, n + 1)]
+    return o
+
+
+def endireitar(campos, pix, linhas, presos=()):
+    """Tira das linhas o zigue-zague do caminho por pixels e dos pontos do modelo, que são só guia.
+
+    linhas: [(linha, índices dos nós que ela divide com outra)], da mais importante para a menos. O nó dividido fica num lugar só: a segunda
+    linha o escolhe em cima da primeira. presos: nós que não se mexem.
+    """
+    esc = lambda f: np.clip(f / max(float(np.percentile(f, 97)), 1e-6), 0, 1.3)
+    g = (.5 * esc(campos[None]) + .5 * esc(campos["brilho"])).astype(np.float32)
+    lugar, dono, saida = {tuple(p): tuple(p) for p in presos}, {}, []
+    for l, nos in linhas:
+        nos = sorted(set(nos) | {0, len(l) - 1})
+        pts, de = [tuple(l[0])], {0: tuple(l[0])}
+        for a, b in zip(nos, nos[1:]):
+            pts += _densa(simplifica(l[a:b + 1], 22 / pix), 320 / pix)[1:]
+            de[len(pts) - 1] = tuple(l[b])
+        cand, novos = {}, set()
+        for k, h in de.items():
+            if h in lugar:
+                cand[k] = [lugar[h]]
+            elif h in dono:
+                z = np.array(_densa(dono[h], 6.5 / pix))
+                z = z[np.hypot(*(z - h).T) * pix < 80]
+                if len(z):
+                    cand[k] = z
+                    novos.add(k)
+        P = _vertices(g, pix, pts, cand)
+        F = _sem_dobra(g, pix, P, set(cand))
+        for k, h in de.items():
+            if k in novos:
+                lugar[h] = P[k]
+            elif h not in lugar and h not in dono:
+                dono[h] = F
+        saida.append([(float(x), float(y)) for x, y in F])
+    return saida
 
 
 def perto_de(linhas, forma, raio):
@@ -194,15 +276,16 @@ def perto_de(linhas, forma, raio):
     return out
 
 
-def tracar(campos, pix, vias, gps=(), presos=(), puxar=25):
-    """Liga os pontos de cada via pela imagem.
+def tracar(campos, pix, vias, gps=(), presos=(), puxar=25, prontas=()):
+    """Liga os pontos de cada via pela imagem. Os pontos dizem por onde a via passa; o lugar exato dos vértices sai da imagem.
 
     campos: de respostas(). pix: metros por pixel. vias: [{"tom", "pontos": [[x, y], ...]}]. gps: trajetos do IBGE, que desempatam a favor da
     faixa por onde alguém passou. presos: pontos que valem como estão (onde a via do bloco vizinho termina).
+    prontas: linhas que já estão na rede; a ponta que chega perto vai até elas.
     Devolve [(índice da via, linha, custo/controle, trechos a conferir)].
     """
     fl, (H, W) = campos["brilho"], campos["brilho"].shape
-    R, prontos, saida = max(1, round(puxar / pix)), {}, []
+    R, prontos, saida, meus = max(1, round(puxar / pix)), {}, [], []
     bonus = 1 - .6 * np.exp(-(perto_de(gps, (H, W), round(25 / pix) + 1) * pix / 10) ** 2) if len(gps) else 1.0
     nos = [(min(max(round(y), 0), H - 1), min(max(round(x), 0), W - 1)) for x, y in presos]
 
@@ -228,6 +311,7 @@ def tracar(campos, pix, vias, gps=(), presos=(), puxar=25):
             prontos[tom] = campos[tom], c * bonus, esc
         f, C, esc = prontos[tom]
         P, cam, fracos, apoio = [prende(p, f, esc) for p in v["pontos"]], [], [], []
+        pos = {P[0]: 0}
         for p, q in zip(P, P[1:]):
             if p == q:
                 continue
@@ -246,21 +330,29 @@ def tracar(campos, pix, vias, gps=(), presos=(), puxar=25):
             if razao and razao > .85 or desvio > 1.25:
                 fracos.append({"de": [p[1], p[0]], "a": [q[1], q[0]], "custo/controle": razao and round(razao, 2), "desvio": round(desvio, 2)})
             cam += c[1 if cam else 0:]
+            pos.setdefault(q, len(cam) - 1)
         if len(cam) < 2:
             continue
         ok = [(n, r) for n, r in apoio if r]
-        s = _alisa(_centrar(np.array(cam), fl, pix))
-        saida.append([i, [(float(x), float(y)) for y, x in s], round(sum(n * r for n, r in ok) / sum(n for n, _ in ok), 2) if ok else None, fracos])
-    _encosta(saida, 40 / pix)
+        saida.append([i, [(float(x), float(y)) for y, x in cam], round(sum(n * r for n, r in ok) / sum(n for n, _ in ok), 2) if ok else None, fracos])
+        meus.append(pos)
+    usos = collections.Counter(p for pos in meus for p in pos)
+    ordem = sorted(range(len(saida)), key=lambda k: (vias[saida[k][0]].get("tipo", 3) != 2, -len(saida[k][1])))
+    firmes = {(float(c), float(r)) for r, c in nos[:len(presos)]}
+    retas = endireitar(campos, pix, [(saida[k][1], [j for p, j in meus[k].items() if usos[p] > 1]) for k in ordem], firmes)
+    for k, l in zip(ordem, retas):
+        saida[k][1] = l
+    _encosta(saida, 40 / pix, prontas)
     return saida
 
 
-def _encosta(vias, tol):
+def _encosta(vias, tol, prontas=()):
     """A ponta que chega perto do meio de outra via vai para cima dela."""
+    todas = [o for _, o, _, _ in vias] + list(prontas)
     for i, (_, l, _, _) in enumerate(vias):
         for e in (0, -1):
             melhor = (tol, None)
-            for j, (_, o, _, _) in enumerate(vias):
+            for j, o in enumerate(todas):
                 if j == i:
                     continue
                 if min(math.dist(l[e], o[0]), math.dist(l[e], o[-1])) < .5:

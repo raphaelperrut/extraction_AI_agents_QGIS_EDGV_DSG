@@ -560,6 +560,9 @@ class Urbano:
         larg = self._larguras()
         texto += "\n\nPontas soltas [número, x, y, via]: " + json.dumps([[f"P{k}", *px(self.rede.nos[no]), self.rede.arestas[e]["grupo"]] for k, (no, e) in soltas.items()])
         texto += "\nPalpites do programa sobre deslocamento [via, x, y, metros, para onde a rua parece estar]: " + json.dumps(self._medidas(larg), ensure_ascii=False)
+        iso = [sorted({self.rede.arestas[e]["grupo"] for e in c}) for c in self._grupos_isolados()]
+        if iso:
+            texto += "\nGrupos de vias sem ligação com o resto da malha [números]: " + json.dumps(iso[:20]) + ". Procure na imagem por onde se entra em cada um e desenhe a ligação em novas."
         texto += "\nLados de quadra do IBGE sem via, em laranja [nome, início, fim]: " + json.dumps([[a, px(l[0]), px(l[-1])] for a, l in self._faces_orfas()], ensure_ascii=False)
         if n == 1:
             texto += "\nConsulta ao OpenStreetMap, lugares onde ele tem via e a malha não [metros, classe, x, y]: " + json.dumps(self._osm_lugares([self.rede.pts(e) for e in self.rede.arestas], 25.0, 60.0, fora=("service",))) + ". É só onde olhar: desenhe em novas o que a imagem mostra; se ela não mostra, ignore."
@@ -639,6 +642,19 @@ class Urbano:
                 self.rede.arestas[e]["meio"] = simplifica(self.rede.pts(e), 1.0)[1:-1]
             feito["ruas_deslocadas"] += 1
             feito["pares"] += len(m)
+        for x in j.get("duas_pistas") or []:               # avenida com córrego no meio: uma linha em cada pista
+            try:
+                k, p = int(x[0]), []
+                for c in (self._xy(x[1]), self._xy(x[2])):   # o ponto pode estar na pista e a linha no córrego
+                    perto = [projeta(c, self.rede.pts(e)) for e in g.get(k, []) if e in self.rede.arestas] + [(z[0] + 40, *z[1:]) for z in (projeta(c, self.rede.pts(e)) for e in self.rede.arestas)]
+                    p.append(min(perto, key=lambda z: z[0])[2])
+                l = self._caminho(k, *p, fora=3.0)
+                if not l:
+                    raise ValueError("trecho não achado")
+                self._divide_avenida(l[::-1], [self._xy(q) for q in (x[3] if len(x) > 3 else [])])
+                feito["avenidas_em_duas_pistas"] += 1
+            except (ValueError, TypeError, IndexError, KeyError) as e:
+                nao.append(f"duas_pistas {x}: {e}")
         # primeiro o que sai e o que entra; as pontas por último, para ligar também nas vias novas
         for x in j.get("tirar") or []:
             try:
@@ -708,8 +724,8 @@ class Urbano:
                 self._anota(e, " ".join(str(t).split())[:80])
         return dict(feito), nao
 
-    def _caminho(self, via, p, q):
-        """Trechos entre dois pontos pelo caminho mais curto da malha, seja qual for o número da via. Nenhum, se a malha não passa pelos dois."""
+    def _caminho(self, via, p, q, fora=1.0):
+        """Trechos entre dois pontos pelo caminho mais curto da malha, seja qual for o número da via (fora: peso de quem não é dela). Nenhum, se a malha não passa pelos dois."""
         nos = []
         for c in (p, q):
             l = []
@@ -727,7 +743,7 @@ class Urbano:
         liga, fila, vem = self.rede.liga(), [(0.0, nos[0], None)], {}
         while fila:
             d, n, de = heapq.heappop(fila)
-            if n in vem or d > 1.5 * math.dist(p, q) + 30:
+            if n in vem or d > fora * (1.5 * math.dist(p, q) + 30):
                 continue
             vem[n] = de
             if n == nos[1]:
@@ -737,7 +753,7 @@ class Urbano:
                     n = vem[n][0]
                 return out
             for e, _ in liga.get(n, []):
-                heapq.heappush(fila, (d + comprimento(self.rede.pts(e)), self._outro_no(e, n), (n, e)))
+                heapq.heappush(fila, (d + comprimento(self.rede.pts(e)) * (1 if self.rede.arestas[e].get("grupo") == via else fora), self._outro_no(e, n), (n, e)))
         return None
 
     def _obras(self, l, nao):
@@ -831,6 +847,8 @@ class Urbano:
         for e, r in self.rede.arestas.items():
             t, rv, nf, np_, c = r.pop("lido", None) or pad
             self._atribui(e, dict(tipo=t, revestimento=rv, nr_faixas=str(nf), nr_pistas=str(np_), canteiro_divisorio=c, trafego=2 if t == 3 else 1), "imagem")
+            if r.get("pista"):                             # cada linha é uma pista só
+                self._atribui(e, dict(nr_faixas=str(max(1, int(nf) // 2 if np_ == 2 or nf >= 4 else nf)), nr_pistas="1", canteiro_divisorio=2), "imagem")
         for e, t in obras.items():
             if e in self.rede.arestas:
                 self._atribui(e, dict(tipo_elemento_viario=t, material_construcao_elemento_viario=0, posicao_pista_elemento_viario=12), "imagem")
@@ -839,6 +857,7 @@ class Urbano:
                 if o:                                      # o lado de quadra ao pé do viaduto dá o nome da via de baixo
                     k = "nome_elemento_viario" if o[0].lower().startswith(("viaduto", "túnel")) else "nome"
                     self.rede.arestas[e]["at"][k], self.rede.arestas[e]["fonte"][k] = A.nome_proprio(o[0]), "OpenStreetMap, consulta"
+        rot = rep = 0
         poda, div = 0, self.casar_divisa()
         for _ in range(2):
             self._conserta()
@@ -846,7 +865,9 @@ class Urbano:
             self._conserta()
             self._noda()
             self.rede.limpa_nos()
+            rot, rep = (x + y for x, y in zip((rot, rep), (self._rotatorias()["viraram_cruzamento"], self._linhas_repetidas())))
             fim = self.finalizar_geometria()
+        soltos = self._avisa_isolados()
         for n, e, dist, _ in self._encontros():
             self._anota(e, f"para a {dist:.0f} m de outra via: conferir se liga")
             self.rede.arestas[e]["manter"] = True
@@ -854,7 +875,7 @@ class Urbano:
         self.est["vistas"] = {n: "urbano" for n in self.janelas(self._lado())["centros"]}
         self.est["varrida"] = True
         self._guardar("urbano_fechar", feito=feito, nao=nao[:20])
-        return dict(vias=fim["vias"], km=self._km(), osm=self._osm_viraram(), feito=feito, nao_aplicado=nao, divisa=dict(casadas=div["casadas"], sem_par=len(div.get("sem_par") or [])), pontas_curtas_tiradas=poda, atributos_diferentes_do_padrao=len(visto), obras=len(obras))
+        return dict(vias=fim["vias"], km=self._km(), osm=self._osm_viraram(), feito=feito, nao_aplicado=nao, divisa=dict(casadas=div["casadas"], sem_par=len(div.get("sem_par") or [])), pontas_curtas_tiradas=poda, atributos_diferentes_do_padrao=len(visto), obras=len(obras), rotatorias_em_cruzamento=rot, repetidas_tiradas=rep, grupos_isolados=soltos)
 
     @staticmethod
     def _codigos(x):

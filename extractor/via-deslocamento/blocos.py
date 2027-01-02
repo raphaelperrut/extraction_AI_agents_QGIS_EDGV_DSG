@@ -15,7 +15,7 @@ dois blocos não escreverem no mesmo arquivo. O banco original não é tocado.
 O número de simultâneos é o máximo: se só restarem vizinhos dos que estão rodando, rodam menos.
 Vários terminais podem pedir blocos ao mesmo tempo: a reserva é feita por um só de cada vez. "juntar" refaz o banco de saída
 do zero (guarda cópia do anterior), então edição à mão se faz nos bancos dos blocos ou depois da última junção.
-Este arquivo é igual em todos os agentes que extraem por área.
+Este arquivo é igual em todos os agentes que extraem por área; só a tolerância da divisa (DIVISA_MM) é própria de cada um.
 """
 import argparse
 import collections
@@ -33,7 +33,7 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 SIMULTANEOS = 4          # padrão; vai no plano
 MAXIMO = 12              # a memória livre é conferida a cada sessão que abre
 MOLDE = ("tipo", "revestimento", "nr_faixas", "nr_pistas", "jurisdicao", "administracao", "concessionaria", "canteiro_divisorio", "bitola", "eletrificada", "nr_linhas")
-DIVISA_MM = 0.4          # na carta: pontas de blocos vizinhos mais perto que isso são a mesma feição
+DIVISA_MM = 0.6          # na carta: pontas de blocos vizinhos mais perto que isso são a mesma feição
 PROPRIOS = {"fid", "ogc_fid", "id", "geocodigo", "observacao", "geom", "length_otf", "area_otf", "data_modificacao", "usuario_criacao", "usuario_atualizacao"}
 
 

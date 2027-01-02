@@ -22,6 +22,7 @@ from qgis.PyQt.QtCore import QMetaType, QRectF
 from qgis.PyQt.QtGui import QColor, QFont, QImage, QPainter, QPen
 
 from . import checagens as C
+from . import tracado as D
 from . import nomes as N
 from .fonte import Fonte
 from .imagem import Imagem, _texto
@@ -370,6 +371,12 @@ class Revisor(Rapido, Imagem, Fonte, Transportes):
                     ap.append(dict(cod="G07", grav="erro", tipo="p", geom=C.meio(self.vias[f]["pts"]), vias=[f, l[0]], desc=f"id: repetido nas feições {l[0]} e {f}; cada feição precisa do seu"))
         ap += C.rede(self.vias, self.par, self.escala, self._dentro, self._borda, self.est["moldura"])
         ap += C.triangulos(self.vias, self.par, self.escala, self._dentro)
+        ap += D.tortuosas(self.vias, self.par, self._dentro) + D.isolados(self.vias, self.par, self.escala, self._dentro, self._borda)
+        dupl = D.faces(self.vias, self.par, self._dentro)
+        ja = {f for x in dupl if x["cod"] == "R15" for f in x["vias"]}    # linha repetida ao lado já diz tudo
+        ap += dupl + [x for x in D.contornos(self.vias, self._dentro) if not set(x["vias"]) <= ja]
+        if self.est["imagem"]:
+            ap += D.corregos(self.vias, self._leitor(), self.par, self._dentro)
         for f, v in self.vias.items():
             if v.get("duvida"):
                 ap.append(dict(cod="D01", grav="confirmar", tipo="p", geom=C.meio(v["pts"]), vias=[f], desc=f"Dúvida do executor: {v['duvida']}"))

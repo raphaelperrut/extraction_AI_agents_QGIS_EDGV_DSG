@@ -1,6 +1,6 @@
 # Agente revisor de Via de Deslocamento
 
-Versão 0.5.0, 01/01/2027. Em teste.
+Versão 0.6.0, 02/01/2027. Em teste.
 
 Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para 1:25.000 ou 1:50.000, sem abrir o QGIS ou com ele aberto: vias, viadutos, túneis, aquedutos, oleodutos, gasodutos, teleféricos, passarelas, calçadões, travessias, hidrovias e pistas de pouso. Ele **não corrige nada**: cria flags em `aux_revisao_p`, `aux_revisao_l` e `aux_revisao_a`, com a descrição do erro, para o corretor resolver. Confere a geometria, a rede, os atributos e a posição sobre a imagem. Não usa aprendizado de máquina: um modelo que enxerga imagens (Claude, Codex ou outro) decide, e o código em Python do QGIS mede e desenha.
 
@@ -17,6 +17,7 @@ Agente de IA que revisa a subfase **Via de Deslocamento** na EDGV 3.0 Topo, para
 | `via_rev/dados/` | atributos, domínios, regras oficiais e parâmetros |
 | `testes/teste_sintetico.py`, `testes/teste_do_que_vem_do_executor.py` | testes sem internet |
 | `testes/teste_padrao.py` | método padrão com um modelo de mentira, sem internet e sem gasto |
+| `testes/teste_tracado.py` | linha tortuosa, grupo isolado, contorno, rotatória, linha repetida e avenida com córrego, sem internet |
 | `testes/erros_de_teste.py` | insere 37 tipos de erro nas vias de uma cópia de um banco e confere as flags com o gabarito |
 | `testes/erros_de_transportes.py` | insere outros 20 tipos, em viadutos, dutos e demais transportes |
 
@@ -39,7 +40,7 @@ O agente roda no Python do QGIS, sem abrir janela e sem servidor MCP. Se o QGIS 
 | Gasto por quarto urbano (cerca de 4 km²) | 46 mil tokens, US$ 0,20 | 2,7 milhões de tokens, US$ 1,08 |
 | Gasto por quarto rural | 31 mil tokens, US$ 0,12 | 680 mil tokens, US$ 0,40 |
 
-Medido no Windows, em Campo Grande/MS, 1:50.000, com o Claude Sonnet, a preço de lista.
+Medido no Windows, em Campo Grande/MS, 1:50.000, com o Claude Sonnet, a preço de lista, na versão 0.5.0. A 0.6.0 mostra alguns casos a mais ao modelo; o gasto dela não foi medido.
 
 O método padrão usa o comando `claude`, com a conta já ligada. Para um banco:
 
@@ -88,7 +89,32 @@ Regravar troca só as flags do agente ainda abertas. Flag de outra pessoa, corri
 - ET-ADGV 3.0: via sem saída de no mínimo 10 mm (250 m); um eixo por pista só a partir de 2 mm (50 m) entre elas; raio de topologia de 0,04 mm (1 m); duto, caminho aéreo e funicular de no mínimo 10 mm (250 m); travessia, passarela e pista de pouso de 0,8 mm (20 m); viaduto e túnel ficam mesmo quando menores.
 - Na Topo 2.0, viaduto e túnel são atributo do trecho de via; na 1.4, também feição em `infra_elemento_viario_l`. Ponte, vau, bueiro e passagem em nível são de outro agente, e obra de ferrovia também.
 - Regras de atributação de `dsgoficial/configuracoes_producao` e ângulo mínimo de 10° do workflow do DSGTools.
-- Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°.
+- Escolhas nossas, em `via_rev/dados/parametros.json`: linha a mais de 5 m do eixo ganha flag; ponta a menos de 10 m de outra via é falta de ligação; ziguezague é virada alternada acima de 20°; linha tortuosa tem três ou mais viradas alternadas em 600 m; rotatória com menos de 100 m é cruzamento simples.
+
+## Novidades da 0.6.0
+
+Aponta seis problemas que antes passavam. O programa acha o lugar e o modelo decide pela imagem:
+
+- linha tortuosa (G08);
+- grupo de vias sem ligação com a rede, de qualquer extensão a partir do mínimo (R12);
+- contorno de talhão ou de mata, que volta à mesma via sem chegar a casa (R13);
+- rotatória pequena desenhada como anel (R14);
+- duas linhas quase juntas para a mesma via (R15);
+- avenida com córrego no meio e uma linha só (R16).
+
+O modelo também passa a procurar acesso que para antes da casa, corredor entre currais de confinamento e rua que atravessa córrego sem ponte.
+
+Teste: em Linux (QGIS 4.4.1), só a parte do programa, sobre as vias de 384 células de Campo Grande/MS, antes e depois de uma correção feita à mão.
+
+| | Antes da correção | Depois |
+|---|---|---|
+| Grupos isolados | 206 | 35 |
+| Linhas quase juntas | 65 | 33 |
+| Avenida com faixa escura no meio | 72 | 68 |
+| Linhas tortuosas | 131 | 90 |
+| Contornos | 98 | 114 |
+
+Os trechos das quatro avenidas com córrego que estavam errados aparecem antes, e quase todos somem depois. Dos outros, a maioria tem canteiro arborizado ou sombra, não córrego: por isso a decisão é do modelo. As linhas tortuosas são o ponto fraco: o programa apontou 38 das 185 que foram endireitadas, e o resto depende de o modelo ver nas janelas. As perguntas novas ainda não foram feitas ao modelo de verdade.
 
 ## Novidades da 0.5.0
 
